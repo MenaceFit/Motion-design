@@ -64,7 +64,26 @@ Boîte utile : x 60–920, y 220–1500, **centre horizontal x = 490** (pas 540)
 (`fitSize`) à 860 px de large ⇒ débordement impossible. Compteur à y 238, hooks y 300–620, textes bas y 1236–1480.
 Les étiquettes 3D bougent : contrôler les plans avec saut/rebond (l'étiquette suit le saut à 35 %).
 
+## Corriger sans tout re-rendre (raccord par segments)
+Un défaut localisé (ex. saut de caméra f440) ne justifie pas 30 min de rendu : corriger le code, re-rendre
+uniquement les plages touchées (`--frames=440-492 --crf=10 --muted`), puis raccorder au `silent.mp4`
+existant avec `trim=start_frame/end_frame` + `concat` (ffmpeg), remuxer le son et relancer `finish.sh` + QC.
+Attention aux effets de bord : changer la taille d'un texte change toutes ses frames (re-rendre jusqu'à sa
+sortie). Vérifier ensuite la différence moyenne entre images aux raccords (doit rester ≈ la médiane).
+
+## Détection des sauts et du raccord de boucle
+Différence moyenne entre images consécutives (gris, 135×240) : médiane ≈ 2,5–3 sur ce style. Tout pic
+> 25 qui n'est pas un effet voulu (scintillement de lumière, coupe) = saut à corriger. Cas vécu : courbe
+`decel` (bezier .05,.7,.1,1) sur un dolly 7,9 → 50 : vitesse initiale énorme → saut de 48. Remplacée par
+`reveal`. Raccord de boucle f599→f0 : comparer visuellement les deux images (seul le hook doit changer).
+
 ## QC (bloquant, `tools/qc_check.py`)
 Format 1080×1920 / 30 fps / H.264 yuv420p, frames noires, images figées ≥ 1,5 s, -14 LUFS ±1, true peak
 ≤ -1 dBTP, synchro SFX ↔ événements (`out/tmp-NN/events.json`). Un export n'est livré que si le QC est OK.
 Le noir partiel volontaire (fondu de boucle) n'est pas un noir complet : vérifier qu'il n'est pas signalé.
+- **True peak** : masteriser dans `scripts/audio.py` (-14 LUFS, limiteur, true peak ×4 ≤ -2,5 dBTP) pour que
+  `finish.sh` n'applique qu'un gain linéaire. Vécu : +0,6 dBTP après loudnorm « dynamique », puis -0,3 dBTP
+  causé par UN échantillon de crépitement à attaque instantanée que l'AAC fait déborder → attaque 1,5 ms.
+- Les avertissements de synchro (> ±50 ms) sur un son à t = 0, un son à attaque lente (whoosh, shimmer) ou
+  deux sons rapprochés sont des erreurs du détecteur d'onsets : le placement est à l'échantillon près.
+  Les signaler honnêtement, ne pas les « corriger » en décalant les sons.

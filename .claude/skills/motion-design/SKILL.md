@@ -16,7 +16,7 @@ aucune animation CSS/`requestAnimationFrame`, sinon le rendu n'est plus détermi
 | `expoInOut` | `bezier(.87, 0, .13, 1)` | transition caméra nerveuse entre deux sujets |
 | `reveal` | `bezier(.6, 0, .12, 1)` | dolly arrière de révélation : départ franc, longue décélération |
 | `push` | `bezier(.33, 0, .15, 1)` | push-in émotionnel |
-| `decel` | `bezier(.05, .7, .1, 1)` | « la caméra ralentit » |
+| `decel` | `bezier(.05, .7, .1, 1)` | « la caméra ralentit » — **petits mouvements seulement** (sur un dolly ×6 : saut à la 1ʳᵉ image) |
 | `snap` | `bezier(.2, 0, 0, 1)` | sorties rapides |
 | spring pop | `spring({damping: 9, stiffness: 170, mass: .6})` | apparition générique |
 | spring squash | `damping 7, stiffness 190, mass .55` | personnage (plus élastique) |
@@ -55,7 +55,8 @@ Clés `{f, at, dist, az, el, fov, ease}` en coordonnées sphériques autour d'un
 - Effet maquette : flou tilt-shift 1,2 (gros plan) → 5,4 (plan large), proportionnel au log de la distance.
 
 ## Textes animés
-- **Scale punch (hook)** : visible dès la frame 0 à 1,22, spring punch → 1. Jamais partir de 0 sur un hook.
+- **Scale punch (hook)** : visible dès la frame 0 à 1,12, spring punch → 1. Jamais partir de 0 sur un hook.
+  La taille est calculée pour la largeur utile / 1,12 : à 1,22 sans compensation, « CETTE » sortait du cadre.
 - **Mot par mot** : chaque mot `translateY(40px→0)`, `scale(.55→1)`, opacité ×1,6, stagger 4 f.
 - **Couleur d'accent** sur la ligne clé (or `#ffc24a`), le reste blanc, ombre `0 7px 0 rgba(4,6,22,.55)` + halo.
 - **Auto-fit** : `fitSize(lines, max)` mesure la ligne la plus longue au canvas et réduit la taille

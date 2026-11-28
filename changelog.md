@@ -190,3 +190,9 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Leçons de rendu (WebGL logiciel) : EffectComposer = +5 s/image → flou de profondeur fait par le compositeur
   du navigateur (`backdrop-filter` masqué) ; cutaway caméra par le plan near ; accessoires de tête à
   contrôler (yeux masqués) ; étiquettes qui sautent sous le compteur → suivi du saut à 35 %.
+- QC vidéo n°1 : 20,00 s · 1080×1920 · 30 fps · H.264 yuv420p · -13,9 LUFS · true peak -3,4 dBTP · OK avec
+  avertissements (détecteur d'onsets sur sons lents/superposés). Rendu 29 min (≈ 2,9 s/image, concurrence 4).
+- `tools/finish.sh` : gain linéaire exact (`volume=`) quand il respecte le true peak ; loudnorm seulement sinon
+  (loudnorm passait en mode dynamique et remontait les crêtes).
+- Corrections après relecture image par image : hook qui débordait à gauche (punch 1,22 → 1,12 compensé),
+  saut de caméra f440 (`decel` → `reveal`), retour au lampadaire adouci ; re-rendu par segments + raccord ffmpeg.

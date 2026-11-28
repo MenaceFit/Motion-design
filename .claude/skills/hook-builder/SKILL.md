@@ -7,7 +7,8 @@ description: Conçoit et vérifie le hook des 3 premières secondes d'une vidéo
 
 ## Règles (bloquantes)
 1. **Compris en < 3 s** sans le son : 2–5 mots, une seule idée, verbe ou constat choc.
-2. **Texte ≥ 90 px** (cible 120–132 px en Archivo Black), **visible sur la frame 0** (scale punch 1,22 → 1,
+2. **Texte ≥ 90 px** (cible 120–132 px en Archivo Black), **visible sur la frame 0** (scale punch 1,12 → 1,
+   taille calculée pour tenir même à 112 % —
    jamais d'apparition depuis 0 ni de fondu d'entrée).
 3. **Un seul mouvement fort** dès la première image : lumière qui grésille, push caméra, pop. Pas deux.
 4. **Aucune intro** : pas de logo, pas de « salut », pas de plan d'ambiance muet. L'image 0 est déjà le sujet.

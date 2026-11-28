@@ -46,14 +46,15 @@ export type CaptionSpec = {id: string; from: number; to: number; lines: string[]
 
 export const Caption: React.FC<{c: CaptionSpec; frame: number}> = ({c, frame: f}) => {
   if (f < c.from - 1 || f > c.to + 1) return null;
-  const size = fitSize(c.lines, c.size);
+  const PUNCH = 1.12; // départ du scale punch : la taille est calculée pour que même à 112 % rien ne déborde
+  const size = fitSize(c.lines, c.size, c.mode === 'punch' ? MAX_W / PUNCH : MAX_W);
   const outT = range(f, c.to - 7, c.to);
   const out = 1 - EASE.snap(outT);
   let blockScale = 1;
   if (c.mode === 'punch') {
-    // scale punch : visible dès la 1ʳᵉ image (1,22) -> overshoot 0,96 -> 1
+    // scale punch : visible dès la 1ʳᵉ image (1,12) -> overshoot ~0,97 -> 1
     const s = popSpring(f, c.from, 30, {damping: 10, stiffness: 260, mass: 0.5});
-    blockScale = 1.22 - 0.22 * s;
+    blockScale = PUNCH - (PUNCH - 1) * s;
   }
   let wi = 0;
   return (

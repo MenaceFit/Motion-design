@@ -160,7 +160,8 @@ def lamp_layer(keys, fps, n, rng):
         at = int(fr[i] * SR)
         m = int(SR * 0.05)
         cr = rng.standard_normal(m) * np.exp(-np.arange(m) / (SR * 0.006))
-        cr = S.lowpass(cr, 5000) + 0.3 * np.sign(np.sin(2 * np.pi * 100 * np.arange(m) / SR)) * np.exp(-np.arange(m) / (SR * 0.02))
+        cr[:int(SR * 0.0015)] *= np.linspace(0, 1, int(SR * 0.0015))  # attaque 1,5 ms : évite le débordement AAC
+        cr = S.lowpass(cr, 4000) + 0.3 * np.sign(np.sin(2 * np.pi * 100 * np.arange(m) / SR)) * np.exp(-np.arange(m) / (SR * 0.02))
         seg = out[at:at + m]
         seg += cr[:len(seg)] * 0.55 * jump
     return out
@@ -268,7 +269,21 @@ def main():
     sfx[:, 0] += lamp; sfx[:, 1] += lamp
 
     mix = bed + sfx * 10 ** (P.get('sfx_db', 3) / 20)
-    mix = board(mix, HighpassFilter(30), Compressor(threshold_db=-16, ratio=2.2, attack_ms=8, release_ms=160), Limiter(threshold_db=-1.0))
+    mix = board(mix, HighpassFilter(30), Compressor(threshold_db=-16, ratio=2.2, attack_ms=8, release_ms=160))
+    # mastering : -14 LUFS puis limiteur, et contrôle du true peak (suréchantillonnage ×4) ≤ -2,5 dBTP
+    # => tools/finish.sh n'a presque plus rien à corriger (sinon il remonte le niveau au-dessus du limiteur)
+    import pyloudnorm as pyln
+    from scipy.signal import resample_poly
+    for _ in range(4):
+        lufs = pyln.Meter(SR).integrated_loudness(mix)
+        mix = mix * 10 ** ((-14.0 - lufs) / 20)
+        mix = board(mix, Limiter(threshold_db=-3.0, release_ms=80))
+        tp = 20 * np.log10(np.abs(resample_poly(mix, 4, 1, axis=0)).max() + 1e-9)
+        if tp > -2.5:
+            mix = mix * 10 ** ((-2.5 - tp) / 20)
+        if abs(pyln.Meter(SR).integrated_loudness(mix) + 14) < 0.3:
+            break
+    print(f'master : {pyln.Meter(SR).integrated_loudness(mix):.1f} LUFS, true peak {20 * np.log10(np.abs(resample_poly(mix, 4, 1, axis=0)).max()):.1f} dBTP')
     sf.write(out_path, mix.astype(np.float32), SR, subtype='PCM_24')
     if stems:
         os.makedirs(stems, exist_ok=True)
