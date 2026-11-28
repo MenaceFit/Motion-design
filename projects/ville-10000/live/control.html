@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régie — La Grande Place</title>
+<style>
+  :root { --bg:#0b0f24; --card:#141a3a; --ink:#eef1ff; --mute:#9aa3c7; --gold:#ffc24a; --red:#ff5d5d; --green:#4fd18b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:16px; align-items:center; padding:14px 18px; background:var(--card); flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0 12px 0 0; }
+  .pill { padding:4px 10px; border-radius:20px; background:#222a55; color:var(--mute); }
+  .ok { color:var(--green); } .ko { color:var(--red); }
+  main { display:grid; grid-template-columns: minmax(280px,1fr) minmax(280px,1fr); gap:16px; padding:16px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--card); border-radius:12px; padding:14px; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:0 0 10px; }
+  .row { display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid #222a55; }
+  .row:last-child { border-bottom:0; }
+  .n { color:var(--gold); font-weight:700; min-width:64px; }
+  .grow { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  button { font:inherit; border:0; border-radius:8px; padding:8px 12px; background:#2a3470; color:var(--ink); cursor:pointer; }
+  button.gold { background:var(--gold); color:#1d1405; font-weight:700; }
+  button.red { background:#5a1f2a; color:#ffd6d6; }
+  input { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid #2a3470; background:#0b0f24; color:var(--ink); }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  pre { margin:0; max-height:300px; overflow:auto; font:12px/1.5 ui-monospace, monospace; color:var(--mute); white-space:pre-wrap; }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:middle; }
+  .big { font-size:28px; font-weight:800; color:var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Régie — La Grande Place</h1>
+  <span class="pill" id="mode">…</span>
+  <span class="pill" id="conn">…</span>
+  <span class="pill" id="graff">…</span>
+  <span class="pill">Habitants <b id="total">0</b> / 10 000</span>
+  <span class="pill">Abonnés du live <b id="follows">0</b></span>
+  <button id="pause">⏸ Pause</button>
+  <button id="skip">⏭ Passer</button>
+  <a class="pill" href="/" target="_blank">Ouvrir la scène ↗</a>
+</header>
+<main>
+  <section>
+    <h2>En train de peindre</h2>
+    <div id="current" class="big">—</div>
+    <h2 style="margin-top:16px">File d'attente (<span id="qn">0</span>)</h2>
+    <div id="queue"></div>
+  </section>
+  <section>
+    <h2>Ajouter à la main (mode secours)</h2>
+    <form id="add"><input id="pseudo" placeholder="pseudo" required maxlength="30"><input id="texte" placeholder="métier / couleur (facultatif)"><button class="gold">Ajouter</button></form>
+    <h2 style="margin-top:16px">Derniers peints</h2>
+    <div id="recent"></div>
+    <h2 style="margin-top:16px">Journal</h2>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let ws;
+  const sw = (l) => l ? `<span class="sw" style="background:${l.tenue}"></span> <span class="sw" style="background:${l.accent}"></span>` : '';
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function connect() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'state') {
+        $('mode').textContent = m.mode; $('graff').textContent = 'Graffeur : ' + m.graffeur;
+        $('conn').innerHTML = m.connected ? '<span class="ok">● connecté</span>' : '<span class="ko">● non connecté</span>';
+        $('total').textContent = m.total; $('follows').textContent = m.liveFollows; $('qn').textContent = m.queue.length;
+        $('pause').textContent = m.paused ? '▶ Reprendre' : '⏸ Pause';
+        $('current').innerHTML = m.current ? `N°${m.current.item.n} ${esc(m.current.item.pseudo)}` : '—';
+        $('queue').innerHTML = m.queue.map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)} ${sw(q.look)}</span><small>${q.status}</small><button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>vide</small>';
+        $('recent').innerHTML = m.recent.slice().reverse().map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)} ${sw(q.look)}</span><button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>personne encore</small>';
+      }
+      if (m.type === 'log') $('log').textContent = m.lines.slice().reverse().join('\n');
+    };
+    ws.onclose = () => setTimeout(connect, 1500);
+  }
+  connect();
+  const cmd = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
+  $('pause').onclick = () => cmd({cmd: 'pause'});
+  $('skip').onclick = () => cmd({cmd: 'skip'});
+  $('add').onsubmit = (e) => { e.preventDefault(); cmd({cmd: 'add', pseudo: $('pseudo').value, texte: $('texte').value}); $('pseudo').value = ''; $('texte').value = ''; };
+  document.body.addEventListener('click', (e) => {
+    const n = e.target.dataset?.ban;
+    if (n && confirm(`Retirer l'habitant N°${n} de la ville ?`)) cmd({cmd: 'ban', n});
+  });
+</script>
+</body>
+</html>

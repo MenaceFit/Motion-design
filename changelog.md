@@ -205,3 +205,17 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   `episode.mjs --remix` pour changer le son sans re-rendre l'image. Testé avec des répliques Pico (non livrées).
 - `LIVE.md` : architecture du live « Grande Place » (connecteur TikTok non officiel → bridge Node → Claude vision →
   paramètres de personnage → scène temps réel capturée par LIVE Studio/OBS), risques et plan en 5 étapes.
+
+## 2026-11-28 (3) — Live interactif « La Grande Place » construit
+- `projects/ville-10000/live/` : bridge Node (file, registre atomique, cadence serveur, modération, régie WebSocket,
+  écoute locale seulement), connecteur TikTok non officiel (`tiktok-live-connector` 2.5 : follow, chat `!moi`, likes,
+  cadeaux), simulation de répétition (registre séparé `out/live-sim/`), régie web `/control`.
+- Graffeur : photo → apparence (vocabulaire fermé `shared/looks.mjs`) via Claude (`beta.messages.parse`, opus 5.5,
+  effort low, fallbacks par défaut) ou mode local (couleurs dominantes). Testé en mode local seulement (pas de clé ici).
+- Rig : prop `apparence` (cheveux, accessoires, compagnon chat/chien) ; les épisodes vidéo réutilisent l'apparence du live.
+- Scène temps réel Vite + r3f (mêmes composants que les vidéos) : place, podium, robot graffeur à béret, jet de
+  peinture, file de fantômes, mur des 10 derniers, cœurs/feux d'artifice, HUD adapté aux zones du live TikTok, son Web Audio.
+- Leçons : en vertical il faut reculer la caméra (20 m) sinon le podium tombe dans le chat ; trop d'étiquettes 3D
+  chevauchent le HUD (garder tête de file + 3 derniers) ; captures calées sur l'événement `paint` pour vérifier une séquence.
+- `npm test` : + test d'intégration du live (registre réel intact, modération, ajout manuel, numéros continus).
+- Skill `tiktok-live`.

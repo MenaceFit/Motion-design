@@ -1,0 +1,46 @@
+// Son du live : SFX synthétisés de la série (audio/sfx) + boucle musicale, via Web Audio.
+// Navigateur classique : un clic débloque le son. OBS / TikTok LIVE Studio (source navigateur) : lecture automatique.
+const NAMES = ['pop', 'pop_hi', 'boing', 'tick', 'hop', 'chime', 'shimmer', 'whoosh_long', 'swish', 'blip'];
+let ctx: AudioContext | null = null;
+const buffers = new Map<string, AudioBuffer>();
+let master: GainNode | null = null;
+const muted = new URLSearchParams(location.search).get('son') === '0';
+
+async function load(name: string, url: string) {
+  try {
+    const r = await fetch(url);
+    buffers.set(name, await ctx!.decodeAudioData(await r.arrayBuffer()));
+  } catch {/* son absent : on continue sans */}
+}
+export const sound = {
+  init() {
+    if (ctx || muted) return;
+    ctx = new AudioContext();
+    master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
+    NAMES.forEach((n) => load(n, `/audio/sfx/${n}.wav`));
+    load('music', '/audio/musique-nuit-96bpm-boucle20s.mp3').then(() => {
+      const b = buffers.get('music'); if (!b || !ctx || !master) return;
+      const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
+      const g = ctx.createGain(); g.gain.value = 0.35; src.connect(g).connect(master); src.start();
+    });
+  },
+  get blocked() {return !!ctx && ctx.state === 'suspended';},
+  resume() {ctx?.resume();},
+  play(name: string, gain = 1) {
+    if (!ctx || !master || ctx.state !== 'running') return;
+    const b = buffers.get(name); if (!b) return;
+    const src = ctx.createBufferSource(); src.buffer = b;
+    const g = ctx.createGain(); g.gain.value = gain; src.connect(g).connect(master); src.start();
+  },
+  /** bombe de peinture : bruit filtré avec petites pulsations (pschhht… pschht) */
+  spray(ms: number) {
+    if (!ctx || !master || ctx.state !== 'running') return;
+    const n = Math.floor(ctx.sampleRate * ms / 1000);
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate); const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) {const t = i / ctx.sampleRate; d[i] = (Math.random() * 2 - 1) * (0.55 + 0.45 * Math.sin(t * 9) ** 2) * Math.min(1, t * 20, (n - i) / ctx.sampleRate * 10);}
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 0.7;
+    const g = ctx.createGain(); g.gain.value = 0.12;
+    src.connect(bp).connect(g).connect(master); src.start();
+  },
+};

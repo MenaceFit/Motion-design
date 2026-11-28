@@ -43,7 +43,7 @@ if (numero >= 2) {
   // les habitants ingérés sans numéro d'épisode arrivent dans celui-ci
   for (const r of registry.residents) if (r.episode == null) r.episode = numero;
   if (!flag('dry')) fs.writeFileSync(registryPath, JSON.stringify(registry, null, 2) + '\n');
-  residents = registry.residents.filter((r) => r.episode <= numero);
+  residents = registry.residents.filter((r) => r.episode <= numero && !r.banni); // retirés en régie : jamais montrés
   console.log(`Habitants : +${added.length} nouveaux (épisode ${numero}) · ${rejected.length} écartés · total ${residents.length}`);
 }
 

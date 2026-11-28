@@ -1,1 +1,1 @@
-{"compilerOptions":{"target":"ES2020","module":"ES2020","moduleResolution":"bundler","jsx":"react-jsx","strict":true,"skipLibCheck":true,"esModuleInterop":true,"allowJs":true,"checkJs":false,"resolveJsonModule":true,"noEmit":true,"lib":["DOM","ES2022"]},"include":["src","shared"]}
+{"compilerOptions":{"target":"ES2020","module":"ES2020","moduleResolution":"bundler","jsx":"react-jsx","strict":true,"skipLibCheck":true,"esModuleInterop":true,"allowJs":true,"checkJs":false,"resolveJsonModule":true,"noEmit":true,"lib":["DOM","ES2022"]},"include":["src","shared","live/scene"]}

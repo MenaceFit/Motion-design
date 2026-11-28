@@ -68,7 +68,7 @@ export const Episode: React.FC<EpisodeProps> = (props) => {
           const showLabel = close || cam.dist < 20;
           const res = byN.get(r.n)!;
           return (
-            <Character key={r.n} seedKey={res.pseudo} frame={f} position={[lot.slot[0], 0.12, lot.slot[1]]} metier={res.metier} couleur={res.couleur}
+            <Character key={r.n} seedKey={res.pseudo} frame={f} position={[lot.slot[0], 0.12, lot.slot[1]]} metier={res.metier} couleur={res.couleur} apparence={res.look}
               popAt={e ? e.pop : -999} accessoryAt={e ? e.pop + 5 : undefined} label={showLabel ? res.pseudo : undefined}
               labelPx={close ? 84 : 40} labelAt={e?.label ?? undefined} badge={close ? `N°${r.n}` : undefined} jobChipAt={close && e?.chip ? e.chip : undefined}
               pose={e ? e.pose : 'idle'} poseAt={e ? e.poseAt : 0} jumpH={0.4} />

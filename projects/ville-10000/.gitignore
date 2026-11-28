@@ -3,3 +3,4 @@ out/*
 !out/video-01.mp4
 !out/video-01-legende.txt
 stills/tmp/
+live/scene/dist/

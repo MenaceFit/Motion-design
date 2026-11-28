@@ -12,5 +12,6 @@ export type City = {
   bounds: {minX: number; maxX: number; minZ: number; maxZ: number};
 };
 export type Resident = {
-  n: number; pseudo: string; metier?: string | null; couleur?: string | null; date?: string; episode: number;
+  n: number; pseudo: string; metier?: string | null; couleur?: string | null; date?: string; episode: number | null;
+  look?: Record<string, unknown> | null; source?: string;
 };

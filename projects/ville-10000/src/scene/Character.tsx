@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import {METIERS} from '../../shared/metiers.mjs';
 // @ts-ignore
 import {rng, hash} from '../../shared/city.mjs';
+// @ts-ignore
+import {CHEVEUX, lookParts, sanitizeLook} from '../../shared/looks.mjs';
 import {clamp, squashStretch, popOut, range, EASE} from '../lib/anim';
 import {toonGradient} from './materials';
 import {Label} from './Label';
@@ -21,6 +23,7 @@ export type CharacterProps = {
   poseAt?: number;            // frame de début de la pose (wave / jump)
   metier?: string | null;
   couleur?: string | null;    // tenue
+  apparence?: Record<string, unknown> | null; // apparence peinte par le graffeur (live) — shared/looks.mjs
   ghost?: boolean;            // personnage « fantôme » translucide (place libre)
   label?: string;             // pseudo affiché au-dessus de la tête
   labelPx?: number;
@@ -82,7 +85,7 @@ const basic = (c: string, opacity = 1) => {
 type Part = {g: string; at: string; p: number[]; r?: number[]; s: number[]; c: string; e?: number; o?: number};
 
 export const Character: React.FC<CharacterProps> = (props) => {
-  const {seedKey, frame: f, position, rotY = 0, popAt = -999, outAt, pose = 'idle', poseAt = 0, metier, couleur, ghost = false,
+  const {seedKey, frame: f, position, rotY = 0, popAt = -999, outAt, pose = 'idle', poseAt = 0, metier: metierProp, couleur, apparence, ghost = false,
     label, labelPx = 64, labelAt, badge, jobChipAt, accessoryAt, scale = 1, jumpH = 0.55} = props;
   const look = useMemo(() => {
     const r = rng(hash(...[...seedKey].map((ch) => ch.charCodeAt(0)), 31));
@@ -91,8 +94,11 @@ export const Character: React.FC<CharacterProps> = (props) => {
       blinkEvery: 70 + Math.floor(r() * 50), blinkPhase: Math.floor(r() * 60), breathe: 44 + r() * 12, phase: r() * 10,
     };
   }, [seedKey]);
+  const metier = metierProp ?? (apparence ? sanitizeLook(apparence).metier : null);
   const job = metier ? (METIERS as Record<string, {label: string; emoji: string; shirt: string; pants: string; parts: Part[]}>)[metier] : undefined;
-  const shirt = couleur ?? job?.shirt ?? '#ff8a5c';
+  const ap = useMemo(() => (apparence ? sanitizeLook(apparence) : null), [apparence]);
+  const parts = useMemo(() => [...((job?.parts ?? []) as Part[]), ...(ap ? (lookParts(ap) as Part[]) : [])], [job, ap]);
+  const shirt = couleur ?? (job ? job.shirt : ap?.tenue) ?? '#ff8a5c';
   const pants = job?.pants ?? '#34406b';
 
   // --- apparition / disparition ---
@@ -128,7 +134,7 @@ export const Character: React.FC<CharacterProps> = (props) => {
 
   // accessoires : pop décalé (follow-through)
   const accK = accessoryAt !== undefined ? squashStretch(f, accessoryAt)[1] : 1;
-  const parts = (job?.parts ?? []) as Part[];
+  const hairHex = ap ? (CHEVEUX as Record<string, string | null>)[ap.cheveux] : look.hair;
   const at = (where: string) => parts.filter((p) => p.at === where).map((p, i) => (
     <mesh key={`${where}${i}`} geometry={G.prim[p.g]} position={p.p as [number, number, number]} rotation={(p.r ?? [0, 0, 0]) as [number, number, number]}
       scale={p.s.map((v) => v * Math.max(0, accK)) as [number, number, number]} material={mat(p.c, ghost, p.e ?? 0, p.o ?? 1)} castShadow={!ghost && (p.o ?? 1) >= 1} />
@@ -136,7 +142,7 @@ export const Character: React.FC<CharacterProps> = (props) => {
   const hasHat = parts.some((p) => p.at === 'head' && p.p[1] > 0.15);
 
   const M = {
-    skin: mat(look.skin, ghost), hair: mat(look.hair, ghost), shirt: mat(shirt, ghost), pants: mat(pants, ghost), shoe: mat('#2a2230', ghost),
+    skin: mat(look.skin, ghost), hair: mat(hairHex ?? look.hair, ghost), shirt: mat(shirt, ghost), pants: mat(pants, ghost), shoe: mat('#2a2230', ghost),
     eye: ghost ? basic('#2b3a78', 0.8) : basic('#15121c'), spark: basic('#ffffff'),
     cheek: basic('#ff8fa3', ghost ? 0.25 : 0.55),
   };
@@ -175,8 +181,8 @@ export const Character: React.FC<CharacterProps> = (props) => {
           {/* tête */}
           <group position={[0, 0.9 + 0.006 * breath, 0]} rotation={[0, 0, headTilt]}>
             <mesh geometry={G.head} material={M.skin} castShadow={cast} />
-            {!hasHat && <mesh geometry={G.hair} material={M.hair} position={[0, 0.03, -0.03]} rotation={[-0.35, 0, 0]} castShadow={cast} />}
-            {hasHat && <mesh geometry={G.hair} material={M.hair} position={[0, -0.01, -0.05]} rotation={[-0.7, 0, 0]} scale={[1, 0.8, 1]} />}
+            {hairHex !== null && !hasHat && <mesh geometry={G.hair} material={M.hair} position={[0, 0.03, -0.03]} rotation={[-0.35, 0, 0]} castShadow={cast} />}
+            {hairHex !== null && hasHat && <mesh geometry={G.hair} material={M.hair} position={[0, -0.01, -0.05]} rotation={[-0.7, 0, 0]} scale={[1, 0.8, 1]} />}
             {[-1, 1].map((s) => (
               <group key={s}>
                 <mesh geometry={G.eye} material={M.eye} position={[s * 0.095, 0.02, 0.238]} scale={[1, blink, 1]} />
