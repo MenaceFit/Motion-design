@@ -4,6 +4,7 @@
 //  3. bande son (scripts/audio.py)  4. rendu Remotion  5. mux + finition -14 LUFS (tools/finish.sh)
 //  6. QC (tools/qc_check.py)  7. stills de contrôle (+ variante zones de sécurité)  8. légende
 // Options : --draft (demi-résolution, rapide) --no-render (audio + stills) --dry (n'écrit pas le registre)
+//           --remix (réutilise l'image déjà rendue out/tmp-NN/silent.mp4 : nouvelle voix/son sans re-rendu)
 //           --comments f.json --registry f.json --out dossier --concurrency 4
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +51,8 @@ if (numero >= 2) {
 let comp, props, tl, plan, keySeconds;
 if (numero === 1) {
   comp = 'Video01'; props = {};
-  plan = {fps: FPS, frames: DURATION, loop: true, seed: 1, sfx: V1.sfx, lamp: [...V1.lampFlickerOn, [100, 1], ...V1.lampFlickerOff], music: {bpm: V1.music.bpm, duck: V1.music.duck}};
+  plan = {fps: FPS, frames: DURATION, loop: true, seed: 1, sfx: V1.sfx, lamp: [...V1.lampFlickerOn, [100, 1], ...V1.lampFlickerOff], music: {bpm: V1.music.bpm, duck: V1.music.duck},
+    voice: V1.voice, voice_dir: 'voix/video-01'};
   keySeconds = [0.5, 2.5, 5, 9, 13, 16, 19];
 } else {
   comp = 'Episode'; props = {numero, residents};
@@ -76,7 +78,10 @@ if (!flag('no-render')) {
   const rargs = ['remotion', 'render', 'src/index.ts', comp, silent, `--props=${propsPath}`, `--concurrency=${arg('concurrency', '4')}`, '--muted'];
   if (flag('draft')) rargs.push('--scale=0.5');
   const t0 = Date.now();
-  run('npx', rargs);
+  if (flag('remix') && !fs.existsSync(silent) && fs.existsSync(final)) // conteneur neuf : on repart de l'image du MP4 livré
+    run('ffmpeg', ['-v', 'error', '-y', '-i', final, '-map', '0:v', '-c', 'copy', silent]);
+  if (flag('remix') && fs.existsSync(silent)) console.log(`--remix : image réutilisée (${silent}), seul le son est refait`);
+  else run('npx', rargs);
   console.log(`Rendu : ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   const mux = path.join(TMP, 'mux.mov');
   run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'pcm_s24le', '-shortest', mux]);

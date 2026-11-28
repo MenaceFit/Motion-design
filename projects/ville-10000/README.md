@@ -7,6 +7,6 @@
 5. Le script ajoute les nouveaux habitants à `data/residents.json` (numéros définitifs, à committer).
 6. Il génère le son, rend la vidéo, normalise à -14 LUFS et lance le QC.
 7. Résultat : `out/video-02.mp4`, `out/video-02-legende.txt`, stills de contrôle dans `out/video-02-stills/`.
-8. Relire les stills (dont `*-safe.jpg` : zones de sécurité) et les pseudos avant de publier.
-9. Ne publier que si le QC affiche « OK ». Jamais de faux habitant dans `data/`.
-10. Détails : skills `.claude/skills/` (city-engine, character-rig, motion-design, hook-builder, render-pipeline, comments-ingest).
+8. Relire les stills (dont `*-safe.jpg`) et les pseudos ; ne publier que si le QC affiche « OK » (jamais de faux habitant).
+9. Voix off : script dans `voix/video-01/SCRIPT-ELEVENLABS.md`, fichiers `v1…v7` dans ce dossier, puis `npm run episode -- --numero 1 --remix`.
+10. Live interactif (étude) : `LIVE.md`. Détails : skills `.claude/skills/` (city-engine, character-rig, motion-design, hook-builder, render-pipeline, comments-ingest).

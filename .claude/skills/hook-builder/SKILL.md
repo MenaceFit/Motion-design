@@ -38,5 +38,13 @@ description: Conçoit et vérifie le hook des 3 premières secondes d'une vidéo
 | H9 | « ÉCRIS « DJ » ET REGARDE » | swap de tenue instantané | démonstration personnalisation |
 | H10 | « 9 999 PLACES LIBRES » | compteur qui roule | urgence / rareté (honnête : chiffres réels uniquement) |
 
+## Appel à l'abonnement (objectif 10 000 abonnés)
+- Formule qui marche avec la mécanique : **« Commente ton pseudo… abonne-toi pour te voir demain »**. L'abonnement
+  sert à *voir* son personnage arriver ; ne pas en faire une condition invérifiable (on ne voit pas qui s'abonne
+  depuis les commentaires). TikTok exclut du fil Pour toi les « fausses incitations » à suivre (source secondaire
+  citant le guide FYF officiel, à revérifier).
+- Bouton générique « + S'ABONNER » → tap → « ABONNÉ ✓ » (`FollowButton`, pas la charte TikTok) au milieu ET à la fin.
+- En live, l'abonnement est vérifiable (événement follow) : là, la récompense peut être immédiate (voir `projects/ville-10000/LIVE.md`).
+
 Règle d'honnêteté : un hook ne promet que ce que la vidéo montre (pas de faux habitants, pas de faux
 chiffres). Les nombres viennent toujours de `data/residents.json`.

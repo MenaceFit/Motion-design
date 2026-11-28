@@ -9,7 +9,7 @@ import {generateCity} from '../shared/city.mjs';
 import {blurFor, DepthBlur, Quality, World} from './World';
 import {Beacon, Burst, cameraAt, CamKey, HeroLamp, SlotMarker} from './scene/Stage';
 import {Character} from './scene/Character';
-import {Caption, CaptionSpec, Counter, JobPicker, SafeZones, useFonts, Vignette} from './overlay/Overlay';
+import {Caption, CaptionSpec, Counter, FollowButton, JobPicker, SafeZones, useFonts, Vignette} from './overlay/Overlay';
 // @ts-ignore
 import {METIERS} from '../shared/metiers.mjs';
 import {keys, popSpring, range, clamp, EASE} from './lib/anim';
@@ -92,6 +92,7 @@ export const Video01: React.FC<Video01Props> = ({safeZones = false, q}) => {
       <Counter frame={f} inAt={V1.counter.in} outAt={V1.counter.hide[0]} value={0} ticks={V1.counter.ticks} />
       <Counter frame={f} inAt={V1.counter.hide[1]} outAt={V1.counter.out} value={0} />
       {(V1.captions as CaptionSpec[]).map((c, i) => <Caption key={i} c={c} frame={f} />)}
+      {(V1.follow as {at: number; tap: number; out: number; y: number}[]).map((b, i) => <FollowButton key={i} frame={f} {...b} />)}
       {safeZones && <SafeZones />}
     </AbsoluteFill>
   );

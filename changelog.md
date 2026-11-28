@@ -196,3 +196,12 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   (loudnorm passait en mode dynamique et remontait les crêtes).
 - Corrections après relecture image par image : hook qui débordait à gauche (punch 1,22 → 1,12 compensé),
   saut de caméra f440 (`decel` → `reveal`), retour au lampadaire adouci ; re-rendu par segments + raccord ffmpeg.
+
+## 2026-11-28 (2) — Vidéo n°1 orientée abonnement + voix ElevenLabs + étude du live
+- Objectif clarifié par l'utilisateur : **10 000 abonnés**. Texte 7–11 s « ABONNE-TOI… …ET TU VIS ICI. », bouton
+  générique « + S'ABONNER → ABONNÉ ✓ » à 7,4 s et à 18,4 s (re-rendu par segments).
+- Script ElevenLabs (7 répliques, durées max calées sur les plans) : `voix/video-01/SCRIPT-ELEVENLABS.md`.
+- `audio.py` : voix par réplique (ffmpeg, coupe des silences, contrôle de durée, compression) + ducking musique 9 dB ;
+  `episode.mjs --remix` pour changer le son sans re-rendre l'image. Testé avec des répliques Pico (non livrées).
+- `LIVE.md` : architecture du live « Grande Place » (connecteur TikTok non officiel → bridge Node → Claude vision →
+  paramètres de personnage → scène temps réel capturée par LIVE Studio/OBS), risques et plan en 5 étapes.

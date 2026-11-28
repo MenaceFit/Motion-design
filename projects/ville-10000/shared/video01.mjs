@@ -51,10 +51,28 @@ export const V1 = {
   captions: [
     {id: 'hook', from: 0, to: 40, lines: ['CETTE VILLE', 'EST VIDE.'], y: 300, size: 132, mode: 'punch'},
     {id: 'comment', from: 110, to: 206, lines: ['COMMENTE', 'TON PSEUDO'], y: 1236, size: 118, mode: 'words', accent: 1},
-    {id: 'live', from: 214, to: 326, lines: ['…ET TU', 'VIS ICI.'], y: 1236, size: 124, mode: 'words', accent: 1},
+    {id: 'live', from: 214, to: 326, lines: ['ABONNE-TOI…', '…ET TU VIS ICI.'], y: 1140, size: 116, mode: 'words', accent: 1},
     {id: 'metier', from: 334, to: 448, lines: ['PSEUDO + MÉTIER', '= TON PERSONNAGE'], y: 1262, size: 96, mode: 'words', accent: 1},
     {id: 'first', from: 458, to: 540, lines: ['LE 1^ER COMMENTAIRE', '= HABITANT N°1'], y: 1180, size: 94, mode: 'words', accent: 1},
     {id: 'cta', from: 546, to: 594, lines: ['ABONNE-TOI', 'POUR TE VOIR', 'DEMAIN'], y: 330, size: 112, mode: 'words', accent: 0},
+  ],
+
+  // Bouton « S'ABONNER » (générique, pas la charte TikTok) : pop, tap, devient « ABONNÉ »
+  follow: [
+    {at: 222, tap: 262, out: 326, y: 1418},
+    {at: 552, tap: 564, out: 594, y: 720},
+  ],
+
+  // Voix off (ElevenLabs, 1 fichier par réplique dans voix/video-01/<id>.mp3|wav) — voir voix/video-01/SCRIPT-ELEVENLABS.md
+  // f = frame où la réplique commence ; max = durée max (s) avant le plan suivant.
+  voice: [
+    {id: 'v1', f: 3, max: 1.5, text: 'Cette ville est vide.'},
+    {id: 'v2', f: 42, max: 2.1, text: 'Zéro habitant… sur dix mille.'},
+    {id: 'v3', f: 112, max: 3.0, text: 'Commente ton pseudo… et ton personnage apparaît ici.'},
+    {id: 'v4', f: 216, max: 3.4, text: 'Abonne-toi… ta fenêtre s\'allume. Tu vis ici.'},
+    {id: 'v5', f: 334, max: 3.6, text: 'Ajoute ton métier : boulanger… DJ… pompier.'},
+    {id: 'v6', f: 458, max: 2.9, text: 'Le premier qui commente devient l\'habitant numéro un.'},
+    {id: 'v7', f: 548, max: 1.7, text: 'Abonne-toi pour te voir demain.'},
   ],
 
   // SFX : {f, sfx, gain(dB)} — chaque son a une fonction (voir SOUND_CUES.md)
@@ -75,6 +93,8 @@ export const V1 = {
     {f: 222, sfx: 'switch', gain: -8, why: 'interrupteur de la fenêtre'},
     {f: 224, sfx: 'warm_glow', gain: -10, why: 'lumière chaude qui s\'étend'},
     {f: 236, sfx: 'chime', gain: -15, why: 'salut de la main'},
+    {f: 262, sfx: 'click', gain: -9, why: 'tap sur S\'ABONNER'},
+    {f: 265, sfx: 'blip', gain: -12, why: 'devient ABONNÉ'},
     {f: 326, sfx: 'swish', gain: -13, why: 'le fantôme laisse place aux variantes'},
     {f: 334, sfx: 'pop', gain: -6, why: 'boulanger pop'},
     {f: 339, sfx: 'pop_hi', gain: -10, why: 'accessoire (toque) pop'},
@@ -92,6 +112,8 @@ export const V1 = {
     {f: 500, sfx: 'shimmer', gain: -16, why: 'halo qui pulse'},
     {f: 530, sfx: 'shimmer', gain: -17, why: 'halo qui pulse'},
     {f: 542, sfx: 'whoosh_long', gain: -12, why: 'retour au lampadaire'},
+    {f: 564, sfx: 'click', gain: -9, why: 'tap sur S\'ABONNER'},
+    {f: 567, sfx: 'blip', gain: -12, why: 'devient ABONNÉ'},
     {f: 570, sfx: 'sizzle', gain: -9, why: 'le lampadaire grésille'},
     {f: 584, sfx: 'power_down', gain: -9, why: 'le lampadaire s\'éteint'},
   ],

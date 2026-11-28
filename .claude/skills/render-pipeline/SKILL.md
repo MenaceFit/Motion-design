@@ -17,6 +17,12 @@ H.264 High CRF 17, yuv420p, GOP 2 s, faststart) → `tools/qc_check.py` → stil
 Sorties : `out/video-NN.mp4`, `out/video-NN-legende.txt`, `out/video-NN-stills/`, `out/tmp-NN/` (props,
 plan audio, stems, événements QC).
 
+## Voix off (ElevenLabs ou autre)
+Répliques déclarées dans le minutage (`voice: [{id, f, max, text}]`), fichiers `voix/<vidéo>/<id>.(wav|mp3)`.
+`audio.py` décode via ffmpeg, coupe les silences (-42 dB), cale chaque réplique sur sa frame, signale celles qui
+dépassent `max`, compresse la voix et baisse la musique de 9 dB sous elle. Nouvelle voix sans re-rendu :
+`npm run episode -- --numero N --remix` (réutilise `out/tmp-NN/silent.mp4`, sinon l'image du MP4 livré).
+
 ## Environnement (conteneur cloud)
 ```bash
 export CHROMIUM_PATH=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell

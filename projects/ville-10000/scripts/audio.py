@@ -236,6 +236,55 @@ def crickets(total, seed):
     return out
 
 
+# ------------------------------------------------------------------ voix (prises ElevenLabs, 1 fichier par réplique)
+def load_any(path):
+    """Décode mp3/wav/flac/m4a en mono 48 kHz via ffmpeg (aucune dépendance de codec côté Python)."""
+    import subprocess
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).copy()
+
+
+def trim_silence(x, db=-42):
+    e = np.abs(x) > 10 ** (db / 20)
+    if not e.any():
+        return x
+    i, j = np.argmax(e), len(e) - np.argmax(e[::-1])
+    return x[max(0, i - int(SR * 0.015)): min(len(x), j + int(SR * 0.08))]
+
+
+def voice_layer(P, n):
+    """Place chaque réplique sur sa frame de départ. Retourne (piste voix, rapport)."""
+    out, report = np.zeros(n), []
+    vdir = P.get('voice_dir')
+    for v in P.get('voice', []):
+        f = next((os.path.join(vdir, v['id'] + ext) for ext in ('.wav', '.mp3', '.flac', '.m4a', '.ogg') if vdir and os.path.exists(os.path.join(vdir, v['id'] + ext))), None)
+        if not f:
+            report.append(f"  · {v['id']} absente ({v['text']})")
+            continue
+        x = trim_silence(load_any(f))
+        x = x / (np.abs(x).max() + 1e-9) * 0.7
+        d = len(x) / SR
+        flag = '' if d <= v['max'] + 0.05 else f'  ⚠ trop longue de {d - v["max"]:.2f} s (régénérer plus vite ou raccourcir)'
+        report.append(f"  · {v['id']} {d:.2f} s / max {v['max']:.2f} s{flag}")
+        place(out, x, v['f'] / P['fps'])
+    return out, report
+
+
+def duck_gain(voice, depth_db=9.0, attack=0.02, release=0.3):
+    """Gain (linéaire) à appliquer à la musique : -depth_db quand la voix parle (enveloppe suivie)."""
+    env = np.abs(voice)
+    a, r = np.exp(-1 / (SR * attack)), np.exp(-1 / (SR * release))
+    hop = 240
+    e = env[: len(env) // hop * hop].reshape(-1, hop).max(1)
+    sm = np.zeros_like(e); acc = 0.0
+    for i, v in enumerate(e):
+        c = a ** hop if v > acc else r ** hop
+        acc = c * acc + (1 - c) * v; sm[i] = acc
+    k = np.clip(sm / 0.05, 0, 1)
+    g = 10 ** (-depth_db * k / 20)
+    return np.interp(np.arange(len(env)), np.arange(len(g)) * hop, g)
+
+
 # ------------------------------------------------------------------ main
 def main():
     plan_path, out_path = sys.argv[1], sys.argv[2]
@@ -268,7 +317,13 @@ def main():
     lamp = lamp_layer(P.get('lamp', []), fps, n, rng)
     sfx[:, 0] += lamp; sfx[:, 1] += lamp
 
-    mix = bed + sfx * 10 ** (P.get('sfx_db', 3) / 20)
+    voice, vrep = voice_layer(P, n)
+    if P.get('voice'):
+        print('voix :'); print('\n'.join(vrep))
+    if np.abs(voice).max() > 0:
+        bed *= duck_gain(voice)[:, None]                       # la musique s'efface sous la voix
+        voice = board(voice, HighpassFilter(90), Compressor(threshold_db=-20, ratio=3, attack_ms=5, release_ms=120))
+    mix = bed + sfx * 10 ** (P.get('sfx_db', 3) / 20) + np.stack([voice, voice], 1) * 10 ** (P.get('voice_db', 0) / 20)
     mix = board(mix, HighpassFilter(30), Compressor(threshold_db=-16, ratio=2.2, attack_ms=8, release_ms=160))
     # mastering : -14 LUFS puis limiteur, et contrôle du true peak (suréchantillonnage ×4) ≤ -2,5 dBTP
     # => tools/finish.sh n'a presque plus rien à corriger (sinon il remonte le niveau au-dessus du limiteur)
@@ -289,6 +344,7 @@ def main():
         os.makedirs(stems, exist_ok=True)
         sf.write(os.path.join(stems, 'music.wav'), bed.astype(np.float32), SR, subtype='PCM_24')
         sf.write(os.path.join(stems, 'sfx.wav'), sfx.astype(np.float32), SR, subtype='PCM_24')
+        sf.write(os.path.join(stems, 'voice.wav'), voice.astype(np.float32), SR, subtype='PCM_24')
     print(f'OK {out_path} — {n / SR:.2f} s, {len(P["sfx"])} SFX, boucle={loop}')
 
 

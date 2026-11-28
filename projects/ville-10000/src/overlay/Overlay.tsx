@@ -180,3 +180,30 @@ export const Roll: React.FC<{frame: number; roll: {from: number; to: number; pag
     </div>
   );
 };
+
+/** Bouton d'abonnement générique (aucune charte de plateforme) : pop, tap (onde), bascule « ABONNÉ ✓ ». */
+export const FollowButton: React.FC<{frame: number; at: number; tap: number; out: number; y: number}> = ({frame: f, at, tap, out, y}) => {
+  if (f < at || f > out + 8) return null;
+  const k = popSpring(f, at, 30, {damping: 10, stiffness: 220});
+  const o = 1 - EASE.snap(range(f, out, out + 8));
+  const done = f >= tap + 2;
+  const press = f >= tap && f < tap + 6 ? 1 - Math.abs(f - tap - 2) / 4 : 0;   // enfoncement
+  const pop = done ? popSpring(f, tap + 2, 30, {damping: 8, stiffness: 260}) : 0;
+  const ripple = range(f, tap, tap + 14);
+  return (
+    <div style={{position: 'absolute', top: y, left: SAFE_CX - 260, width: 520, height: 84, display: 'flex', justifyContent: 'center', alignItems: 'center',
+      opacity: o, transform: `scale(${k * (1 - 0.08 * press) * (1 + 0.06 * Math.sin(pop * Math.PI))})`}}>
+      {ripple > 0 && ripple < 1 && <div style={{position: 'absolute', width: 120 + 380 * ripple, height: 120 + 380 * ripple, borderRadius: '50%',
+        border: `6px solid rgba(255,194,74,${0.8 * (1 - ripple)})`}} />}
+      <div style={{fontFamily: FONT, fontSize: 44, letterSpacing: '0.02em', padding: '14px 40px', borderRadius: 44,
+        background: done ? 'rgba(10,14,40,0.82)' : '#ffc24a', color: done ? '#ffc24a' : '#1d1405',
+        border: done ? '4px solid #ffc24a' : '4px solid #fff3d6', boxShadow: '0 10px 30px rgba(0,0,0,0.45)', whiteSpace: 'nowrap'}}>
+        {done ? 'ABONNÉ ✓' : '+ S\'ABONNER'}
+      </div>
+      {f >= tap - 8 && f < tap + 10 && (
+        <div style={{position: 'absolute', left: 330, top: 40 + 30 * (1 - range(f, tap - 8, tap)), width: 46, height: 46, borderRadius: '50%',
+          background: 'rgba(255,255,255,0.9)', boxShadow: '0 4px 14px rgba(0,0,0,0.5)', opacity: 1 - range(f, tap + 4, tap + 10)}} />
+      )}
+    </div>
+  );
+};
