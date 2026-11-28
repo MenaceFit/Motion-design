@@ -173,3 +173,20 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   (moteur « file » de `tts_voice.py`). Mots placés sur la zone voisée au prorata des syllabes (±120 ms).
 - Connecteur ElevenLabs : génération possible mais « free generations busy » aux heures chargées ; l'audio généré n'est
   pas téléchargeable depuis le conteneur (api.us.elevenlabs.io, elevenlabsusercontent.com bloqués) → passer par un fichier.
+
+## 2026-11-28 — « La Ville des 10 000 » : moteur 3D + vidéo n°1
+- 6 nouvelles skills : `city-engine`, `character-rig`, `motion-design`, `hook-builder`, `render-pipeline`,
+  `comments-ingest` (valeurs chiffrées, code, pièges rencontrés).
+- `projects/ville-10000/` : Remotion 4.0.290 + @remotion/three. Ville procédurale déterministe (seed 10000,
+  îlots en spirale, parcelle n = habitant n, instancing ≈ 30 draw calls), personnages chibi animés en code
+  (idle, salut, saut, pop squash & stretch, fantôme), 22 métiers pilotés par données, étiquettes billboard
+  à taille fixe en pixels.
+- Vidéo n°1 « La ville est vide » (20 s, boucle) + composition `Episode` générique (gros plans des arrivants,
+  registre au-delà de 8, compteur, récap, appel à commenter). `npm run episode -- --numero N`.
+- Ingestion des commentaires : nettoyage, doublons, modération (mots entiers vs sous-chaînes, leet, lettres
+  espacées), métier/couleur, numéros stables ; `npm test` couvre les cas de référence.
+- Son 100 % synthétisé (`scripts/audio.py`) : berceuse 96 BPM bouclable, grillons, grésillement calé sur la
+  courbe de lumière, 18 SFX.
+- Leçons de rendu (WebGL logiciel) : EffectComposer = +5 s/image → flou de profondeur fait par le compositeur
+  du navigateur (`backdrop-filter` masqué) ; cutaway caméra par le plan near ; accessoires de tête à
+  contrôler (yeux masqués) ; étiquettes qui sautent sous le compteur → suivi du saut à 35 %.
