@@ -24,7 +24,14 @@ export async function waitFor(fn, {timeout = 10000, every = 50, what = 'conditio
 
 let nextPort = 18800 + Math.floor(Math.random() * 500);
 /** Lance le serveur du live dans un processus séparé ; renvoie {port, url, proc, logs, stop()}. */
-export async function startServer(args = [], {env = {}, registry} = {}) {
+export async function startServer(args = [], opts = {}) {
+  // port déjà pris par un autre programme de la machine : on réessaie sur le suivant (2 fois au plus)
+  for (let essai = 0; ; essai++) {
+    try {return await startServerUneFois(args, opts);}
+    catch (e) {if (essai >= 2 || !/déjà utilisé/.test(String(e?.message))) throw e;}
+  }
+}
+async function startServerUneFois(args = [], {env = {}, registry} = {}) {
   const port = nextPort++;
   const reg = registry ?? path.join(ROOT, `out/live-test/run-${process.pid}-${port}/residents.json`);
   const proc = fork(path.join(ROOT, 'live/server.mjs'), ['--test-mode', '--port', String(port), '--registry', path.relative(ROOT, reg), '--cle', TEST_CLE, ...args],

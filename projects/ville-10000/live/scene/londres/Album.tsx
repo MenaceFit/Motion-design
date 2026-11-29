@@ -1,6 +1,7 @@
 // L'album du live : tous les croquis terminés pendant ce live (vignettes servies par le serveur, en mémoire seulement).
 // Montré automatiquement quand c'est calme (toutes les ~3 min) ou depuis la régie ; défilement doux s'il y en a beaucoup.
 import React from 'react';
+import {ZONE} from './Panneaux';
 
 export type AlbumItem = {n: number; pseudo: string; src: string};
 const COLS = 4, TILE = 196, GAP = 18, TOP = 330, HMAX = 900;
@@ -68,7 +69,7 @@ export const Reactions: React.FC<{items: Annonce[]}> = ({items}) => (
 export const PanneauVote: React.FC<{vote: {options: {mot: string; couleur: string}[]; compte: Record<string, number>; resteS: number; dureeS: number}; t: number}> = ({vote, t}) => {
   const tot = Math.max(1, vote.options.reduce((a, o) => a + (vote.compte[o.mot] ?? 0), 0));
   return (
-    <div data-testid="vote" style={{position: 'absolute', left: 300, top: 400, width: 760, height: 264, zIndex: 25, borderRadius: 26, boxSizing: 'border-box',
+    <div data-testid="vote" style={{position: 'absolute', left: ZONE.file.x, top: ZONE.file.y, width: ZONE.file.w, height: ZONE.file.h, zIndex: 25, borderRadius: 26, boxSizing: 'border-box',
       background: 'rgba(18,14,44,0.94)', border: '6px solid #ffc83d', padding: '16px 26px', color: '#fff', fontFamily: 'system-ui, sans-serif',
       boxShadow: `0 0 ${30 + 14 * Math.sin(t * 4)}px rgba(255,200,61,0.6)`}}>
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline'}}>

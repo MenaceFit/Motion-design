@@ -30,7 +30,7 @@ export function chemin(r: number): [number, number] {
       const s = Math.min(1, Math.max(0, (r - acc) / PARTS[i])), j = s < 0.5 ? 0 : 1, w = s * 2 - j;
       const e = w * w * (3 - 2 * w) * 0.35 + w * 0.65;               // départ et arrivée un peu adoucis
       const u = 0.1 + 0.8 * (j === 0 ? e : 1 - e);
-      const v = (j === 0 ? 0.3 : 0.7) + 0.17 * Math.sin(Math.PI * 2 * 3 * w + i);
+      const v = (j === 0 ? 0.3 : 0.7) + 0.15 * Math.sin(Math.PI * 2 * 1.5 * w + i);   // une ondulation ample et lente
       return [u, Math.min(0.93, Math.max(0.07, v))];
     }
     acc += PARTS[i];

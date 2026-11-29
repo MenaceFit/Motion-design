@@ -3,17 +3,24 @@
 // Zones TikTok : haut (0-210) et bas-gauche (chat, à partir de ~1270) restent décoratifs.
 import {tableaux} from './Peinture';
 import React, {useRef} from 'react';
+import '@fontsource/playfair-display/700.css';
+import '@fontsource/playfair-display/900.css';
+import '@fontsource/playfair-display/700-italic.css';
 import type {Item, LiveState} from '../LiveApp';
 
+// Mise en page (inspirée de l'organisation des lives « portrait peint » : enseigne, file en photos, appel à
+// l'abonnement, grande toile) : tout est recentré avec des marges, pour ne rien perdre quand TikTok rogne les bords.
 export const ZONE = {
-  enseigne: {x: 304, y: 214, w: 756, h: 128},
-  likes: {x: 316, y: 350, w: 732, h: 42},
-  file: {x: 300, y: 400, w: 760, h: 264},
-  galerie: {x: 318, y: 676, w: 740, h: 168},
-  plaque: {x: 610, y: 846, w: 380, h: 36},
-  toile: {x: 620, y: 892, size: 360},
+  enseigne: {x: 190, y: 196, w: 810, h: 156},
+  likes: {x: 215, y: 362, w: 760, h: 40},
+  file: {x: 190, y: 410, w: 810, h: 300},
+  abonne: {x: 190, y: 722, w: 810, h: 132},
+  toile: {x: 500, y: 884, size: 450},
   nom: {h: 62},           // bande sous le tableau : le pseudo écrit à la main
+  plaque: {x: 555, y: 1408, w: 340, h: 44},
+  galerie: {x: 318, y: 676, w: 740, h: 168},   // (ancienne galerie, plus affichée)
 };
+const TITRE = '"Playfair Display", Georgia, "Times New Roman", serif';
 const SERIF = 'Georgia, "Times New Roman", "DejaVu Serif", serif';
 const FONT = '"Archivo Black", "Noto Color Emoji", sans-serif';
 const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR').replace(/[  ]/g, ' ');
@@ -30,30 +37,26 @@ const Vague: React.FC<{text: string; delay?: number}> = ({text, delay = 0.07}) =
 // ------------------------------------------------------------------ enseigne
 export const Enseigne: React.FC<{appel: 'commentaire' | 'abonnement'; party: {kind: string; atteint?: number; prochain?: number; k: number; scene?: string} | null}> = ({appel, party}) => {
   const Z = ZONE.enseigne;
+  const contour = '0 4px 0 #3a0610, 2px 0 0 #3a0610, -2px 0 0 #3a0610, 0 -2px 0 #3a0610, 0 8px 18px rgba(0,0,0,0.45)';
   return (
-    <div className="ldn-sway" style={{position: 'absolute', left: Z.x, top: Z.y - 30, width: Z.w, height: Z.h + 30}}>
-      {/* chaînes */}
-      {[90, Z.w - 90].map((cx) => <div key={cx} style={{position: 'absolute', left: cx - 3, top: 0, width: 6, height: 34, background: 'repeating-linear-gradient(#b48a3a 0 6px, #5a431a 6px 9px)'}} />)}
-      <div style={{position: 'absolute', left: 0, top: 30, width: Z.w, height: Z.h, borderRadius: 18, background: 'linear-gradient(#173f33, #0f2f26)',
-        border: '5px solid #d9a83a', boxShadow: 'inset 0 0 0 3px #0b2019, inset 0 0 0 6px #b48a3a, 0 10px 28px rgba(0,0,0,0.55)', textAlign: 'center', overflow: 'hidden'}}>
-        {party ? (
-          <div data-testid={party.kind === 'likes-objectif' ? 'likes-atteint' : 'objectif-atteint'} className="ldn-pop" style={{paddingTop: 10}}>
-            {party.kind === 'likes-objectif' ? <>
-              <div style={{fontFamily: FONT, fontSize: 46, color: '#ff8fc8', lineHeight: 1.1}}>🎆 MERCI POUR LES LIKES{' '}!</div>
-              <div style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: 28, color: '#f6ecd0'}}>nouvelle scène : {party.scene ?? 'feu d’artifice sur Londres'}</div>
-            </> : <>
-              <div style={{fontFamily: FONT, fontSize: 44, color: '#7dff8a', lineHeight: 1.1}}>🎉 OBJECTIF ATTEINT{' '}!</div>
-              <div style={{fontFamily: FONT, fontSize: 22, color: '#f6ecd0'}}>{fmt(party.atteint ?? 0)} ABONNÉS PENDANT CE LIVE</div>
-              <div style={{fontFamily: FONT, fontSize: 20, color: '#ffd56b'}}>PROCHAIN OBJECTIF{' '}: {fmt(party.prochain ?? 0)}</div>
-            </>}
-          </div>
-        ) : <>
-          <div className="ldn-glint" data-testid="appel" style={{fontFamily: FONT, fontSize: 54, lineHeight: 1.18, marginTop: 6, letterSpacing: '0.02em'}}>
-            <Vague text={appel === 'abonnement' ? 'ABONNE-TOI' : 'ÉCRIS « MOI »'} />
-          </div>
-          <div style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: 34, color: '#f6ecd0', marginTop: -2}}>et je peins ton portrait 🎨</div>
-        </>}
-      </div>
+    <div style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, zIndex: 5, borderRadius: 18, background: 'linear-gradient(#97202f, #6a1220 60%, #561019)',
+      border: '6px solid #e2b13c', boxShadow: 'inset 0 0 0 3px #4a0c14, inset 0 0 0 7px #c99a3a, 0 14px 30px rgba(0,0,0,0.55)', textAlign: 'center', overflow: 'hidden'}}>
+      {party ? (
+        <div data-testid={party.kind === 'likes-objectif' ? 'likes-atteint' : 'objectif-atteint'} className="ldn-pop" style={{paddingTop: 14}}>
+          {party.kind === 'likes-objectif' ? <>
+            <div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 54, color: '#ffd1e6', lineHeight: 1.1, textShadow: contour}}>🎆 MERCI POUR LES LIKES{'\u00a0'}!</div>
+            <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 32, color: '#ffe08a'}}>nouvelle scène : {party.scene ?? 'feu d’artifice sur Londres'}</div>
+          </> : <>
+            <div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 54, color: '#b9ffc2', lineHeight: 1.1, textShadow: contour}}>🎉 OBJECTIF ATTEINT{'\u00a0'}!</div>
+            <div style={{fontFamily: TITRE, fontWeight: 700, fontSize: 28, color: '#fff3cf'}}>{fmt(party.atteint ?? 0)} ABONNÉS PENDANT CE LIVE · PROCHAIN OBJECTIF{'\u00a0'}: {fmt(party.prochain ?? 0)}</div>
+          </>}
+        </div>
+      ) : <>
+        <div data-testid="appel" style={{fontFamily: TITRE, fontWeight: 900, fontSize: 82, lineHeight: 1.02, marginTop: 8, color: '#fff3cf', letterSpacing: '0.02em', textShadow: contour}}>
+          <Vague text={appel === 'abonnement' ? 'ABONNE-TOI' : 'ÉCRIS « MOI »'} />
+        </div>
+        <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 40, color: '#ffd56b', marginTop: 0, textShadow: '0 3px 0 #3a0610'}}>et je peins ton portrait 🎨</div>
+      </>}
     </div>
   );
 };
@@ -64,7 +67,7 @@ export const BarreLikes: React.FC<{likes: number; objectif: number; base: number
   const pct = clamp((likes - base) / Math.max(1, objectif - base));
   return (
     <div data-testid="likes" className={pct >= 0.9 ? 'ldn-pulse' : undefined} style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, borderRadius: Z.h / 2,
-      background: 'rgba(16,12,40,0.82)', border: '3px solid #ff6fa8', overflow: 'hidden'}}>
+      background: 'rgba(12,10,36,0.9)', border: '3px solid #e2b13c', overflow: 'hidden', zIndex: 5, boxShadow: '0 6px 14px rgba(0,0,0,0.4)'}}>
       <div className="ldn-bar" style={{position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(4, pct * 100)}%`,
         backgroundColor: '#ff4f8b', backgroundImage: undefined, transition: 'width 0.5s ease-out', borderRadius: Z.h / 2}} />
       <div style={{position: 'relative', fontFamily: FONT, fontSize: 21, lineHeight: `${Z.h - 6}px`, color: '#fff', textAlign: 'center', textShadow: '0 2px 0 rgba(0,0,0,0.55)', whiteSpace: 'nowrap'}}>
@@ -75,7 +78,9 @@ export const BarreLikes: React.FC<{likes: number; objectif: number; base: number
 };
 
 // ------------------------------------------------------------------ médaillon (atlas : moitié gauche) ou initiales
-const Medaillon: React.FC<{it: Item; size: number}> = ({it, size}) => tableaux.has(it.n)
+const Medaillon: React.FC<{it: Item; size: number}> = ({it, size}) => it.peinture && !tableaux.has(it.n)
+  ? <img src={it.peinture} alt="" style={{width: size, height: size, objectFit: 'cover', display: 'block'}} />
+  : tableaux.has(it.n)
   ? <img data-testid="tableau-galerie" src={tableaux.get(it.n)} alt="" style={{width: size, height: size, objectFit: 'cover', display: 'block', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.2)'}} />
   : it.portrait
   ? <div style={{width: size, height: size, backgroundImage: `url(${it.portrait}?v=${it.n})`, backgroundSize: '200% 100%', backgroundPosition: '0% 0%'}} />
@@ -91,39 +96,70 @@ export const PanneauFile: React.FC<{state: LiveState | null; courant: number | n
   const visibles = q.slice(0, total > 14 ? 13 : 14);
   const se = state?.session;
   const appel = state?.appel ?? 'commentaire';
-  const D = 72, G = 22;
+  const D = FILE_D, G = FILE_G;
   return (
-    <div data-testid="file" style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, borderRadius: 22, background: 'rgba(10,10,38,0.84)',
-      border: '3px solid #d9a83a', boxShadow: '0 10px 26px rgba(0,0,0,0.5)'}}>
-      <div style={{display: 'flex', alignItems: 'baseline', gap: 10, padding: '8px 18px 0', fontFamily: SERIF, color: '#ffd56b'}}>
-        <span style={{fontSize: 30, fontWeight: 700, letterSpacing: '0.03em'}}>FILE D’ATTENTE</span>
-        <span data-testid="file-total" style={{fontSize: 24, color: '#f6ecd0'}}>({fmt(total)})</span>
+    <div data-testid="file" style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, borderRadius: 20, zIndex: 5, background: 'linear-gradient(#141a44, #0b0f2e)',
+      border: '5px solid #e2b13c', boxShadow: 'inset 0 0 0 2px #0b0f2e, inset 0 0 0 5px #9b6f14, 0 12px 28px rgba(0,0,0,0.5)'}}>
+      <div style={{display: 'flex', alignItems: 'baseline', gap: 10, padding: '8px 22px 0', color: '#ffd56b'}}>
+        <span style={{fontFamily: TITRE, fontSize: 36, fontWeight: 900, letterSpacing: '0.02em'}}>FILE D’ATTENTE</span>
+        <span data-testid="file-total" style={{fontFamily: TITRE, fontWeight: 700, fontSize: 28, color: '#fff3cf'}}>({fmt(total)})</span>
         <span style={{flex: 1}} />
-        {se && <span data-testid="objectif" style={{fontFamily: FONT, fontSize: 17, color: '#7dff8a', background: 'rgba(125,255,138,0.12)', borderRadius: 14, padding: '3px 10px'}}>
-          🎯 {fmt(se.abonnes)} / {fmt(se.objectif)} abonnés</span>}
+        <span style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 24, color: '#fff3cf'}}>🎨 {fmt(se?.peints ?? 0)} aujourd’hui</span>
       </div>
-      <div style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: 19, color: '#cfc6ee', padding: '0 18px'}}>🎨 {fmt(se?.peints ?? 0)} portrait{(se?.peints ?? 0) > 1 ? 's' : ''} peint{(se?.peints ?? 0) > 1 ? 's' : ''} pendant ce live</div>
-      <div style={{position: 'absolute', left: (Z.w - (7 * D + 6 * G)) / 2, top: 76, width: 7 * D + 6 * G, display: 'grid', gridTemplateColumns: `repeat(7, ${D}px)`, gap: `8px ${G}px`}}>
+      <div style={{position: 'absolute', left: FILE_X0, top: FILE_Y0, display: 'grid', gridTemplateColumns: `repeat(7, ${D}px)`, gap: `${FILE_RG}px ${G}px`}}>
         {visibles.map((it, i) => (
-          <div key={it.n} className="ldn-pop" data-testid="avatar" style={{position: 'relative', width: D, height: D, borderRadius: '50%', border: '3px solid #f6ecd0', overflow: 'hidden', background: '#20214a'}}>
-            <Medaillon it={it} size={D} />
-            <div style={{position: 'absolute', right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, background: '#c8323a', color: '#fff', fontFamily: FONT, fontSize: 13,
-              lineHeight: '24px', textAlign: 'center', border: '2px solid #f6ecd0'}}>{i + 1}</div>
+          <div key={it.n} className="ldn-pop" data-testid="avatar" style={{position: 'relative', width: D, height: D}}>
+            <div style={{width: D, height: D, borderRadius: '50%', border: '4px solid #f6ecd0', overflow: 'hidden', background: '#20214a', boxSizing: 'border-box', boxShadow: '0 4px 8px rgba(0,0,0,0.45)'}}>
+              <Medaillon it={it} size={D - 8} />
+            </div>
+            <svg width={30} height={30} viewBox="0 0 24 24" style={{position: 'absolute', left: D / 2 - 15, top: -14}}><path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6 5.6 21.1 7 14l-5.3-5 7.2-.9z" fill="#ffd34d" stroke="#8c6214" strokeWidth={1.2} /></svg>
+            <div style={{position: 'absolute', right: -4, bottom: -4, width: 32, height: 32, borderRadius: 16, background: '#c8323a', color: '#fff', fontFamily: TITRE, fontWeight: 900, fontSize: 17,
+              lineHeight: '28px', textAlign: 'center', border: '2px solid #f6ecd0'}}>{i + 1}</div>
           </div>
         ))}
-        {total > 14 && <div style={{width: D, height: D, borderRadius: '50%', background: '#3a2b14', border: '3px solid #d9a83a', color: '#ffd56b', fontFamily: SERIF, fontWeight: 700,
-          fontSize: 24, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>+{fmt(total - 13)}</div>}
-        {visibles.length === 0 && <div style={{gridColumn: '1 / 8', height: D, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SERIF, fontStyle: 'italic',
-          fontSize: 26, color: '#f6ecd0'}}>Personne en attente : c’est ton tour tout de suite ✨</div>}
+        {total > 14 && <div style={{width: D, height: D, borderRadius: '50%', background: 'radial-gradient(#5a4316, #2c2108)', border: '4px solid #e2b13c', color: '#ffd56b', fontFamily: TITRE, fontWeight: 900,
+          fontSize: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box'}}>+{fmt(total - 13)}</div>}
+        {visibles.length === 0 && <div style={{gridColumn: '1 / 8', height: D, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700,
+          fontSize: 30, color: '#f6ecd0'}}>Personne en attente : c’est ton tour tout de suite ✨</div>}
       </div>
-      {/* pied du panneau : appels à l'action en rotation (ils ne cachent plus la scène) */}
-      <div data-testid="ticker" style={{position: 'absolute', left: 0, right: 0, bottom: 8, textAlign: 'center', fontFamily: SERIF, fontSize: 22, color: '#ffd56b', overflow: 'hidden', height: 30,
-        whiteSpace: 'nowrap'}}>
+      {/* pied du panneau : appels à l'action en rotation */}
+      <div data-testid="ticker" style={{position: 'absolute', left: 0, right: 0, bottom: 6, textAlign: 'center', fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 23, color: '#ffd56b',
+        overflow: 'hidden', height: 32, whiteSpace: 'nowrap'}}>
         <div style={{transform: `translateY(${message ? (message.k < 0.06 ? (1 - message.k / 0.06) * 26 : message.k > 0.94 ? -((message.k - 0.94) / 0.06) * 26 : 0) : 0}px)`,
           opacity: message ? Math.min(1, message.k / 0.06, (1 - message.k) / 0.06) : 1}}>
-          {message?.texte ?? (appel === 'abonnement' ? '➕ abonne-toi ou 💬 « moi » = ta place dans la file' : '💬 « moi » dans le chat = ta place dans la file')}
+          {message?.texte ?? (appel === 'abonnement' ? '➕ abonne-toi ou 💬 « moi » = ta place dans la file' : '💬 un commentaire « moi » = ta place dans la file')}
         </div>
       </div>
+    </div>
+  );
+};
+// géométrie de la grille de la file (la carte « rejoint la file » vole vers ces places)
+export const FILE_D = 88, FILE_G = (ZONE.file.w - 44 - 7 * FILE_D) / 6, FILE_RG = 22, FILE_X0 = 22, FILE_Y0 = 70;
+export const placeFile = (rang: number): [number, number] => {
+  const s = Math.min(Math.max(rang, 1) - 1, 13);
+  return [ZONE.file.x + FILE_X0 + (s % 7) * (FILE_D + FILE_G) + FILE_D / 2, ZONE.file.y + FILE_Y0 + Math.floor(s / 7) * (FILE_D + FILE_RG) + FILE_D / 2];
+};
+
+// ------------------------------------------------------------------ appel à l'abonnement (cadre à ampoules)
+export const PanneauAbonne: React.FC<{t: number; abonnes: number; objectif: number; places: number}> = ({t, abonnes, objectif, places}) => {
+  const Z = ZONE.abonne;
+  const ampoules: [number, number][] = [];
+  for (let x = 18; x < Z.w - 10; x += 46) {ampoules.push([x, 6]); ampoules.push([x, Z.h - 6]);}
+  for (let y = 40; y < Z.h - 30; y += 44) {ampoules.push([6, y]); ampoules.push([Z.w - 6, y]);}
+  const COUL = ['#ffd34d', '#ff5b6e', '#7ee0ff', '#9dff8a', '#ff9bd2'];
+  return (
+    <div data-testid="appel-abonne" style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, zIndex: 5, borderRadius: 20, background: 'linear-gradient(#1a1446, #0e0b2c)',
+      border: '5px solid #ff5b6e', boxShadow: 'inset 0 0 0 4px #e2b13c, 0 0 26px rgba(255,91,110,0.45), 0 12px 26px rgba(0,0,0,0.5)', textAlign: 'center', overflow: 'visible'}}>
+      {ampoules.map(([x, y], i) => {const o = 0.45 + 0.55 * Math.max(0, Math.sin(t * 3 + i * 0.9)), c = COUL[i % COUL.length];
+        return <div key={i} style={{position: 'absolute', left: x - 6, top: y - 6, width: 12, height: 12, borderRadius: 6, background: c, opacity: o, boxShadow: `0 0 ${10 * o}px ${c}`}} />;})}
+      <div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 46, color: '#ffd34d', lineHeight: 1.1, marginTop: 8, textShadow: '0 3px 0 #3a2400',
+        transform: `scale(${1 + 0.025 * Math.sin(t * 3.2)})`}}>⭐ ABONNE-TOI ⭐</div>
+      {places > 0
+        ? <><div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 34, color: '#fff3cf', lineHeight: 1.05}}>= +{places} PLACE{places > 1 ? 'S' : ''} DANS LA FILE</div>
+            <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 22, color: '#ffd56b', lineHeight: 1.2}}>et ton portrait arrive plus vite 🎨</div></>
+        : <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 30, color: '#fff3cf', lineHeight: 1.15}}>pour ne rater aucun portrait de l’atelier 🎨</div>}
+      <div data-testid="objectif" style={{position: 'absolute', right: 18, top: -18, background: '#0e0b2c', border: '3px solid #e2b13c', borderRadius: 16, padding: '2px 12px',
+        fontFamily: TITRE, fontWeight: 900, fontSize: 20, color: '#9dff8a'}}>🎯 {fmt(abonnes)} / {fmt(objectif)} abonnés</div>
     </div>
   );
 };
@@ -179,15 +215,16 @@ export const Galerie: React.FC<{t: number; recent: Item[]; envol: {item: Item; k
 // ------------------------------------------------------------------ plaque du nom (sur le chevalet)
 export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number; texte?: string}> = ({it, phase, k, texte}) => {
   const Z = ZONE.plaque;
+  const style = {fontFamily: TITRE, fontWeight: 900 as const};
   if (texte) return <div data-testid="status" style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, borderRadius: 8, background: 'linear-gradient(#f3d27e, #c39234)',
-    border: '2px solid #6d4c17', boxShadow: '0 4px 10px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SERIF, color: '#2d1f08', fontSize: 22, fontWeight: 700}}>{texte}</div>;
+    border: '2px solid #6d4c17', boxShadow: '0 4px 10px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: TITRE, color: '#2d1f08', fontSize: 24, fontWeight: 900, zIndex: 6}}>{texte}</div>;
   if (!it || !phase) return null;
 
   return (
     <div data-testid="status" className="ldn-pop" key={`${it.n}-${phase}`} style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, borderRadius: 8,
       background: 'linear-gradient(#f3d27e, #c39234)', border: '2px solid #6d4c17', boxShadow: '0 4px 10px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      gap: 10, fontFamily: SERIF, color: '#2d1f08', whiteSpace: 'nowrap', overflow: 'hidden'}}>
-      <b style={{fontSize: 22, letterSpacing: 0.5}}>Portrait n°{fmt(it.n)}</b>
+      gap: 10, fontFamily: SERIF, color: '#2d1f08', whiteSpace: 'nowrap', overflow: 'hidden', zIndex: 6}}>
+      <b style={{...style, fontSize: 26, letterSpacing: 0.5}}>Portrait n°{fmt(it.n)}</b>
       {phase === 'peinture' && <span style={{position: 'absolute', left: 0, bottom: 0, height: 4, width: `${k * 100}%`, background: '#c8323a'}} />}
     </div>
   );

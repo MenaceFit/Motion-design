@@ -4,13 +4,14 @@
 import React, {useRef} from 'react';
 import type {Fx, Item} from '../LiveApp';
 import {sound} from '../sound';
+import {placeFile} from './Panneaux';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const backOut = (x: number) => {const c = 1.9; const y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y;};
 const court = (s: string, n = 14) => [...s].slice(0, n).join('');
 const AVC = ['#c8323a', '#3b6fd8', '#2f9e5e', '#d9902a', '#b4497f', '#7a55d1', '#1f8f8a', '#c0602a'];
 type Carte = {x: Fx; t0: number; d: number};
-const W = 300, H = 390, X = 540 - W / 2, Y = 545;
+const W = 300, H = 390, X = 595 - W / 2, Y = 560;
 
 export const CarteRejoint: React.FC<{fx: Fx[]; t: number; queue: Item[]}> = ({fx, t, queue}) => {
   const st = useRef<{vues: Set<string>; file: Carte[]; fin: number; sons: Set<string>}>({vues: new Set(), file: [], fin: 0, sons: new Set()});
@@ -35,7 +36,7 @@ export const CarteRejoint: React.FC<{fx: Fx[]; t: number; queue: Item[]}> = ({fx
   const chute = backOut(clamp(a / 0.5));
   const swing = 12 * Math.exp(-2.4 * a) * Math.cos(a * 8.5);
   const kv = clamp((a - (D - 0.8)) / 0.8), ev = kv * kv * (3 - 2 * kv);
-  const slot = Math.min(rang - 1, 13), sx = 300 + 50 + (slot % 7) * 94 + 36, sy = 400 + 76 + Math.floor(slot / 7) * 80 + 36;
+  const [sx, sy] = placeFile(rang);
   const cx = X + W / 2 + (sx - (X + W / 2)) * ev, cy = Y - 520 * (1 - chute) + (sy - Y - 140) * ev - 160 * Math.sin(Math.PI * ev);
   const scale = 1 - 0.78 * ev;
   const it = queue.find((q) => q.n === n);
@@ -80,6 +81,36 @@ export const CarteRejoint: React.FC<{fx: Fx[]; t: number; queue: Item[]}> = ({fx
         return <div key={i} style={{position: 'absolute', left: px, top: py, width: 14, height: 14, transform: 'rotate(45deg)', background: '#ffe38a', opacity: o * (1 - ev * 0.5),
           boxShadow: '0 0 10px #ffd34d'}} />;
       })}
+    </div>
+  );
+};
+
+/** « pseudo s'abonne » : ruban de velours bordé d'or qui traverse le bas de la scène (merci ; +N places si l'option est activée) */
+export const RubanAbonne: React.FC<{fx: Fx[]; t: number}> = ({fx, t}) => {
+  const st = useRef<{vues: Set<string>; file: {x: Fx; t0: number}[]; fin: number}>({vues: new Set(), file: [], fin: 0});
+  const s = st.current;
+  for (const x of fx) {
+    if (x.kind !== 'abonne') continue;
+    const id = `${x.at}:${x.pseudo}`;
+    if (s.vues.has(id)) continue;
+    s.vues.add(id);
+    const t0 = Math.max(t, s.fin); s.file.push({x, t0}); s.fin = t0 + 2.8;
+    setTimeout(() => sound.play('ting', 0.4), Math.max(0, (t0 - t) * 1000));
+  }
+  s.file = s.file.filter((c) => c.t0 + 2.8 > t).slice(-10);
+  const c = s.file.find((k) => t >= k.t0);
+  if (!c) return null;
+  const a = t - c.t0, inK = backOut(clamp(a / 0.45)), out = clamp((a - 2.3) / 0.5);
+  const places = (c.x as Fx & {places?: number}).places ?? 0;
+  return (
+    <div data-testid="abonne" style={{position: 'absolute', left: 1080 * (1 - inK) - 1200 * out * out + 150, top: 1468, width: 780, height: 70, zIndex: 24, pointerEvents: 'none',
+      background: 'linear-gradient(#8e1a28, #5e0d18)', border: '4px solid #e2b13c', borderRadius: 36, boxShadow: '0 10px 24px rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center',
+      gap: 14, padding: '0 26px', boxSizing: 'border-box', color: '#fff3cf', fontFamily: '"Playfair Display", Georgia, serif', whiteSpace: 'nowrap', overflow: 'hidden'}}>
+      <span style={{fontSize: 34}}>⭐</span>
+      <b style={{fontSize: 32, fontWeight: 900, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis'}}>{court(c.x.pseudo ?? '', 16)}</b>
+      <span style={{fontSize: 28, fontStyle: 'italic', fontWeight: 700, color: '#ffd56b'}}>{places > 0 ? `s'abonne · +${places} places` : `s'abonne · merci !`}</span>
+      {places > 0 && (c.x.rang ?? 0) > 0 && <span style={{fontSize: 26, fontWeight: 700}}>· n°{c.x.rang}</span>}
+      <span style={{marginLeft: 'auto', fontSize: 30, transform: `rotate(${15 * Math.sin(t * 7)}deg)`}}>❤️</span>
     </div>
   );
 };

@@ -27,7 +27,14 @@ export const sound = {
   init() {
     if (ctx || muted) return;
     ctx = new AudioContext();
-    master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
+    // chaîne de sortie : compresseur doux (homogène) puis limiteur (aucune saturation quand voix + musique + SFX se superposent)
+    master = ctx.createGain(); master.gain.value = 0.85;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.006; comp.release.value = 0.25;
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    const sortie = ctx.createGain(); sortie.gain.value = 0.92;
+    master.connect(comp).connect(lim).connect(sortie).connect(ctx.destination);
     NAMES.forEach((n) => load(n, `/audio/sfx/${n}.wav`));
     musicGain = ctx.createGain(); musicGain.gain.value = 1; musicGain.connect(master);   // bus musique (baissé pendant la voix)
     sound.musique(musiqueVoulue);

@@ -36,6 +36,9 @@ for (const [k, v] of Object.entries(CFG.env)) if (!process.env[k]) process.env[k
 const PORT = CFG.settings.port;
 // jeu affiché : « peintre » (portraits, défaut) ou « tour » (La Tour des 10 000, jeu séparé : --scene tour)
 const SCENE = ['peintre', 'tour'].includes(arg('scene')) ? arg('scene') : 'peintre';
+// option (désactivée par défaut) : un nouvel abonné avance de N places dans la file. ATTENTION règles TikTok : offrir un
+// avantage en échange d'un abonnement peut rendre le live inéligible à la monétisation (voir README-LIVE, section 6).
+const PRIORITE = Number(arg('priorite-abonne', CFG.settings.prioriteAbonne ?? 0)) || 0;
 const HOST = arg('host', '127.0.0.1'); // régie sans mot de passe : local par défaut
 const TIKTOK_USER = CFG.settings.tiktok || null;
 const RYTHME = arg('rythme', CFG.settings.rythme === 'auto' ? null : CFG.settings.rythme);
@@ -164,7 +167,7 @@ const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseu
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
-    scene: SCENE, tour: tour?.snapshot() ?? null, total: registry.size, goal: GOAL, voix: voixOn, jeu, devine: devine.snapshot(), album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
+    scene: SCENE, tour: tour?.snapshot() ?? null, prioriteAbonne: PRIORITE, total: registry.size, goal: GOAL, voix: voixOn, jeu, devine: devine.snapshot(), album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
     // les 60 premiers suffisent à l'écran et à la régie (un état léger, même avec 1 000 personnes en attente)
     queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null, peinture: peintures.has(w.n) ? `/portrait/${w.n}-p.jpg` : null})), queueTotal: q.waiting.length,
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
@@ -275,7 +278,12 @@ const handlers = {
   follow: (u) => {
     const g = session.follow(u.tiktokId ?? null);
     const r = enter({...u, via: SIM ? 'simulation' : 'follow'});
-    {const {display} = cleanPseudo(u?.nickname || u?.uniqueId || ''); if (display && !moderate(display)) broadcast({type: 'abonne', pseudo: display});}
+    let rang = null;
+    if (PRIORITE > 0 && r?.n) {
+      rang = queue.avancer(r.n, PRIORITE);
+      if (rang !== null) {rang += queue.current ? 1 : 0; log(`⭐ N°${r.n} avance de ${PRIORITE} places (abonnement) : ${rang}e`);}
+    }
+    {const {display} = cleanPseudo(u?.nickname || u?.uniqueId || ''); if (display && !moderate(display)) broadcast({type: 'abonne', pseudo: display, ...(rang ? {places: PRIORITE, rang} : {})});}
     if (g) celebrate(g);
     pushState();
     return r;

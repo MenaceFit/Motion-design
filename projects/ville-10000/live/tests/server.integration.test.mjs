@@ -529,4 +529,23 @@ test('La Tour des 10 000 (--scene tour) : « moi » pose une brique (une par liv
   } finally {c.close(); await srv.stop(); fs.rmSync(path.join(ROOT, fichier), {force: true});}
 });
 
+test('option prioriteAbonne (désactivée par défaut) : un abonné déjà dans la file avance de N places ; sans l’option, rien ne change', async () => {
+  for (const [args, attendu] of [[[], null], [['--priorite-abonne', '3'], 3]]) {
+    const srv = await srv0(['--rythme', 'normal', ...args]);
+    const c = await wsClient(srv.url, {cle: null});
+    try {
+      await srv.frame(F.frame(...[1, 2, 3, 4, 5, 6].map((i) => F.chat(user(150 + i), 'moi'))));
+      await waitFor(() => c.last('state')?.queue?.length === 5, {what: '1 en peinture + 5 en attente'});
+      assert.equal(c.last('state').prioriteAbonne, attendu ?? 0);
+      await srv.frame(F.frame(F.follow(user(156))));          // le 6e s'abonne
+      await waitFor(() => c.of('abonne').length === 1, {what: 'merci à l’abonné'});
+      const m = c.of('abonne')[0];
+      await sleep(200);
+      const ordre = c.last('state').queue.map((w) => w.pseudo);
+      if (attendu) {assert.deepEqual([m.places, m.rang], [3, 3]); assert.equal(ordre.indexOf('fan_156'), 1, ordre.join(','));}
+      else {assert.equal(m.places, undefined); assert.equal(ordre.indexOf('fan_156'), 4, 'aucun passe-droit par défaut');}
+    } finally {c.close(); await srv.stop();}
+  }
+});
+
 async function srv0(args, opts) {return startServer(args, opts);}

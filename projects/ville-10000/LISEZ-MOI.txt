@@ -85,3 +85,11 @@ chaque nouvel abonne une brique doree ; la tour est gardee d'un live a l'autre (
 VERSION FINALE : le Gentleman de Londres (haut-de-forme, monocle, pinceau dore) marche et peint avec une trainee
 de peinture ; 3 scenes (nuit, coucher de soleil sur Tower Bridge, neige) qui changent a chaque objectif de likes
 (rideau de theatre) ; carte encadree "rejoint la file" ; sons et musique de fond originaux.
+
+QUALITE ET CADRAGE SUR TIKTOK (important) :
+ - categorie du live : PAS "Gaming" (sinon TikTok affiche le live reduit avec une bande noire) ;
+ - LIVE Studio > Parametres > Video : portrait 1080 x 1920, 30 ou 60 i/s, debit le plus eleve possible ;
+ - source "Lien" : resolution personnalisee 1080 x 1920, "Ajuster a l'ecran" (ne jamais agrandir a la main) ;
+ - Audio : 48 kHz, debit le plus haut, "Activer le son" dans la source Lien.
+Option "prioriteAbonne" (live/reglages.json) : +N places dans la file pour un nouvel abonne. 0 par defaut
+(risque vis-a-vis des regles TikTok sur les incitations, voir live/README-LIVE.md).

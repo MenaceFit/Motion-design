@@ -110,6 +110,14 @@ export class LiveQueue {
     this.onEvent('queue');
   }
 
+  /** fait avancer la personne n de k places dans la file (jamais devant la tête). Renvoie son rang (1 = prochain) ou null. */
+  avancer(n, k) {
+    const i = this.waiting.findIndex((w) => w.n === n);
+    if (i < 0) return null;
+    const j = Math.max(0, i - Math.max(0, Math.floor(k)));
+    if (j !== i) {const [w] = this.waiting.splice(i, 1); this.waiting.splice(j, 0, w); this.onEvent('queue');}
+    return j + 1;
+  }
   tick() {
     if (this.paused) return;
     const now = this.now();

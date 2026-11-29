@@ -7,11 +7,11 @@ import {monogram, inviteTextures} from '../Mural';
 import {sound} from '../sound';
 import {Decor, SCENES, type SceneId} from './Decor';
 import {Rideau} from './Rideau';
-import {CarteRejoint} from './Carte';
+import {CarteRejoint, RubanAbonne} from './Carte';
 import {Peintre, pinceauMonde, TraineePinceau, pasPoses, type PeintreEtat} from './Peintre';
-import {Peinture, pinceauUV, posees, touches, PAPIER} from './Peinture';
+import {Peinture, pinceauUV, posees, touches, tableaux, PAPIER} from './Peinture';
 import '@fontsource/caveat/700.css';
-import {Enseigne, BarreLikes, PanneauFile, Galerie, Plaque, Bulle, ZONE} from './Panneaux';
+import {Enseigne, BarreLikes, PanneauFile, PanneauAbonne, Plaque, Bulle, ZONE} from './Panneaux';
 import {Feux, lancerFeux, feuxActifs} from './Feux';
 import {voix} from './voix';
 import {useManche, DessinDevine, PanneauDevine, ResultatDevine, crayon} from './Devine';
@@ -20,6 +20,7 @@ import './londres.css';
 
 const BULLES = ['Brilliant !', 'Magnifique !', 'Quel style !', 'Chef-d’œuvre !', 'Lovely !', 'Superbe !'];
 const T = ZONE.toile;
+const ALBUM_X = 808, ALBUM_Y = 864;   // compteur de l'album, au-dessus du coin droit de la toile
 const NOM = ZONE.nom.h;
 const backOut = (x: number) => {const c = 1.70158; const y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y;};
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -171,11 +172,10 @@ export const LondresApp: React.FC = () => {
   const albumVisible = albumTotal > 0 && albumAge < ALBUM_S;
   // réactions aux commentaires (3 s chacune, 5 au plus)
   const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
-  const reactions: Annonce[] = fx.filter((x) => ['comment', 'abonne', 'devine-proche'].includes(x.kind) && nowFrame() - x.at < 96).slice(-5).map((x, j) => {
+  const reactions: Annonce[] = fx.filter((x) => ['comment', 'devine-proche'].includes(x.kind) && nowFrame() - x.at < 96).slice(-5).map((x, j) => {
     const base = {age: (nowFrame() - x.at) / FPS, i: x.at * 10 + j};
     if (x.kind === 'place') return {...base, testid: 'place', texte: `🎨 ${court(x.pseudo)} : ${x.rang === 1 ? 'c’est ton tour !' : `${x.rang}e · ~${Math.max(5, Math.round((x.attenteS ?? 0) / 5) * 5)} s`}`, fond: '#fff4d1', bord: '#c8323a', encre: '#1d1832'};
     if (x.kind === 'devine-proche') return {...base, testid: 'chauffe', texte: `🔥 ${court(x.pseudo)} chauffe !`, fond: '#ff8a3d', bord: '#fff', encre: '#fff'};
-    if (x.kind === 'abonne') return {...base, testid: 'abonne', texte: `❤️ ${court(x.pseudo)} rejoint l’atelier`, fond: '#ff4f8b', bord: '#fff', encre: '#fff'};
     return {...base, testid: 'reaction', texte: `💬 ${court(x.pseudo)} ✎`, fond: '#fff', bord: '#3a2b6b', encre: '#3a2b6b'};
   });
   const partage = fx.filter((x) => x.kind === 'share' && nowFrame() - x.at < 105).slice(-1)[0];
@@ -217,7 +217,6 @@ export const LondresApp: React.FC = () => {
     if (etat === 'peinture' && !jeuActif) {
       const b = Math.floor(clamp(reveal, 0, 0.9999) * 10 * (signe ? 0 : 1));       // 10 balayages par portrait (5 couches × aller-retour)
       if (b !== G.balayage) {G.balayage = b; sound.play(['pinceau1', 'pinceau2', 'pinceau3'][G.n++ % 3], 0.42);}
-      if (t - G.tap > 0.24) {G.tap = t; sound.play('tapote', 0.12);}
     } else if (etat === 'peinture' && jeuActif && t - G.tap > 0.5) {G.tap = t; sound.play(['pinceau1', 'pinceau2', 'pinceau3'][G.n++ % 3], 0.22);}
     else G.balayage = -1;
     const p = pasPoses();
@@ -258,7 +257,7 @@ export const LondresApp: React.FC = () => {
     demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: photo,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
-    peintre: {etat, pinceau: tip, parle: peintreProps.parle, t}, devine: dv.m ? {id: dv.m.id, etat: dv.m.etat, k: dv.k, masque: dv.m.masque, d: dv.m.d} : null, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
+    peintre: {etat, pinceau: tip, parle: peintreProps.parle, t, cible}, devine: dv.m ? {id: dv.m.id, etat: dv.m.etat, k: dv.k, masque: dv.m.masque, d: dv.m.d} : null, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
     scene: sceneAff.id, rideau: rideauK,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
@@ -302,20 +301,32 @@ export const LondresApp: React.FC = () => {
       {state?.session && <BarreLikes likes={state.session.likes ?? 0} objectif={state.session.likesObjectif ?? 500} base={state.session.likesBase ?? 0} prochaine={`${prochaineScene.court} ${prochaineScene.icone}`} />}
       {jeuActif ? <PanneauDevine m={dv.m!} top={state?.devine?.top ?? []} t={t} ecoule={dv.ecoule} /> : <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} message={ticker({t, album: albumTotal, vote: !!state?.vote, appel: state?.appel ?? 'commentaire', devine: jeuActif})} />}
       {jeuActif && <ResultatDevine m={dv.m!} age={dv.depuisFin} />}
-      <Galerie t={t} recent={recent} envol={envol} toile={T} />
-      <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} texte={jeuActif ? `Devine le dessin · manche ${dv.m!.id}` : undefined} />
+      {jeuActif ? null : <PanneauAbonne t={t} abonnes={state?.session?.abonnes ?? 0} objectif={state?.session?.objectif ?? 20} places={state?.prioriteAbonne ?? 0} />}
+      {envol && (() => {
+        // le tableau fini s'envole vers l'album (en haut à droite de la toile) en tournant un peu
+        const k = ease3(envol.k), img = tableaux.get(envol.item.n);
+        const x0 = T.x, y0 = T.y, x1 = ALBUM_X + 10, y1 = ALBUM_Y - 30, s0 = 1, s1 = 0.16;
+        const sc = s0 + (s1 - s0) * k;
+        return <div data-testid="envol" style={{position: 'absolute', left: x0 + (x1 - x0) * k, top: y0 + (y1 - y0) * k - 160 * Math.sin(Math.PI * k), width: T.size, height: T.size,
+          transformOrigin: '0 0', transform: `scale(${sc}) rotate(${-10 * Math.sin(Math.PI * k)}deg)`, zIndex: 7, border: '14px solid #e2b13c', boxSizing: 'border-box',
+          boxShadow: '0 12px 30px rgba(0,0,0,0.5)', background: img ? `url(${img}) center/cover` : '#fbf6e9', opacity: k > 0.92 ? (1 - k) / 0.08 : 1}} />;
+      })()}      <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} texte={jeuActif ? `Devine le dessin · manche ${dv.m!.id}` : undefined} />
       <Reactions items={reactions} />
       {state?.vote && <PanneauVote vote={state.vote} t={t} />}
       {partage && <Partage pseudo={partage.pseudo ?? ''} age={(nowFrame() - partage.at) / FPS} />}
       {record && <Record n={record.n ?? 0} age={(nowFrame() - record.at) / FPS} />}
-      {(state?.partages ?? 0) > 0 && <div data-testid="partages" style={{position: 'absolute', left: ZONE.galerie.x + 10, top: ZONE.galerie.y - 30, zIndex: 6, transform: 'rotate(2deg)', background: '#ffc83d', color: '#1d1832',
+      {(state?.partages ?? 0) > 0 && <div data-testid="partages" style={{position: 'absolute', left: 24, top: 676, zIndex: 6, transform: 'rotate(-2deg)', background: '#ffc83d', color: '#1d1832',
         borderRadius: 16, padding: '2px 12px', fontFamily: 'system-ui, sans-serif', fontWeight: 900, fontSize: 24}}>🔁 {state!.partages} partage{state!.partages! > 1 ? 's' : ''}</div>}
-      {albumTotal > 0 && <div data-testid="album-compteur" style={{position: 'absolute', left: ZONE.galerie.x + ZONE.galerie.w - 200, top: ZONE.galerie.y - 30, zIndex: 6,
-        background: '#3a2b6b', color: '#fff', borderRadius: 18, padding: '4px 16px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 22,
-        transform: `rotate(-3deg) scale(${1 + 0.04 * Math.sin(t * 2.4)})`}}>📚 {albumTotal} croquis</div>}
+      {albumTotal > 0 && (() => {const dernier = [...tableaux.keys()].pop();
+        return <div data-testid="album-compteur" style={{position: 'absolute', left: ALBUM_X, top: ALBUM_Y, zIndex: 6, display: 'flex', alignItems: 'center', gap: 8,
+          background: '#141a44', color: '#fff3cf', border: '3px solid #e2b13c', borderRadius: 18, padding: '4px 14px 4px 6px', fontFamily: '"Playfair Display", Georgia, serif', fontWeight: 900, fontSize: 22,
+          transform: `scale(${1 + 0.04 * Math.sin(t * 2.4)})`, transformOrigin: 'right center'}}>
+          {dernier !== undefined && <img data-testid="tableau-galerie" src={tableaux.get(dernier)} alt="" style={{width: 34, height: 34, borderRadius: 6, objectFit: 'cover', border: '2px solid #e2b13c'}} />}
+          📚 {albumTotal} portrait{albumTotal > 1 ? 's' : ''}</div>;})()}
       {albumVisible && <Album items={state!.album!.items} total={albumTotal} age={albumAge} duree={ALBUM_S} />}
-      <Bulle texte={bulle} x={22} y={822} age={bulleAge} maxW={330} queue={210} />
-      <FileGauche fx={fx} t={t} />
+      <Bulle texte={bulle} x={16} y={904} age={bulleAge} maxW={270} queue={200} />
+      <RubanAbonne fx={fx} t={t} />
+      <FileGauche fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       <CarteRejoint fx={fx} t={t} queue={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       {hearts.map((h) => Array.from({length: Math.min(4, Math.ceil((h.count ?? 1) / 8))}, (_, i) => (
         <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 960 + i * 16, top: 1500, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>
@@ -380,24 +391,28 @@ const Eclaboussures: React.FC<{tip: [number, number] | null; couleur: string; t:
 // À gauche (référence ref11) : bandeau « pseudo rejoint la file · n°X » qui traverse l'écran, puis le pseudo se range
 // dans la pile des derniers arrivés (le plus récent en haut, les autres descendent).
 const AVC = ['#ff4b4b', '#3d8bff', '#36c96b', '#ffc83d', '#ff6fb5', '#9b6bff', '#2ec4b6', '#f08a2c'];
-const FileGauche: React.FC<{fx: import('../LiveApp').Fx[]; t: number}> = ({fx, t}) => {
+const FileGauche: React.FC<{fx: import('../LiveApp').Fx[]; t: number; items?: Item[]}> = ({fx, t, items = []}) => {
   const arr = fx.filter((x) => x.kind === 'place');
   const now = nowFrame();
   const pile = arr.slice(-4).reverse();
+  void t;
   const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
-  const rond = (p: string, n: number, d: number) => (
-    <span style={{width: d, height: d, borderRadius: '50%', background: AVC[n % AVC.length], color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      fontWeight: 900, fontSize: d * 0.5, flex: 'none', border: '2px solid #fff'}}>{[...p][0]?.toUpperCase() ?? '?'}</span>);
+  const rond = (p: string, n: number, d: number) => {
+    const photo = items.find((x) => x.n === n)?.peinture;
+    return photo ? <img src={photo} alt="" style={{width: d, height: d, borderRadius: '50%', objectFit: 'cover', flex: 'none', border: '2px solid #f6ecd0'}} />
+      : <span style={{width: d, height: d, borderRadius: '50%', background: AVC[n % AVC.length], color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        fontWeight: 900, fontSize: d * 0.5, flex: 'none', border: '2px solid #fff'}}>{[...p][0]?.toUpperCase() ?? '?'}</span>;
+  };
   return (
     <>
       <div data-testid="pile" style={{position: 'absolute', left: 30, top: 724, width: 270, zIndex: 8}}>
         {pile.map((x, i) => {
           const a = (now - x.at) / FPS, pop = i === 0 ? backOut(clamp((a - 0.5) / 0.35)) : 1;
           return (
-            <div key={x.at} style={{display: 'flex', alignItems: 'center', gap: 8, height: 36, marginBottom: 6, padding: '0 14px 0 4px', width: 'fit-content', maxWidth: 260,
-              background: 'rgba(30,12,20,0.82)', borderRadius: 20, border: '2px solid rgba(226,177,60,0.8)', color: '#fff', fontFamily: 'system-ui, sans-serif', fontWeight: 800,
-              fontSize: 20, opacity: (1 - i * 0.13) * pop, transform: `scale(${pop}) translateX(${(1 - pop) * -60}px)`, transformOrigin: 'left center', whiteSpace: 'nowrap', overflow: 'hidden'}}>
-              {rond(x.pseudo ?? '', x.n ?? 0, 28)}{court(x.pseudo)}
+            <div key={x.at} style={{display: 'flex', alignItems: 'center', gap: 8, height: 44, marginBottom: 8, padding: '0 14px 0 4px', width: 'fit-content', maxWidth: 260,
+              background: 'linear-gradient(#2a1630, #160b1c)', borderRadius: 24, border: '2px solid #e2b13c', color: '#fff3cf', fontFamily: '"Playfair Display", Georgia, serif', fontWeight: 900,
+              fontSize: 22, boxShadow: '0 4px 10px rgba(0,0,0,0.45)', opacity: (1 - i * 0.13) * pop, transform: `scale(${pop}) translateX(${(1 - pop) * -60}px)`, transformOrigin: 'left center', whiteSpace: 'nowrap', overflow: 'hidden'}}>
+              {rond(x.pseudo ?? '', x.n ?? 0, 36)}{court(x.pseudo)}
             </div>
           );
         })}

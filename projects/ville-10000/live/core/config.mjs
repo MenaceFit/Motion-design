@@ -18,6 +18,7 @@ export const DEFAULTS = Object.freeze({
   ouvrirNavigateur: true,
   voix: true,
   voteMinutes: 5,
+  prioriteAbonne: 0,     // places gagnées dans la file par un nouvel abonné (0 = aucune : le plus sûr vis-à-vis des règles TikTok)
   jeu: 'alterne',        // mini-jeu « Devine le dessin » : portraits (jamais tout seul) | alterne (file vide + tous les N portraits) | devine (en continu)
   devineToutesLes: 5,    // en mode alterne : une manche après ce nombre de portraits (0 = seulement quand la file est vide)        // vote du chat sur la couleur de l'atelier toutes les N minutes (0 = seulement depuis la régie)            // voix du peintre (fichiers voix/peintre/*.mp3) ; coupable aussi depuis la régie
 });
@@ -86,7 +87,7 @@ export function normalizeSettings(raw = {}) {
     if (!s.tiktok) warnings.push(`pseudo TikTok invalide : ${JSON.stringify(raw.tiktok)} (lettres, chiffres, point et _ seulement).`);
   }
   int('objectif', 1, 10000); int('palier', 0, 10000); int('port', 1024, 65535); int('silenceMinutes', 1, 60);
-  int('objectifLikes', 10, 10_000_000); int('voteMinutes', 0, 120); int('devineToutesLes', 0, 100);
+  int('objectifLikes', 10, 10_000_000); int('voteMinutes', 0, 120); int('devineToutesLes', 0, 100); int('prioriteAbonne', 0, 20);
   if (raw.jeu !== undefined) {
     if (['portraits', 'alterne', 'devine'].includes(raw.jeu)) s.jeu = raw.jeu;
     else warnings.push(`« jeu » doit être "portraits", "alterne" ou "devine" (reçu : ${JSON.stringify(raw.jeu)}) : alterne utilisé.`);

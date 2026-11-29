@@ -327,7 +327,7 @@ test('Londres : décor animé, Big Ben à l’heure réelle, peintre dont le pin
     let surToile = 0, mesures = 0;
     for (let i = 0; i < 12; i++) {
       const l = await live();
-      if (l.phase === 'peinture') {mesures++; const [x, y] = l.peintre.pinceau; if (x >= 560 && x <= 1040 && y >= 860 && y <= 1340) surToile++;}
+      if (l.phase === 'peinture') {mesures++; const [x, y] = l.peintre.pinceau; if (x >= 470 && x <= 980 && y >= 850 && y <= 1360) surToile++;}
       await sleep(150);
     }
     assert.ok(mesures > 3 && surToile === mesures, `pinceau sur la toile ${surToile}/${mesures}`);
@@ -373,7 +373,7 @@ test('Londres : la voix du peintre parle à chaque action (bulle = réplique, bo
     assert.doesNotMatch(await page.getByTestId('reaction').first().innerText(), /coucou/, 'jamais le texte du commentaire');
     // album : compteur à l'écran, puis l'album complet montré depuis la régie
     await waitFor(async () => (await live()).album.total >= 2, {timeout: 90000, what: '2 croquis dans l’album'});
-    assert.match(await page.getByTestId('album-compteur').innerText(), /croquis/);
+    assert.match(await page.getByTestId('album-compteur').innerText(), /portraits?/);
     regie.send({cmd: 'album'});
     await waitFor(() => page.getByTestId('album').isVisible(), {timeout: 8000, what: 'album à l’écran'});
     await sleep(1500);
@@ -524,7 +524,7 @@ test('peintre fluide : le bout du pinceau ne saute jamais (mesuré à chaque ima
   const srv = await startServer(['--rythme', 'normal']);
   const {page, errors} = await openScene(srv, '?qualite=haute&demo=0', {width: 540, height: 960});
   try {
-    await page.evaluate(() => {window.__trace = []; const f = () => {const l = window.__live; if (l) window.__trace.push([l.peintre.t * 1000, ...l.peintre.pinceau]); requestAnimationFrame(f);}; requestAnimationFrame(f);});
+    await page.evaluate(() => {window.__trace = []; const f = () => {const l = window.__live; if (l) window.__trace.push([l.peintre.t * 1000, ...l.peintre.pinceau, ...(l.phase === 'peinture' && l.peintre.cible ? l.peintre.cible : [NaN, NaN])]); requestAnimationFrame(f);}; requestAnimationFrame(f);});
     await srv.frame(F.frame(F.chat(user(701, av.url('/ok/selfie.jpg')), 'moi'), F.chat(user(702, av.url('/ok/chat.webp')), 'moi')));
     await waitFor(async () => (await page.evaluate(() => window.__live.n)) === 2 && (await page.evaluate(() => window.__live.phase)) === 'effacement', {timeout: 90000, what: 'deux portraits'});
     const tr = await page.evaluate(() => window.__trace);
@@ -538,6 +538,11 @@ test('peintre fluide : le bout du pinceau ne saute jamais (mesuré à chaque ima
       const v = d / (dt * 60); max = Math.max(max, v); if (v > 60) sauts++;}
     console.log(`  peintre : ${tr.length} images, déplacement max ${Math.round(max)} px/image (60 i/s), ${sauts} au-delà de 60 px`);
     assert.ok(tr.length > 300);
+    // le pinceau touche la peinture qui apparaît (écart médian entre le bout du pinceau et le point peint)
+    const ecarts = tr.filter((r) => Number.isFinite(r[3])).map((r) => Math.hypot(r[1] - r[3], r[2] - r[4])).sort((a, b) => a - b);
+    const med = ecarts[Math.floor(ecarts.length / 2)];
+    console.log(`  pinceau / point peint : écart médian ${Math.round(med)} px sur ${ecarts.length} images`);
+    assert.ok(ecarts.length > 100 && med < 45, `le pinceau doit toucher la toile là où la peinture apparaît (médiane ${Math.round(med)} px)`);
     assert.ok(sauts <= 6 && max < 100, `pinceau qui saute : ${sauts} sauts, max ${Math.round(max)} px (avant la correction : 421 sauts, 928 px)`);
     assert.deepEqual(errors, []);
   } finally {await page.close(); await srv.stop();}

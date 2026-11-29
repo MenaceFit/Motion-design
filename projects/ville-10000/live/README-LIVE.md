@@ -1,5 +1,11 @@
 # Live « Le peintre de Londres » — mode d'emploi
 
+**Mise en page (29/11, inspirée de l'organisation du live de référence, avec nos propres décor, personnage et
+textes)** : enseigne bordeaux et or « ÉCRIS « MOI » » en grandes lettres classiques, file d'attente en **vraies photos**
+(étoile dorée + numéro, « +N »), panneau **« ⭐ ABONNE-TOI ⭐ » à ampoules** (avec l'objectif d'abonnés du live),
+**grande toile** et plaque « Portrait n° » dessous, pile des derniers arrivés avec leur photo à gauche, **ruban
+« pseudo s'abonne »**, tout recentré avec des marges (plus rien de coupé sur les bords, plus de rideaux sur les côtés).
+
 **Version finale (refonte)** :
 - **Le Gentleman de Londres** : haut-de-forme, monocle à chaînette dorée, moustache en guidon, redingote, gilet bordeaux
   à boutons d'or, guêtres, gants blancs, **pinceau laqué noir à viroles dorées**. Il **marche vraiment** (jambes
@@ -120,6 +126,22 @@ petit à petit, le compte à rebours, « 🔥 pseudo chauffe ! » quand une rép
   animer : « c'est rond… »). Réponses acceptées : majuscules/accents indifférents, dans une phrase, au pluriel, avec une
   petite faute, ou une variante (« horloge » pour Big Ben, « cornet » pour la glace…).
 
+## Qualité de l'image et du son, cadrage (à régler une fois dans TikTok LIVE Studio)
+Sur la capture d'un live envoyée le 29/11 (téléphone 1080 × 2412), la scène n'occupait qu'une bande de 1080 × 1920
+sous une bande noire : TikTok l'affichait **réduite dans un cadre**, avec l'en-tête « Classement quotidien » des lives
+de jeux. Le live de référence, lui, est en plein écran. Réglages à faire :
+1. **Catégorie du live : pas « Gaming »**. Choisis une catégorie non-jeu (art / créatif / divertissement, selon ce que
+   LIVE Studio propose). C'est très probablement ce qui fait afficher le live réduit avec une bande noire.
+2. **Vidéo** (LIVE Studio → Paramètres → Vidéo) : orientation **portrait**, résolution **1080 × 1920**, **30 ou 60 i/s**,
+   **débit le plus élevé proposé** (6 000 kbit/s ou plus si ta connexion envoie au moins 10 Mbit/s : fais un test de
+   débit montant), encodeur matériel (NVIDIA / AMD / Intel) s'il est proposé.
+3. **Source « Lien »** : résolution personnalisée **1080 × 1920**, « Toujours garder active », puis clic droit →
+   « Ajuster à l'écran ». Ne jamais agrandir la source à la main (c'est ce qui rend flou).
+4. **Son** : LIVE Studio → Audio : **48 kHz**, débit audio le plus haut ; dans la source « Lien », « Activer le son » ;
+   pas d'autre musique en parallèle. La scène sort déjà un son propre (compresseur + limiteur : aucune saturation
+   quand la voix, la musique et les bruitages se superposent).
+5. Ferme les programmes lourds (jeux, autres navigateurs) pendant le live.
+
 ## 2. Réglages : `live/reglages.json` et `live/cles.txt`
 Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit (Mac).
 
@@ -127,6 +149,7 @@ Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit
 |---|---|---|
 | `tiktok` | `""` | ton pseudo TikTok, sans @ (le lanceur le demande au premier live) |
 | `appel` | `"commentaire"` | texte de l'enseigne : `"commentaire"` (« Écris « moi » », le plus sûr vis-à-vis des règles TikTok) ou `"abonnement"` (« Abonne-toi ») |
+| `prioriteAbonne` | `0` | nombre de places gagnées dans la file par un **nouvel abonné** (panneau « ABONNE-TOI = +N PLACES »). **0 par défaut** : offrir un avantage contre un abonnement peut être considéré par TikTok comme une incitation et rendre le live inéligible à la monétisation (section 6). À toi de décider ; mets par exemple `5` pour l'activer. |
 | `jeu` | `"alterne"` | mini-jeu « Devine le dessin » : `"alterne"`, `"devine"` (en continu) ou `"portraits"` (seulement depuis la régie) |
 | `devineToutesLes` | `5` | en mode alterné : une manche après ce nombre de portraits (0 = seulement quand la file est vide) |
 | `voteMinutes` | `5` | vote de couleur du chat toutes les N minutes (0 = seulement depuis la régie) |

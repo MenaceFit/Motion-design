@@ -24,7 +24,7 @@ export type PeintreProps = {
 const SOL_Y = 1700;                               // les pieds
 const EPAULE: [number, number] = [60, -556];      // épaule droite (bras du pinceau), repère du corps
 const EPAULE_G: [number, number] = [-52, -552];   // épaule gauche (palette)
-const L1 = 138, L2 = 128, BRP = 178;              // bras, avant-bras, pinceau
+const L1 = 150, L2 = 138, BRP = 205;              // bras, avant-bras, pinceau (long pinceau d'artiste : il atteint toute la toile)
 const HANCHE_Y = -345, CUISSE = 172, TIBIA = 158, CHEVILLE = 18;
 const PAS = 72;                                   // longueur d'un demi-pas (px)
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -66,14 +66,14 @@ function suivre(r: Ressort, but: number, w: number, dt: number) {
 }
 export type PoseRig = {x: number; y: number; lean: number; e: [number, number]; hand: [number, number]; tip: [number, number]; ang: number;
   pas: number; marche: number; chapeau: number; mainG: [number, number]; eG: [number, number]; jambes: {genou: [number, number]; cheville: [number, number]; leve: number}[]};
-const rig = {t: -1, x: R0(230), lean: R0(0), hx: R0(150), hy: R0(-420), ang: R0(70), pas: 0, marche: R0(0), chapeau: R0(0),
+const rig = {vc: [0, 0] as [number, number], pc: null as [number, number] | null, t: -1, x: R0(230), lean: R0(0), hx: R0(150), hy: R0(-420), ang: R0(70), pas: 0, marche: R0(0), chapeau: R0(0),
   pose: null as PoseRig | null, trace: [] as {x: number; y: number; t: number}[], dernierPas: 0, pasJoues: 0};
 /** pas posés (pour le son des pas) : compteur qui augmente à chaque pied qui touche le sol */
 export const pasPoses = () => rig.pasJoues;
 
 /** où se tient le gentleman (x des pieds), selon ce qu'il fait */
 function station({t, etat, k, cible}: PeintreProps) {
-  if (etat === 'peinture' && cible) return 300 + clamp((cible[0] - 640) * 0.45, 0, 150);
+  if (etat === 'peinture' && cible) return 285 + clamp((cible[0] - 560) * 0.35, 0, 120);
   if (etat === 'accueil') return 300;
   if (etat === 'admire') return 300 - 105 * ease(k * 3);          // recule de quelques pas pour admirer
   if (etat === 'salut') return 235;
@@ -119,11 +119,25 @@ export function animer(p: PeintreProps): PoseRig {
   const avant = rig.pas;
   rig.pas += Math.PI * Math.abs(rig.x.v - x0) / PAS;                   // la phase avance avec la distance : pieds sans glisser
   if (Math.floor(rig.pas / Math.PI) !== Math.floor(avant / Math.PI) && m > 0.25) rig.pasJoues++;
-  suivre(rig.lean, etat === 'peinture' ? 4 + 2 * Math.sin(t * 3) : etat === 'salut' ? 6 : m * 3 * Math.sign(vx || 1), 5, dt);
+  // il se penche vers la toile quand le point à peindre est loin (haut et à droite de la grande toile)
+  const loin = etat === 'peinture' && p.cible ? clamp((Math.hypot(p.cible[0] - (rig.x.v + 60), p.cible[1] - (SOL_Y - 556)) - 400) / 14, 0, 10) : 0;
+  suivre(rig.lean, etat === 'peinture' ? 3 + loin + 1.5 * Math.sin(t * 3) : etat === 'salut' ? 6 : m * 3 * Math.sign(vx || 1), 5, dt);
   const saut = etat === 'fete' ? 70 * Math.abs(Math.sin(t * 7)) : 0;
   const y = SOL_Y - saut - m * 7 * Math.abs(Math.sin(rig.pas));
-  const v = voulu(p, rig.x.v, y, rig.lean.v);
-  suivre(rig.hx, v.hand[0], v.w, dt); suivre(rig.hy, v.hand[1], v.w, dt); suivre(rig.ang, v.ang, v.w * 0.9, dt);
+  // anticipation : la main vise là où sera le point peint (un ressort amorti traîne de 2·v/w derrière une cible qui avance)
+  let pa = p;
+  if (etat === 'peinture' && p.cible) {
+    if (rig.pc && dt > 0) {const k = 0.35; rig.vc = [rig.vc[0] * (1 - k) + (p.cible[0] - rig.pc[0]) / dt * k, rig.vc[1] * (1 - k) + (p.cible[1] - rig.pc[1]) / dt * k];}
+    rig.pc = p.cible;
+    const sp = Math.hypot(rig.vc[0], rig.vc[1]), cap = sp > 2500 ? 2500 / sp : 1;   // un saut (nouvelle couche) n'est pas une vitesse
+    const av = 2 / 30 * cap;
+    pa = {...p, cible: [p.cible[0] + rig.vc[0] * av, p.cible[1] + rig.vc[1] * av]};
+  } else {rig.pc = null; rig.vc = [0, 0];}
+  const v = voulu(pa, rig.x.v, y, rig.lean.v);
+  // réactif quand la main suit le trait, plus doux quand elle doit aller loin (nouvelle couche, changement d'action)
+  const loinMain = Math.hypot(v.hand[0] - rig.hx.v, v.hand[1] - rig.hy.v);
+  const wm = etat === 'peinture' && p.cible ? (loinMain > 110 ? 13 : 30) : v.w;
+  suivre(rig.hx, v.hand[0], wm, dt); suivre(rig.hy, v.hand[1], wm, dt); suivre(rig.ang, v.ang, v.w * 0.9, dt);
   suivre(rig.chapeau, etat === 'salut' ? 1 : etat === 'fete' ? 0.6 : 0, 7, dt);
   const arm = ikBras(EPAULE, [rig.hx.v, rig.hy.v], rig.ang.v);
   // bras gauche (palette) : balancé par la marche

@@ -356,3 +356,14 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   la harpe sur ré majeur, centroïdes, tonalités/tempos détectés (ré/fa/sol majeur, 92/89/96 BPM), −18 LUFS, raccord nul.
 - Apprentissage : les filtres de pedalboard sont du 1er ordre (6 dB/oct) : en cascade pour un bruit vraiment filtré ;
   le limiteur de pedalboard remonte le niveau (−12,8 LUFS au lieu de −18) : normaliser puis plafonner la crête soi-même.
+
+## 2026-11-29 (15) — Live : mise en page inspirée du live de référence, qualité image/son, cadrage
+- Capture utilisateur : live affiché réduit (bande noire) avec l'en-tête des lives de jeux -> conseil : catégorie
+  non « Gaming », réglages vidéo/son de LIVE Studio (guide dans README-LIVE). Référence (autre créateur) : on reprend
+  l'ORGANISATION (enseigne, file en photos étoilées et numérotées, panneau d'abonnement à ampoules, grande toile,
+  plaque, pile à gauche, ruban), pas ses images, son personnage ni ses textes (règle de la bibliothèque).
+- Mise en page recentrée avec marges (rien de rogné), police Playfair Display (OFL), file en vraies photos.
+- Son : compresseur + limiteur en sortie (plus de saturation), tapotements retirés.
+- Pinceau : il touche la peinture qui apparaît (écart médian 81 px -> 28 px) grâce à une trajectoire plus lente et à
+  l'anticipation du mouvement ; bras plus long et penché pour atteindre toute la grande toile.
+- Option prioriteAbonne (0 par défaut, avertissement) : +N places dans la file pour un nouvel abonné.

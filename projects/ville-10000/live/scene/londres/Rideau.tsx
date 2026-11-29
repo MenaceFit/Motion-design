@@ -4,7 +4,8 @@ import React from 'react';
 
 const VELOURS = 'repeating-linear-gradient(90deg, #5e0a16 0 18px, #9b1528 18px 46px, #c22a3c 46px 58px, #8a1123 58px 84px, #5e0a16 84px 96px)';
 const Pan: React.FC<{gauche: boolean; k: number; t: number}> = ({gauche, k, t}) => {
-  const w = 566 * k + 22;                                   // il reste toujours un petit drapé sur les côtés
+  if (k <= 0.001) return null;                              // ouvert : plus rien sur les côtés (le cadre n'est pas rogné)
+  const w = 566 * k;
   const onde = 6 * Math.sin(t * 2.4 + (gauche ? 0 : 1.3)) * (1 - k);
   return (
     <div style={{position: 'absolute', top: 0, bottom: 0, [gauche ? 'left' : 'right']: 0, width: w, background: VELOURS, boxShadow: gauche ? 'inset -24px 0 40px rgba(0,0,0,0.55)' : 'inset 24px 0 40px rgba(0,0,0,0.55)',

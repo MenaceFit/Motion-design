@@ -300,7 +300,7 @@ export const Decor: React.FC<{now: Date; scene?: SceneId}> = ({now, scene = 'nui
       <rect x={228} y={1024} width={644} height={12} rx={6} /><path d="M656 942 Q695 870 734 942 Z" opacity={0.9} />
       <path d="M62 230 Q160 210 258 230 L254 238 Q160 222 66 238 Z" />
     </g>}
-    <BigBen now={now} />
+    <g transform="translate(-46 0)"><BigBen now={now} /></g>
     <Taxi />
     <Bus />
     <Pont />

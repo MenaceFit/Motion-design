@@ -1,6 +1,6 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **140 tests, 140 réussis** : 117 dans `npm test` et
+Dernière exécution complète : 2026-11-29, sur le code livré. **141 tests, 141 réussis** : 118 dans `npm test` et
 23 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
@@ -10,8 +10,8 @@ npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows 
 (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (117 tests ; installation légère suffisante)
-npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 140 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (118 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 141 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -145,6 +145,10 @@ l'objectif de likes (rideau fermé avec « NOUVELLE SCÈNE », Tower Bridge dans
 22 sons chargés (21 SFX + musique), carte encadrée « rejoint la file » (pseudo, ruban, sceau), fluidité du pinceau
 (≤ 6 écarts > 60 px, max < 100 px par image, marche comprise). Sons et musiques vérifiés par MESURE (je ne les écoute
 pas) : notes de la harpe, centroïdes, tonalité et tempo détectés, −18 LUFS, raccord de boucle.
+
+Mise en page du 29/11 au soir : le pinceau touche la peinture qui apparaît (écart médian mesuré ≈ 35 px, contre
+81 px avant l'anticipation), il atteint toute la grande toile, option prioriteAbonne (rien par défaut, +N places si
+activée), port déjà pris : le test réessaie sur le suivant.
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Le vrai lien https** : ouvrir un tunnel public depuis mon atelier a été refusé par son contrôle de sécurité (et le
