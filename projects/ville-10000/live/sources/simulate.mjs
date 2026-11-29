@@ -1,23 +1,33 @@
-// Répétition générale : faux abonnés de TEST, avatars synthétiques. Le serveur les écrit dans out/live-sim/
-// (registre séparé) : ils ne deviennent JAMAIS de vrais habitants.
+// Répétition générale : faux abonnés de TEST avec de vraies photos d'exemple (domaine public, tests/fixtures) et des
+// visages dessinés au hasard. Le serveur les écrit dans out/live-sim/ : ils ne deviennent JAMAIS de vrais habitants.
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import sharp from 'sharp';
 
+const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), '../tests/fixtures');
 const SYL = ['lu', 'ma', 'zo', 'ki', 'na', 'to', 'ri', 'sa', 'no', 'pa', 'ju', 'li', 'mo', 'ka', 'te'];
-const COLORS = ['#e0493a', '#3a7be0', '#3fae5a', '#f2c230', '#8e5cd6', '#f07fb2', '#2ec4b6', '#f08a2c', '#1f2b4d'];
-let i = 0;
+const SKIN = ['#f5d0b0', '#e8b48f', '#c98e68', '#a86d4c', '#7a4d33'];
+const BG = ['#e0493a', '#3a7be0', '#3fae5a', '#f2c230', '#8e5cd6', '#f07fb2', '#2ec4b6', '#f08a2c'];
+const HAIR = ['#1b1b1b', '#4a2f1d', '#d9b25c', '#b5462f', '#8f5cff'];
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
-async function avatar() {
-  const [a, b] = [rand(COLORS), rand(COLORS)];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${a}"/><circle cx="100" cy="90" r="${40 + Math.random() * 40}" fill="${b}"/></svg>`;
+export async function randomFace() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="${rand(BG)}"/>
+<ellipse cx="150" cy="165" rx="82" ry="100" fill="${rand(SKIN)}"/><path d="M66 150 Q70 50 150 45 Q230 50 234 150 Q215 85 150 82 Q85 85 66 150Z" fill="${rand(HAIR)}"/>
+<circle cx="120" cy="160" r="10" fill="#1b1b1b"/><circle cx="180" cy="160" r="10" fill="#1b1b1b"/>
+<path d="M118 215 Q150 ${235 + Math.random() * 15} 182 215" stroke="#a23b3b" stroke-width="7" fill="none"/><rect x="60" y="265" width="180" height="40" fill="${rand(BG)}"/></svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
-export function simulate(h, {rate = 4} = {}) {
+export function simulate(h, {rate = 6} = {}) {
+  const photos = fs.existsSync(FIX) ? fs.readdirSync(FIX).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).map((f) => fs.readFileSync(path.join(FIX, f))) : [];
   h.status(true, `Simulation : ~1 faux abonné toutes les ${rate} s (registre out/live-sim/)`);
+  let i = 0;
   const next = async () => {
     i++;
     const pseudo = `test_${rand(SYL)}${rand(SYL)}${i}`;
-    const u = {tiktokId: `sim${i}`, uniqueId: pseudo, nickname: pseudo, avatarBuffer: await avatar()};
-    if (Math.random() < 0.2) h.chat(u, `!moi ${rand(['boulanger', 'DJ', 'pompier', 'gamer', ''])} ${rand(['rouge', 'bleu', ''])}`);
+    const avatarBuffer = photos.length && Math.random() < 0.4 ? rand(photos) : await randomFace();
+    const u = {tiktokId: `sim${i}`, uniqueId: pseudo, nickname: pseudo, avatarBuffer};
+    if (Math.random() < 0.2) h.chatCommand(u, {cmd: 'moi', texte: `${rand(['boulanger', 'DJ', 'pompier', 'gamer', ''])} ${rand(['rouge', 'bleu', ''])}`.trim()});
     else h.follow(u);
     setTimeout(next, rate * 1000 * (0.4 + Math.random() * 1.2));
   };

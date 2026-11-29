@@ -1,0 +1,148 @@
+// File d'attente du live + séquenceur de peinture. Machine à états PURE : horloge injectée, aucun réseau, aucun timer.
+// Le serveur appelle tick() régulièrement ; les tests pilotent une horloge factice (tests/queue.test.mjs).
+//
+// Cycle d'un spectateur : file (status 'prepa' -> 'pret') -> en cours (phases approche / peinture / pose / effacement) -> fini.
+// Règles : ordre d'arrivée strict ; une tête de file qui n'est pas prête après readyTimeout est forcée en secours
+// (monogramme) plutôt que doublée ; le rythme s'accélère quand la file s'allonge.
+
+export const PHASES = ['approche', 'peinture', 'pose', 'effacement'];
+export const RYTHMES = {
+  normal: {approche: 1.0, peinture: 5.0, pose: 3.0, effacement: 1.6},
+  soutenu: {approche: 0.8, peinture: 3.2, pose: 1.8, effacement: 1.0},
+  rush: {approche: 0.5, peinture: 2.0, pose: 1.1, effacement: 0.6},
+  eclair: {approche: 0.005, peinture: 0.01, pose: 0.005, effacement: 0.005}, // tests d'endurance uniquement
+  test: {approche: 0.05, peinture: 0.1, pose: 0.05, effacement: 0.05},
+  lent: {approche: 6, peinture: 30, pose: 16, effacement: 12},   // revues visuelles (captures lentes en rendu logiciel)
+};
+export const rythmeFor = (waiting, forced) => forced ?? (waiting > 10 ? 'rush' : waiting > 3 ? 'soutenu' : 'normal');
+export const totalOf = (t) => PHASES.reduce((a, p) => a + t[p], 0);
+
+export class LiveQueue {
+  constructor({now = Date.now, readyTimeout = 12000, rythme = null, recentMax = 10, onEvent = () => {}} = {}) {
+    Object.assign(this, {now, readyTimeout, forcedRythme: rythme, recentMax, onEvent});
+    this.waiting = [];
+    this.current = null;
+    this.recent = [];
+    this.paused = false;
+    this.pausedAt = 0;
+  }
+
+  enqueue(item) {
+    if (this.waiting.some((w) => w.n === item.n) || this.current?.item.n === item.n) return false;
+    this.waiting.push({...item, status: item.status ?? 'prepa', enqueuedAt: this.now()});
+    this.onEvent('queue');
+    return true;
+  }
+
+  markReady(n, data = {}) {
+    const it = this.waiting.find((w) => w.n === n) ?? (this.current?.item.n === n ? this.current.item : null);
+    if (!it) return false;
+    Object.assign(it, data, {status: 'pret'});
+    this.onEvent('queue');
+    return true;
+  }
+
+  remove(n) {
+    const before = this.waiting.length;
+    this.waiting = this.waiting.filter((w) => w.n !== n);
+    this.recent = this.recent.filter((r) => r.n !== n);
+    let erased = false;
+    if (this.current?.item.n === n) {this.eraseNow(); erased = true;}
+    if (before !== this.waiting.length || erased) this.onEvent('queue');
+    return before !== this.waiting.length || erased;
+  }
+
+  /** Temps écoulé EFFECTIF (pauses déduites) depuis le début du spectateur en cours, en secondes. */
+  effElapsed(t = this.now()) {
+    if (!this.current) return 0;
+    return (t - this.current.startedAt - this.current.pausedFor - (this.paused ? t - this.pausedAt : 0)) / 1000;
+  }
+
+  /** Phase et progression (0..1) du spectateur en cours à l'instant t. */
+  phaseOf(t = this.now()) {
+    if (!this.current) return null;
+    const {timings} = this.current;
+    const elapsed = this.effElapsed(t);
+    let el = elapsed;
+    for (const p of PHASES) {
+      if (el < timings[p]) return {phase: p, progress: Math.max(0, el / timings[p]), elapsed};
+      el -= timings[p];
+    }
+    return {phase: 'fini', progress: 1, elapsed};
+  }
+
+  pause() {if (!this.paused) {this.paused = true; this.pausedAt = this.now(); this.onEvent('queue');}}
+  resume() {
+    if (!this.paused) return;
+    if (this.current) this.current.pausedFor += this.now() - this.pausedAt;
+    this.paused = false;
+    this.onEvent('queue');
+  }
+
+  /** Passe directement à l'effacement (bouton panique de la régie). */
+  eraseNow() {
+    if (!this.current) return false;
+    const ph = this.phaseOf();
+    if (ph.phase === 'effacement' || ph.phase === 'fini') return true;
+    // on recale startedAt pour que l'effacement commence maintenant
+    const t = this.current.timings;
+    const before = t.approche + t.peinture + t.pose;
+    const now = this.now();
+    this.current.startedAt = now - this.current.pausedFor - (this.paused ? now - this.pausedAt : 0) - before * 1000;
+    this.current.erasedEarly = true;
+    this.onEvent('phase', {phase: 'effacement', item: this.current.item});
+    return true;
+  }
+
+  skip() {
+    if (!this.current) return false;
+    this.finish();
+    return true;
+  }
+
+  finish() {
+    const it = this.current.item;
+    this.recent = [...this.recent.filter((r) => r.n !== it.n), it].slice(-this.recentMax);
+    this.current = null;
+    this.onEvent('done', {item: it});
+    this.onEvent('queue');
+  }
+
+  tick() {
+    if (this.paused) return;
+    const now = this.now();
+    if (this.current) {
+      const ph = this.phaseOf(now);
+      if (ph.phase !== this.current.lastPhase) {
+        this.current.lastPhase = ph.phase;
+        if (ph.phase !== 'fini') this.onEvent('phase', {phase: ph.phase, item: this.current.item});
+      }
+      if (ph.phase === 'fini') this.finish();
+      else return;
+    }
+    const head = this.waiting[0];
+    if (!head) return;
+    if (head.status !== 'pret') {
+      // le délai court à partir du moment où la personne arrive EN TÊTE de file (pas de son inscription)
+      head.headSince ??= now;
+      if (now - head.headSince < this.readyTimeout) return;
+      head.status = 'pret'; head.secours = head.secours || 'préparation trop longue'; head.hasPortrait = false;
+    }
+    this.waiting.shift();
+    const rythme = rythmeFor(this.waiting.length, this.forcedRythme);
+    const timings = {...RYTHMES[rythme]};
+    this.current = {item: head, startedAt: now, timings, rythme, pausedFor: 0, lastPhase: 'approche'};
+    this.onEvent('start', {item: head, timings, rythme});
+    this.onEvent('queue');
+  }
+
+  snapshot() {
+    const ph = this.phaseOf();
+    return {
+      paused: this.paused,
+      waiting: this.waiting.map(({n, pseudo, status, secours, hasPortrait}) => ({n, pseudo, status, secours: secours || null, hasPortrait: !!hasPortrait})),
+      current: this.current && {item: this.current.item, timings: this.current.timings, rythme: this.current.rythme, phase: ph?.phase, progress: ph?.progress, elapsed: ph?.elapsed},
+      recent: this.recent,
+    };
+  }
+}

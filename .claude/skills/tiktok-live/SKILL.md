@@ -1,63 +1,52 @@
 ---
 name: tiktok-live
-description: Live TikTok interactif « La Grande Place » — chaque nouvel abonné entre dans une file, un graffeur (Claude vision ou mode local) transforme sa photo de profil en personnage low-poly, scène 3D temps réel capturée par OBS / TikTok LIVE Studio, régie web, simulation de répétition. À utiliser pour lancer, modifier, tester ou dépanner un live interactif, ou pour brancher d'autres événements de live (chat, likes, cadeaux).
+description: Live TikTok interactif « La Grande Place » — chaque nouvel abonné rejoint une file, le graffeur (robot) peint sa photo de profil en pochoir sur un mur, la laisse admirer, l'efface et passe au suivant ; régie web, répétition simulée, Claude en modération des photos, suite de tests complète. À utiliser pour lancer, modifier, tester ou dépanner un live interactif, ou pour brancher d'autres événements de live.
 ---
 
 # tiktok-live — La Grande Place
 
-Code : `projects/ville-10000/live/` (`server.mjs` bridge, `graffeur.mjs`, `sources/tiktok.mjs`, `sources/simulate.mjs`,
-`control.html`, `scene/` Vite + react-three-fiber). Mode d'emploi utilisateur : `live/README-LIVE.md`. Étude : `LIVE.md`.
+Code : `projects/ville-10000/live/`. Mode d'emploi : `live/README-LIVE.md`. Rapport de tests : `live/TESTS.md`.
 
 ## Commandes
 ```bash
-npm run live:build                          # construit la scène (live/scene/dist)
-npm run live:sim                            # répétition : faux abonnés -> out/live-sim/ (jamais data/)
-npm run live -- --user <compte>             # live réel ; --sign-key <Euler>, --host 0.0.0.0, --port, --no-tiktok
-npm test                                    # inclut live/test-live.mjs (intégration, registre réel intact)
+npm run live:build                      # construit la scène (live/scene/dist)
+npm run live:sim                        # répétition : faux abonnés avec photos d'exemple -> out/live-sim/ (jamais data/)
+npm run live -- --user <compte>         # live réel ; --sign-key <Euler> --host 0.0.0.0 --port --rythme --prep
+npm test                                # 56 tests (~1 min) ; npm run test:complet (+ endurance + navigateur, ~6 min)
+npm run live:review                     # captures de chaque phase (rythme « lent »)
 ```
+Scène `?fps` (images/s), `?zones` (zones couvertes par l'interface TikTok), `?cam=dist,hauteur,profondeur,elevation`, `?son=0`, `?debug`.
 
-## Architecture
-TikTok (connecteur **non officiel** `tiktok-live-connector` 2.5 : `WebcastEvent.FOLLOW/CHAT/LIKE/GIFT`, utilisateur
-v3 `nickname`, `displayId|uniqueId`, `avatarMedium.urlList[0]` ou v1 `profilePicture.urls[0]`) → bridge Node → modération
-+ dédoublonnage (`shared/ingest.mjs`, clé `tiktokId` + `dedupKey`) → numéro définitif écrit **à l'entrée dans la file**
-(écriture atomique) → graffeur asynchrone → WebSocket `/ws` → scène + régie.
-- **Le serveur cadence la peinture** (`paint {item, dur}`) : tous les écrans (OBS, aperçu) restent synchrones.
-  6,5 s par personne, 3,4 s en mode rafale (> 8 dans la file). L'ordre d'arrivée est respecté ; une tête de file
-  bloquée par le graffeur plus de 8 s est doublée.
-- Messages : `state` (file, mur, compteurs), `paint`, `likes` (agrégés par seconde), `gift`, `toast`, `log`.
-  Régie → serveur : `{cmd: add|pause|skip|ban}`.
-- **Simulation** : registre forcé dans `out/live-sim/` (règle « aucun faux habitant » garantie par le code et testée).
+## Architecture (modules purs et testables)
+| Module | Rôle |
+|---|---|
+| `core/entrants.mjs` | utilisateur TikTok v1/v3 → `{tiktokId, uniqueId, nickname, avatarUrl}` ; séries de cadeaux (`gift.type === 1` en v3) ; `!moi` |
+| `core/queue.mjs` | `LiveQueue` : machine à états à **horloge injectée** ; phases `approche / peinture / pose / effacement` ; rythmes `normal` 10,6 s, `soutenu` (>3 en file) 6,8 s, `rush` (>10) 4,2 s, `lent` (revues), `test`/`eclair` (tests) ; ordre strict ; secours si la tête n'est pas prête 12 s **après être arrivée en tête** ; pause, `eraseNow` (panique), `skip`, `remove` |
+| `core/portrait.mjs` | téléchargement borné (5 s, 8 Mo, types, flux sans fin) ; pochoir 512 px : `normalise`, saturation ×1,35, médiane 5, flou 0,8, **k-means en Lab, centre ×3**, filtre majoritaire 5×5, contours Sobel > 150 dilatés ; avatar gris par défaut → monogramme ; `limitInputPixels` 40 Mpx |
+| `core/portrait-pool.mjs` | calcul en `worker_threads` (2) : fil principal libre (latence p99 240 → 35 ms) ; 3 redémarrages max puis repli |
+| `core/claude.mjs` | `client.beta.messages.parse`, `claude-opus-5-5`, effort `low`, `betaZodOutputFormat(Apparence)` avec `photo_ok`, `fallbacks: 'default'` + bêta `server-side-fallback-2026-07-01` ; refus → photo non diffusable |
+| `core/artist.mjs` | ne lève jamais : photo → portrait (pool) + Claude (si clé) ; sinon couleurs locales ; raison de secours précise |
+| `core/registry.mjs` | **journal en ajout seul** (synchrone) + instantané atomique regroupé ; rejeu au démarrage ; `Registry.load` en lecture seule |
+| `sources/tiktok.mjs` | `attachHandlers`, `connectTikTok` (dépendances injectables, reconnexion 5→60 s, indicateur explicite), `replaySource` (trames binaires → vrai décodeur) |
+| `server.mjs` | file de préparation FIFO ×3, portraits **en mémoire** servis seulement pour l'item en cours et les 2 suivants (`no-store`), `/health`, `/test/frame` (mode test uniquement), reprise de la file au démarrage, 127.0.0.1 par défaut |
+| `scene/` | Vite + r3f : `Mural.tsx` (mur de briques, shader de peinture en zigzag + brouillard de bombe + buff avec coulures, tag), robot sur nacelle ciseaux qui vise le front de peinture, file de fantômes, HUD |
 
-## Graffeur
-`peindre({pseudo, avatarUrl|avatarBuffer})` : photo réduite à 256 px en mémoire (sharp), 2 couleurs dominantes
-(8×8, la plus saturée et la plus éloignée d'elle). Avec `ANTHROPIC_API_KEY` : `client.beta.messages.parse` sur
-`claude-opus-5-5`, effort `low`, `betaZodOutputFormat` (vocabulaire fermé de `shared/looks.mjs`),
-`fallbacks: 'default'` + bêta `server-side-fallback-2026-07-01`. On vérifie `stop_reason === 'refusal'`. Sinon
-mode local `localLook`. **Jamais de visage reproduit, rien de déduit sur l'âge, l'origine ou le genre** ; une
-photo jugée inappropriée (`photo_ok: false`) donne un personnage par défaut. `GRAFFEUR=local` force le mode local,
-`GRAFFEUR_MODEL` change de modèle. Non testé ici avec une vraie clé (pas d'identifiants dans le conteneur).
-
-## Apparence → rig
-`look = {tenue, accent, cheveux, accessoires[≤2], metier|null, compagnon}`. `Character` prop `apparence` :
-tenue = haut, couleur des cheveux (`aucun` = pas de cheveux), accessoires et compagnon (chat/chien) = pièces au
-format de `metiers.mjs`, avec les couleurs symboliques `$accent`, `$cheveux`, `$pelage`. Stockée dans
-`residents.json`, elle est réutilisée telle quelle par les épisodes vidéo (`Episode.tsx`).
-
-## Scène (1080×1920, mise en page validée en captures)
-- Interface TikTok LIVE : haut ~210 px, bas ~650 px (chat). Toute l'information utile va de y 220 à 1250.
-- Bandeau « ABONNE-TOI / LE GRAFFEUR TE DESSINE EN DIRECT » (y 232), compteur (y 420), « !moi » (y 578),
-  « EN PEINTURE / BIENVENUE » + « À SUIVRE » (y 630), file vide → « ABONNE-TOI : TU PASSES TOUT DE SUITE ! ».
-- Caméra par défaut `?cam=20,1.2,-2.5,14` (dist, hauteur et profondeur de la cible, élévation) ; zoom ×0,86 pendant
-  la peinture. Avec une caméra à 11–13 m, le podium tombait dans le chat : en vertical, reculer.
-- Étiquettes 3D : seulement la tête de file et les 3 derniers arrivés (sinon elles chevauchent le texte 2D).
-- Séquence : fantôme file → podium (15 %), jet de peinture (15–60 %), pop + éclat + étiquette N° (60 %), salut
-  ou saut, puis marche vers le mur (position stable `n % 10`).
-- Son Web Audio : SFX `audio/sfx`, boucle musicale, bombe de peinture synthétisée. OBS lit le son
-  automatiquement ; un navigateur classique demande un clic.
-- Vérification ici : Playwright + SwiftShader (`--use-gl=angle --use-angle=swiftshader`), captures calées sur le
-  message `paint`. En WebGL logiciel, une séquence de rafale tombe entre deux captures : tester à `--rate 10`.
+## Leçons (toutes issues des tests)
+- **GLSL** : `smoothstep` exige des bornes croissantes (inversées = indéfini → le portrait s'affichait d'un coup sous SwiftShader).
+- **r3f = second moteur React** : ne jamais `dispose()` une texture dans un effet du composant parent : la scène peut encore la
+  référencer pendant un rendu → elle est renvoyée au GPU puis orpheline (fuite). Libération différée (1,5 s) + caches LRU bornés
+  (`setLabelCacheLimit`, `setMaterialCacheLimit`) ; l'étiquette relit le cache à chaque rendu pour rester « récente ».
+- **Synchronisation écran ↔ serveur** : un message n'arrive qu'en retard → `t0 = min(t0, candidat)` ; réaligner seulement à la
+  sortie d'une pause ; en pause, figer le temps écoulé envoyé par le serveur.
+- **Perspective** : la tête d'un personnage devant le mur se projette ~0,55 m plus bas sur le mur → texte au-dessus de 0,8 m.
+- **Rendu logiciel** : les captures prennent 2–3 s ; vérifier une phase avec le rythme `lent` et des attentes sur `window.__live`.
+- **Tests navigateur** : `playwright` en devDependency à la **même version** que l'installation globale (1.63.0) ; lancer Chromium
+  avec `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
+- **Trames TikTok de test** : `tests/tiktok-frames.mjs`. Compléter les objets avec `T.decode(new Uint8Array())`.
+  `createBaseWebcastPushFrame` renvoie un `BinaryWriter` déjà encodé (`.finish()`). Le type interne `Text` (displayText)
+  n'est pas exporté sous ce nom : écrire l'objet complet (`pieces: []`).
 
 ## Règles
-Tout abonné du live est peint. Les cadeaux ne donnent jamais de priorité. La photo n'est ni affichée ni
-stockée. Le serveur n'écoute que 127.0.0.1 par défaut (la régie n'a pas d'authentification). Les retirés
-(`banni`) sont exclus des épisodes.
+Tout abonné du live est peint, dans l'ordre. Les cadeaux ne donnent jamais de priorité. Les photos restent en mémoire
+seulement le temps du portrait et ne sont jamais écrites. Claude vérifie qu'une photo est diffusable (sans clé : bouton
+panique de la régie). Une simulation ou un test n'écrit jamais dans `data/residents.json` (garde-fou testé).

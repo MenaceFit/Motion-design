@@ -36,7 +36,7 @@ musique, SFX, mix, QC). Règles virales et contraintes de monétisation : `docum
 ## Séries
 - **La Ville des 10 000** (`projects/ville-10000/`) : ville 3D low-poly peuplée par les vrais commentaires.
   `npm run episode -- --numero N`. Skills : `city-engine`, `character-rig`, `motion-design`, `hook-builder`,
-  `render-pipeline`, `comments-ingest`. Règle absolue : aucun faux habitant.
+  `render-pipeline`, `comments-ingest`, `tiktok-live` (live interactif, `projects/ville-10000/live/`). Règle absolue : aucun faux habitant.
 
 ## Démarrage rapide (conteneur cloud)
 ```bash

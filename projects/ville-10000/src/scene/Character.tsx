@@ -67,13 +67,21 @@ const G = (() => {
 })();
 
 const matCache = new Map<string, THREE.Material>();
+// cache LRU borné : les couleurs venues des photos sont illimitées en nombre
+let MAT_LIMIT = 2000;
+export const setMaterialCacheLimit = (n: number) => {MAT_LIMIT = n;};
+const touch = <V,>(m: Map<string, V>, k: string) => {const v = m.get(k); if (v !== undefined) {m.delete(k); m.set(k, v);} return v;};
+const evict = (m: Map<string, THREE.Material>) => {while (m.size > MAT_LIMIT) {const [k, v] = m.entries().next().value!; m.delete(k); v.dispose();}};
 const mat = (c: string, ghost = false, e = 0, o = 1) => {
   const k = `${c}|${ghost}|${e}|${o}`;
-  if (!matCache.has(k)) {
+  if (touch(matCache, k)) return matCache.get(k)!;
+  {
     if (ghost) matCache.set(k, new THREE.MeshToonMaterial({color: '#cfe0ff', emissive: '#4d74d6', emissiveIntensity: 0.55, gradientMap: toonGradient(), transparent: true, opacity: 0.5, depthWrite: false}));
     else matCache.set(k, new THREE.MeshToonMaterial({color: c, emissive: c, emissiveIntensity: e, gradientMap: toonGradient(), transparent: o < 1, opacity: o, depthWrite: o >= 1}));
   }
-  return matCache.get(k)!;
+  const m = matCache.get(k)!;
+  evict(matCache);
+  return m;
 };
 const basicCache = new Map<string, THREE.Material>();
 const basic = (c: string, opacity = 1) => {

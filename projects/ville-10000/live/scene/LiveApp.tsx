@@ -1,28 +1,38 @@
-// La Grande Place — scène temps réel du live (react-three-fiber, même moteur que les vidéos).
+// La Grande Place — scène temps réel du live : le graffeur peint la photo de profil de chaque nouvel abonné sur le mur,
+// la laisse admirer, l'efface, puis passe au suivant. Même moteur 3D que les vidéos de la série.
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import * as THREE from 'three';
 import {Canvas} from '@react-three/fiber';
 // @ts-ignore
 import {generateCity, ringsFor} from '../../shared/city.mjs';
-import {CameraRig, NightLights, Sky, Burst, SlotMarker} from '../../src/scene/Stage';
+import {CameraRig, NightLights, Sky, Burst} from '../../src/scene/Stage';
 import {CityScene} from '../../src/scene/City';
 import {Character} from '../../src/scene/Character';
 import {Label} from '../../src/scene/Label';
 import {PALETTE, radialTex, toon} from '../../src/scene/materials';
-import {EASE, clamp, lerp, range} from '../../src/lib/anim';
+import {EASE, clamp, lerp} from '../../src/lib/anim';
 import type {City} from '../../src/scene/types';
 import {Hud} from './Hud';
 import {sound} from './sound';
+import {Mural, WALL, monogram, sprayPoint, tagTexture} from './Mural';
+import {setLabelCacheLimit, labelCacheSize} from '../../src/scene/Label';
+import {setMaterialCacheLimit} from '../../src/scene/Character';
+
+// live de plusieurs heures : caches bornés (étiquettes, matériaux) -> mémoire GPU stable
+setLabelCacheLimit(24);
+setMaterialCacheLimit(240);
 
 export const FPS = 30;
 export type Look = {tenue: string; accent: string; cheveux: string; accessoires: string[]; metier: string | null; compagnon: string};
-export type Item = {id: number; n: number; pseudo: string; status: string; look: Look | null; metier?: string | null; couleur?: string | null};
+export type Item = {n: number; pseudo: string; look: Look | null; metier?: string | null; couleur?: string | null; portrait: string | null; secours: string | null; status?: string};
+export type Timings = {approche: number; peinture: number; pose: number; effacement: number};
 export type LiveState = {mode: string; connected: boolean; paused: boolean; graffeur: string; total: number; goal: number; liveFollows: number;
-  queue: Item[]; recent: Item[]; current: {item: Item; dur: number; startedAt: number} | null};
-export type Paint = {item: Item; dur: number; startFrame: number};
+  queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
+export type Paint = {item: Item; timings: Timings; rythme: string; t0: number; frozenEl: number | null}; // frozenEl : temps écoulé figé (pause)
 export type Fx = {kind: 'likes' | 'gift' | 'toast'; at: number; count?: number; text?: string; pseudo?: string};
+export const PHASES = ['approche', 'peinture', 'pose', 'effacement'] as const;
 
-// ------------------------------------------------------------------ horloge (frames à 30 fps, comme les vidéos)
+// ------------------------------------------------------------------ horloge
 const T0 = performance.now();
 export const nowFrame = () => Math.floor(((performance.now() - T0) / 1000) * FPS);
 function useClock() {
@@ -36,117 +46,205 @@ function useClock() {
   return f;
 }
 
-// ------------------------------------------------------------------ connexion au bridge
+/** Images par seconde réellement affichées (mesurées sur 1 s glissante). */
+const fpsSamples: number[] = [];
+(function loop(t: number) {fpsSamples.push(t); while (fpsSamples.length && t - fpsSamples[0] > 1000) fpsSamples.shift(); requestAnimationFrame(loop);})(performance.now());
+const currentFps = () => fpsSamples.length;
+
+/** Phase locale d'une peinture : le serveur donne le rythme, l'écran anime ; re-synchronisé à chaque état. */
+export function phaseOf(p: Paint | null, nowMs = performance.now()) {
+  if (!p) return null;
+  let el = p.frozenEl ?? (nowMs - p.t0) / 1000;
+  const elapsed = el;
+  for (const ph of PHASES) {
+    if (el < p.timings[ph]) return {phase: ph as string, k: clamp(el / p.timings[ph]), elapsed};
+    el -= p.timings[ph];
+  }
+  return {phase: 'fini', k: 1, elapsed};
+}
+
+// ------------------------------------------------------------------ connexion
 function useLive() {
   const [state, setState] = useState<LiveState | null>(null);
   const [paint, setPaint] = useState<Paint | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
+  const [online, setOnline] = useState(false);
+  const paintRef = useRef<Paint | null>(null);
   useEffect(() => {
     let ws: WebSocket; let closed = false;
+    const setP = (p: Paint | null) => {paintRef.current = p; setPaint(p);};
     const connect = () => {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+      ws.onopen = () => setOnline(true);
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data);
-        if (m.type === 'state') setState(m);
-        if (m.type === 'paint') {setPaint({item: m.item, dur: m.dur, startFrame: nowFrame() - Math.round((m.elapsed ?? 0) * FPS)}); sound.play('whoosh_long', 0.5);}
-        if (m.type === 'likes' || m.type === 'gift' || m.type === 'toast') setFx((l) => [...l.filter((x) => nowFrame() - x.at < 150), {kind: m.type, at: nowFrame(), ...m}]);
-        if (m.type === 'gift') sound.play('shimmer', 0.7);
+        const now = performance.now();
+        if (m.type === 'paint') {
+          setP({item: m.item, timings: m.timings, rythme: m.rythme, t0: now - (m.elapsed ?? 0) * 1000, frozenEl: null});
+        }
+        if (m.type === 'state') {
+          setState(m);
+          const p = paintRef.current;
+          if (m.current && (!p || p.item.n !== m.current.item.n)) {
+            setP({item: m.current.item, timings: m.current.timings, rythme: m.current.rythme, t0: now - m.current.elapsed * 1000, frozenEl: m.paused ? m.current.elapsed : null});
+          } else if (m.current && p) {
+            // Synchronisation sans retour en arrière : un message n'arrive jamais en avance, seulement en retard.
+            // Donc le vrai départ est le PLUS ANCIEN des départs estimés (min), sauf à la sortie d'une pause.
+            const candidate = now - m.current.elapsed * 1000;
+            const frozenEl = m.paused ? m.current.elapsed : null;
+            const resumed = p.frozenEl !== null && frozenEl === null;
+            const t0 = m.paused ? p.t0 : resumed ? candidate : Math.min(p.t0, candidate);
+            const changed = frozenEl !== p.frozenEl || Math.abs(t0 - p.t0) > 1 || m.current.item.portrait !== p.item.portrait
+              || JSON.stringify(m.current.timings) !== JSON.stringify(p.timings);
+            if (changed) setP({...p, item: m.current.item, timings: m.current.timings, t0, frozenEl});
+          }
+        }
+        if (m.type === 'likes' || m.type === 'gift' || m.type === 'toast') {
+          setFx((l) => [...l.filter((x) => nowFrame() - x.at < 150), {kind: m.type, at: nowFrame(), ...m}]);
+          if (m.type === 'gift') sound.play('shimmer', 0.7);
+        }
       };
-      ws.onclose = () => {if (!closed) setTimeout(connect, 1500);};
+      ws.onclose = () => {setOnline(false); if (!closed) setTimeout(connect, 1200);};
     };
     connect();
     return () => {closed = true; ws?.close();};
   }, []);
-  return {state, paint, fx};
+  return {state, paint, fx, online};
 }
 
-// ------------------------------------------------------------------ disposition de la place (coordonnées locales, podium en 0,0,0)
-const QUEUE_SLOTS = 7;
-const queuePos = (i: number): [number, number, number] => [0.35 * Math.sin(i * 0.9), 0.12, -2.0 - i * 1.25];
-const wallPos = (slot: number): [number, number, number] => {
-  const side = slot % 2 ? 1 : -1, row = Math.floor(slot / 2);
-  return [side * (1.6 + 0.3 * row), 0.12, -4.0 - row * 1.6];
-};
-const ROBOT: [number, number, number] = [1.2, 0.12, -0.7];
+// ------------------------------------------------------------------ textures de portrait (préchargées, libérées après effacement)
+function usePortraits(paint: Paint | null, state: LiveState | null) {
+  type Entry = {mode: 'photo' | 'mono'; tex: THREE.Texture | null; tag: THREE.Texture; loaded: boolean; failed: boolean};
+  const cache = useRef(new Map<number, Entry>());
+  const [, bump] = useState(0);
+  const ensure = (it: Item | undefined | null) => {
+    if (!it) return;
+    const mode = it.portrait ? 'photo' : 'mono';
+    const old = cache.current.get(it.n);
+    if (old && (old.mode === mode || old.failed)) return;
+    if (old) setTimeout(() => {old.tex?.dispose(); old.tag.dispose();}, 1500); // le portrait est arrivé après un monogramme provisoire
+    const entry: Entry = {mode, tex: null, tag: tagTexture(it.pseudo, it.n), loaded: false, failed: false};
+    cache.current.set(it.n, entry);
+    const colors = it.look ? [it.look.tenue, it.look.accent] : undefined;
+    if (it.portrait) {
+      new THREE.TextureLoader().load(`${it.portrait}?v=${it.n}`, (t) => {
+        if (cache.current.get(it.n) !== entry) {t.dispose(); return;}
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; entry.tex = t; entry.loaded = true; bump((x) => x + 1);
+      }, undefined, () => {entry.tex = monogram(it.pseudo, colors); entry.loaded = true; entry.failed = true; bump((x) => x + 1);});
+    } else {entry.tex = monogram(it.pseudo, colors); entry.loaded = true;}
+  };
+  ensure(paint?.item);
+  const next = state?.queue?.[0];
+  if (next && next.status === 'pret' && next.n !== paint?.item.n) ensure(next); // préchargement du suivant
+  useEffect(() => {
+    const keep = new Set([paint?.item.n, next?.n].filter((x) => x !== undefined));
+    // libération DIFFÉRÉE : la scène 3D (second moteur React) peut encore référencer la texture pendant un rendu ;
+    // une libération immédiate la ferait renvoyer au GPU puis l'oublier (fuite mesurée en test : +2 textures/personne)
+    for (const [n, e] of cache.current) if (!keep.has(n)) {cache.current.delete(n); setTimeout(() => {e.tex?.dispose(); e.tag.dispose();}, 1500);}
+  });
+  portraitCacheSize = cache.current.size;
+  return paint ? cache.current.get(paint.item.n) ?? null : null;
+}
+let portraitCacheSize = 0;
 
-// ------------------------------------------------------------------ éléments 3D de la place
+// ------------------------------------------------------------------ disposition (coordonnées locales à la place)
+const QUEUE_SLOTS = 6;
+const queuePos = (i: number): [number, number, number] => [-2.35 - (i % 2) * 0.3, 0.12, -0.1 - i * 1.15];
+const STAGE: [number, number, number] = [-1.25, 0.12, 1.25]; // devant-gauche : ne masque ni le portrait ni le tag
+const EXIT: [number, number, number] = [3.4, 0.12, -6];
+const LIFT_X = 2.3, LIFT_Z = -0.95;
+const recentPos = (i: number): [number, number, number] => [(i % 2 ? 1 : -1) * (2.05 + Math.floor(i / 2) * 0.45), 0.12, 2.5 + Math.floor(i / 2) * 0.6];
+
+// ------------------------------------------------------------------ décor de la place
 const Plaza: React.FC<{frame: number}> = ({frame}) => {
-  const stone = toon('#5a5f86'), stone2 = toon('#6b7099'), gold = toon('#ffc24a', {emissive: '#ffb347', ei: 0.35});
-  const ring = (r: number, w: number, c: THREE.Material, y = 0.05) => (
-    <mesh position={[0, y, 0]} rotation={[-Math.PI / 2, 0, 0]} material={c} receiveShadow><ringGeometry args={[r - w, r, 64]} /></mesh>
-  );
+  const stone = toon('#5a5f86'), stone2 = toon('#6b7099');
   return (
     <group>
-      <mesh position={[0, 0.02, -5]} material={stone} receiveShadow><cylinderGeometry args={[11, 11, 0.06, 64]} /></mesh>
-      <group position={[0, 0, -5]}>{ring(10.6, 0.25, stone2)}{ring(7, 0.2, stone2)}{ring(3.5, 0.15, stone2)}</group>
-      {/* allée de la file d'attente vers la ville */}
-      <mesh position={[0, 0.06, -9]} material={toon('#4e5378')} receiveShadow><boxGeometry args={[2.2, 0.04, 14]} /></mesh>
-      {/* podium du graffeur */}
-      <mesh position={[0, 0.17, 0]} material={toon('#2b3157')} castShadow receiveShadow><cylinderGeometry args={[1.05, 1.15, 0.3, 32]} /></mesh>
-      <mesh position={[0, 0.33, 0]} rotation={[-Math.PI / 2, 0, 0]} material={gold}><ringGeometry args={[0.92, 1.05, 48]} /></mesh>
-      <mesh position={[0, 0.6, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[2.8 + 0.15 * Math.sin(frame / 12), 2.8 + 0.15 * Math.sin(frame / 12), 1]}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={radialTex('pool')} color={PALETTE.warm} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-      </mesh>
-      {/* lampadaires de la place (toujours allumés : la place est le cœur vivant de la ville) */}
-      {[[-3.2, 1.6], [3.2, 1.6], [-3.6, -7], [3.6, -7]].map(([x, z], i) => (
+      <mesh position={[0, 0.02, -2]} material={stone} receiveShadow><cylinderGeometry args={[9, 9, 0.06, 64]} /></mesh>
+      {[8.6, 6, 3.4].map((r) => <mesh key={r} position={[0, 0.055, -2]} rotation={[-Math.PI / 2, 0, 0]} material={stone2} receiveShadow><ringGeometry args={[r - 0.2, r, 64]} /></mesh>)}
+      {/* lampadaires de la place, toujours allumés */}
+      {[[-3.6, 1.8], [3.6, 1.8], [-3.4, -5.5], [3.4, -5.5]].map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
           <mesh position={[0, 1.3, 0]} material={toon('#2b3147')} castShadow><cylinderGeometry args={[0.05, 0.07, 2.6, 6]} /></mesh>
           <mesh position={[0, 2.62, 0]}><sphereGeometry args={[0.16, 10, 8]} /><meshBasicMaterial color="#ffe2a0" toneMapped={false} /></mesh>
-          <sprite position={[0, 2.62, 0]} scale={[2.4, 2.4, 1]}><spriteMaterial map={radialTex('soft')} color={PALETTE.warmHot} transparent opacity={0.7} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} /></sprite>
+          <sprite position={[0, 2.62, 0]} scale={[2.4, 2.4, 1]}><spriteMaterial map={radialTex('soft')} color={PALETTE.warmHot} transparent opacity={0.65 + 0.05 * Math.sin(frame / 7 + i)} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} /></sprite>
           <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[4.5, 4.5, 1]}><planeGeometry args={[1, 1]} /><meshBasicMaterial map={radialTex('pool')} color={PALETTE.warm} transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} /></mesh>
-          <pointLight position={[0, 2.4, 0]} color="#ffb655" intensity={i < 2 ? 3 : 2} distance={7} decay={1.5} />
+          {i < 2 && <pointLight position={[0, 2.4, 0]} color="#ffb655" intensity={3} distance={7} decay={1.5} />}
         </group>
       ))}
+      <WallSpot />
     </group>
   );
 };
 
-/** Le graffeur : robot peintre, bras + bombe orientés vers le podium. spray ∈ [0,1] = intensité de peinture. */
-const Graffeur: React.FC<{frame: number; spray: number; color: string}> = ({frame, spray, color}) => {
-  const body = toon('#e8e6f0'), dark = toon('#2a2f55'), visor = toon('#5fd3ff', {emissive: '#5fd3ff', ei: 0.8});
-  const bob = 0.04 * Math.sin(frame / 8);
-  const arm = -0.9 - 0.5 * spray + 0.12 * spray * Math.sin(frame * 0.9);
+/** Projecteur du mur (la cible doit être dans la scène pour que l'orientation soit prise en compte). */
+const WallSpot: React.FC = () => {
+  const {light, target} = useMemo(() => {
+    const l = new THREE.SpotLight('#fff1d6', 26, 16, 0.55, 0.6, 1.6);
+    l.position.set(0, 6.5, 4.5);
+    const t = new THREE.Object3D(); t.position.set(0, 2.2, WALL.z); l.target = t;
+    return {light: l, target: t};
+  }, []);
+  return <><primitive object={light} /><primitive object={target} /></>;
+};
+
+/** Le graffeur : robot à béret sur une nacelle ciseaux ; le bras vise le point peint (ou effacé). */
+const Graffeur: React.FC<{frame: number; target: [number, number] | null; spraying: boolean; color: string; buffing: boolean}> = ({frame, target, spraying, color, buffing}) => {
+  const body = toon('#e8e6f0'), dark = toon('#2a2f55'), visor = toon('#5fd3ff', {emissive: '#5fd3ff', ei: 0.8}), lift = toon('#f2c230');
+  // hauteur de la nacelle : le bras (≈ 1,1 m au-dessus de la plateforme) se met à la hauteur du point visé
+  const ty = target ? target[1] : 2.0;
+  const h = clamp(ty - 1.15, 0.15, 2.6);
+  const bob = 0.03 * Math.sin(frame / 8);
+  // angle du bras vers le point visé (dans le plan du mur)
+  const armBase: [number, number] = [LIFT_X - 0.36, h + 0.35 + 1.05];
+  const dx = (target ? target[0] : 0) - armBase[0], dy = (target ? target[1] : 2) - armBase[1];
+  const ang = Math.atan2(dy, dx);
+  const shake = spraying || buffing ? 0.05 * Math.sin(frame * 1.7) : 0;
+  const n = 4;
   return (
-    <group position={ROBOT} rotation={[0, -0.9, 0]}>
-      <mesh position={[0, 0.35, 0]} material={dark} castShadow><cylinderGeometry args={[0.28, 0.34, 0.25, 10]} /></mesh>
-      <group position={[0, bob, 0]}>
-        <mesh position={[0, 0.85, 0]} material={body} castShadow><boxGeometry args={[0.62, 0.7, 0.45]} /></mesh>
-        <mesh position={[0, 0.85, 0.231]} material={dark}><boxGeometry args={[0.34, 0.2, 0.02]} /></mesh>
-        <mesh position={[0, 1.42, 0]} material={body} castShadow><boxGeometry args={[0.5, 0.42, 0.42]} /></mesh>
-        <mesh position={[0, 1.44, 0.215]} material={visor}><boxGeometry args={[0.38, 0.14, 0.02]} /></mesh>
-        <mesh position={[0.05, 1.66, 0]} rotation={[0, 0, -0.25]} material={toon('#c0392b')} castShadow><cylinderGeometry args={[0.27, 0.27, 0.07, 16]} /></mesh>
-        <mesh position={[0.07, 1.71, 0]} material={toon('#c0392b')}><sphereGeometry args={[0.04, 6, 4]} /></mesh>
-        <mesh position={[-0.15, 1.75, 0]} material={dark}><cylinderGeometry args={[0.015, 0.015, 0.2, 4]} /></mesh>
-        <mesh position={[-0.15, 1.87, 0]}><sphereGeometry args={[0.045, 8, 6]} /><meshBasicMaterial color={spray > 0.05 ? color : '#ff5d5d'} toneMapped={false} /></mesh>
-        {/* bras droit + bombe de peinture */}
-        <group position={[0.36, 1.05, 0.05]} rotation={[arm, 0, -0.25]}>
-          <mesh position={[0, 0.25, 0]} material={body} castShadow><capsuleGeometry args={[0.07, 0.4, 3, 6]} /></mesh>
-          <mesh position={[0, 0.55, 0]} material={toon(color)}><cylinderGeometry args={[0.07, 0.07, 0.26, 10]} /></mesh>
-          <mesh position={[0, 0.7, 0]} material={dark}><cylinderGeometry args={[0.03, 0.03, 0.05, 6]} /></mesh>
-        </group>
-        <group position={[-0.36, 1.05, 0]} rotation={[0.2, 0, 0.3]}>
-          <mesh position={[0, -0.22, 0]} material={body} castShadow><capsuleGeometry args={[0.07, 0.35, 3, 6]} /></mesh>
+    <group position={[LIFT_X, 0.12, LIFT_Z]}>
+      {/* nacelle ciseaux */}
+      <mesh position={[0, 0.08, 0]} material={dark} castShadow><boxGeometry args={[0.9, 0.16, 0.7]} /></mesh>
+      {Array.from({length: n}, (_, i) => {
+        const seg = h / n, y = 0.16 + seg * (i + 0.5), a = Math.atan2(seg, 0.8);
+        return <group key={i}>
+          <mesh position={[0, y, 0.3]} rotation={[0, 0, a]} material={lift}><boxGeometry args={[Math.hypot(0.8, seg), 0.05, 0.05]} /></mesh>
+          <mesh position={[0, y, 0.3]} rotation={[0, 0, -a]} material={lift}><boxGeometry args={[Math.hypot(0.8, seg), 0.05, 0.05]} /></mesh>
+        </group>;
+      })}
+      <group position={[0, h + 0.2, 0]}>
+        <mesh material={dark} castShadow><boxGeometry args={[0.95, 0.08, 0.75]} /></mesh>
+        <group position={[0, 0.04 + bob, 0]}>
+          <mesh position={[0, 0.5, 0]} material={body} castShadow><boxGeometry args={[0.6, 0.66, 0.42]} /></mesh>
+          <mesh position={[0, 1.04, 0]} material={body} castShadow><boxGeometry args={[0.48, 0.4, 0.4]} /></mesh>
+          <mesh position={[-0.05, 1.06, 0.205]} material={visor}><boxGeometry args={[0.36, 0.13, 0.02]} /></mesh>
+          <mesh position={[0.04, 1.27, 0]} rotation={[0, 0, -0.25]} material={toon('#c0392b')} castShadow><cylinderGeometry args={[0.26, 0.26, 0.07, 16]} /></mesh>
+          {/* bras + bombe (ou rouleau en effacement) orienté vers le point visé */}
+          <group position={[-0.36, 0.72, 0.05]} rotation={[0, 0, ang + Math.PI / 2 + shake]}>
+            <mesh position={[0, -0.28, 0]} material={body} castShadow><capsuleGeometry args={[0.065, 0.45, 3, 6]} /></mesh>
+            {buffing
+              ? <mesh position={[0, -0.62, 0]} rotation={[0, 0, Math.PI / 2]} material={toon('#d9d4c7')}><cylinderGeometry args={[0.08, 0.08, 0.42, 12]} /></mesh>
+              : <mesh position={[0, -0.6, 0]} material={toon(color)}><cylinderGeometry args={[0.07, 0.07, 0.26, 10]} /></mesh>}
+          </group>
         </group>
       </group>
-      <Label text="LE GRAFFEUR" position={[0, 2.05, 0]} pxH={34} style="job" />
+      <Label text="LE GRAFFEUR" position={[0, h + 1.9, 0]} pxH={30} style="job" />
     </group>
   );
 };
 
-/** Jet de peinture : particules de la bombe vers le podium, aux couleurs de la tenue peinte. */
-const Spray: React.FC<{frame: number; k: number; colors: string[]}> = ({frame, k, colors}) => {
+/** Jet de peinture : de la bombe jusqu'au point peint sur le mur. */
+const Spray: React.FC<{frame: number; from: THREE.Vector3; to: THREE.Vector3; colors: string[]; k: number}> = ({frame, from, to, colors, k}) => {
   if (k <= 0.01) return null;
-  const from = new THREE.Vector3(ROBOT[0] - 0.55, 1.75, ROBOT[2] + 0.45), to = new THREE.Vector3(0, 0.95, 0);
   return (
     <group>
-      {Array.from({length: 26}, (_, i) => {
-        const u = ((frame * 0.07 + i * 0.137) % 1);
+      {Array.from({length: 22}, (_, i) => {
+        const u = (frame * 0.09 + i * 0.137) % 1;
         const p = from.clone().lerp(to, u);
-        const s = 0.5 * Math.sin(i * 12.9898) * u, s2 = 0.4 * Math.cos(i * 78.233) * u;
+        const s = Math.sin(i * 12.9898) * u * 0.35, s2 = Math.cos(i * 78.233) * u * 0.35;
         return (
-          <sprite key={i} position={[p.x + s * 0.6, p.y + s2 * 0.7, p.z + s2 * 0.3]} scale={[0.18 + 0.2 * u, 0.18 + 0.2 * u, 1]}>
-            <spriteMaterial map={radialTex('soft')} color={colors[i % colors.length]} transparent opacity={k * (1 - u * 0.6)} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <sprite key={i} position={[p.x + s * 0.4, p.y + s2, p.z + Math.abs(s) * 0.2]} scale={[0.12 + 0.22 * u, 0.12 + 0.22 * u, 1]}>
+            <spriteMaterial map={radialTex('soft')} color={colors[i % colors.length]} transparent opacity={k * (1 - u * 0.5)} depthWrite={false} toneMapped={false} />
           </sprite>
         );
       })}
@@ -154,120 +252,136 @@ const Spray: React.FC<{frame: number; k: number; colors: string[]}> = ({frame, k
   );
 };
 
-/** Cœurs qui montent (likes) et feux d'artifice (cadeaux) — effets seulement, aucune priorité dans la file. */
 const CrowdFx: React.FC<{frame: number; fx: Fx[]}> = ({frame, fx}) => (
   <group>
     {fx.filter((x) => x.kind === 'likes').flatMap((x) => {
       const t = (frame - x.at) / 60;
       if (t < 0 || t > 1) return [];
       return Array.from({length: Math.min(6, Math.ceil((x.count ?? 1) / 5))}, (_, i) => (
-        <sprite key={`${x.at}-${i}`} position={[-1.6 + i * 0.55 + 0.2 * Math.sin(t * 6 + i), 0.8 + t * 3.2, 0.6]} scale={[0.32, 0.32, 1]}>
+        <sprite key={`${x.at}-${i}`} position={[-1.8 + i * 0.6 + 0.2 * Math.sin(t * 6 + i), 0.6 + t * 3.5, 1.4]} scale={[0.3, 0.3, 1]}>
           <spriteMaterial map={radialTex('soft')} color="#ff4f8b" transparent opacity={1 - t} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </sprite>
       ));
     })}
     {fx.filter((x) => x.kind === 'gift').flatMap((x, j) => [0, 1, 2].map((b) => (
-      <Burst key={`${x.at}-${b}`} x={(b - 1) * 3.5 + (j % 2)} y={6 + b} z={-12 - b * 3} at={x.at + b * 8} frame={frame} n={18} radius={2.4}
+      <Burst key={`${x.at}-${b}`} x={(b - 1) * 3 + (j % 2)} y={6.2 + b * 0.8} z={-6 - b * 2} at={x.at + b * 8} frame={frame} n={18} radius={2.2}
         color={['#ffc24a', '#ff4f8b', '#5fd3ff'][b]} />
     )))}
   </group>
 );
 
-// cadrage par défaut, ajustable sans reconstruire : ?cam=dist,hauteur,profondeur,elevation (ex. ?cam=20,1.2,-2.5,14)
+// cadrage ajustable sans reconstruire : ?cam=dist,hauteur,profondeur,elevation
 const CAM = (() => {
   const q = new URLSearchParams(location.search).get('cam')?.split(',').map(Number);
-  const [dist, ty, tz, el] = q && q.length === 4 && q.every((v) => !Number.isNaN(v)) ? q : [20, 1.2, -2.5, 14]; // validé en captures
+  const [dist, ty, tz, el] = q && q.length === 4 && q.every((v) => !Number.isNaN(v)) ? q : [20, 2.7, -1.2, 8];
   return {dist, ty, tz, el};
 })();
+
+declare global {interface Window {__live?: Record<string, unknown>}}
 
 // ------------------------------------------------------------------ application
 export const LiveApp: React.FC = () => {
   const f = useClock();
-  const {state, paint, fx} = useLive();
+  const {state, paint, fx, online} = useLive();
   const total = state?.total ?? 0;
   const rings = ringsFor(total);
   const city = useMemo(() => generateCity(Math.max(0, (2 * rings + 1) ** 2 * 4 - 8)) as City, [rings]);
-  const P = useMemo(() => new THREE.Vector3(0, 0, city.bounds.maxZ + 13), [city]);
+  const P = useMemo(() => new THREE.Vector3(0, 0, city.bounds.maxZ + 11), [city]);
+  const glRef = useRef<THREE.WebGLRenderer | null>(null);
   useEffect(() => sound.init(), []);
 
-  // séquence de peinture en cours
-  const u = paint ? clamp((f - paint.startFrame) / (paint.dur * FPS)) : 1;
-  const painting = !!paint && u < 1;
+  const ph = phaseOf(paint);
+  const active = !!paint && !!ph && ph.phase !== 'fini';
   const it = paint?.item;
-  const colors = it?.look ? [it.look.tenue, it.look.accent, '#ffffff'] : ['#ffc24a'];
-  const sprayK = painting ? clamp(range(u, 0.14, 0.2) - range(u, 0.56, 0.6)) : 0;
-  const popF = paint ? paint.startFrame + Math.round(0.6 * paint.dur * FPS) : 0;
-  useEffect(() => {
-    if (!paint) return;
-    const D = paint.dur * 1000;
-    const ids = [setTimeout(() => sound.spray(D * 0.4), D * 0.15), setTimeout(() => sound.play('pop', 1), D * 0.6),
-      setTimeout(() => sound.play('boing', 0.6), D * 0.63), setTimeout(() => sound.play('tick', 0.8), D * 0.66), setTimeout(() => sound.play('hop', 0.5), D * 0.72)];
-    return () => ids.forEach(clearTimeout);
-  }, [paint]);
+  const portrait = usePortraits(active ? paint : null, state);
+  const colors = it?.look ? [it.look.tenue, it.look.accent, '#ffffff'] : ['#ffc24a', '#ff4f8b'];
 
-  // caméra : plan d'ensemble qui respire ; resserre sur le podium pendant la peinture
-  const zoom = painting ? EASE.sine(clamp(range(u, 0, 0.12) - range(u, 0.86, 1))) : 0;
-  const cam = {
-    // podium en bas du cadre utile (y≈1170 px), file et ville qui montent derrière ; marge pour le chat TikTok en bas
-    target: P.clone().add(new THREE.Vector3(0, lerp(CAM.ty, CAM.ty - 0.3, zoom), lerp(CAM.tz, CAM.tz + 0.5, zoom))),
-    dist: lerp(CAM.dist, CAM.dist * 0.86, zoom), az: 5 * Math.sin(f / 300), el: lerp(CAM.el, CAM.el - 1, zoom), fov: 30,
-  };
-
-  // position du personnage peint : file -> podium -> pose -> mur des arrivés
-  let curPos: [number, number, number] = [0, 0.33, 0], curPose: 'idle' | 'wave' | 'jump' | 'walk' = 'idle';
-  if (paint && it) {
-    const q0 = queuePos(0), w = wallPos(it.n % 10);
-    if (u < 0.15) {const k = EASE.cubicOut(u / 0.15); curPos = [lerp(q0[0], 0, k), lerp(q0[1], 0.33, k) + 0.35 * Math.sin(k * Math.PI), lerp(q0[2], 0, k)];}
-    else if (u > 0.86) {const k = EASE.sine(range(u, 0.86, 1)); curPos = [lerp(0, w[0], k), lerp(0.33, w[1], k), lerp(0, w[2], k)]; curPose = 'walk';}
-    else curPose = it.n % 2 ? 'jump' : 'wave';
+  // progression du mur
+  let reveal = 0, tagReveal = 0, erase = 0;
+  if (active && ph) {
+    if (ph.phase === 'peinture') reveal = EASE.sine(ph.k);
+    if (ph.phase === 'pose') {reveal = 1; tagReveal = EASE.cubicOut(clamp(ph.k * 2.5));}
+    if (ph.phase === 'effacement') {reveal = 1; tagReveal = 1; erase = EASE.sine(ph.k);}
   }
-  const recent = (state?.recent ?? []).filter((r) => !paint || r.n !== it?.n || !painting);
-  const queue = (state?.queue ?? []).slice(0, QUEUE_SLOTS);
+  // sons calés sur les phases
+  const lastPhase = useRef('');
+  useEffect(() => {
+    if (!active || !ph || !paint) {lastPhase.current = ''; return;}
+    const key = `${paint.item.n}:${ph.phase}`;
+    if (key === lastPhase.current) return;
+    lastPhase.current = key;
+    if (ph.phase === 'approche') sound.play('whoosh_long', 0.45);
+    if (ph.phase === 'peinture') sound.spray(paint.timings.peinture * 1000 * (1 - ph.k));
+    if (ph.phase === 'pose') {sound.play('pop', 1); setTimeout(() => sound.play('boing', 0.6), 120); setTimeout(() => sound.play('tick', 0.8), 260);}
+    if (ph.phase === 'effacement') sound.spray(paint.timings.effacement * 1000 * (1 - ph.k), 0.06);
+  });
+
+  // cible du bras : front de peinture (peinture), ligne d'effacement (effacement), repos sinon
+  let target: [number, number] | null = null;
+  if (active && ph?.phase === 'peinture') target = sprayPoint(reveal);
+  if (active && ph?.phase === 'effacement') target = [Math.sin(f / 4) * WALL.panel * 0.4, WALL.panelY + WALL.panel / 2 - erase * 1.2 * WALL.panel];
+  const nozzle = new THREE.Vector3(LIFT_X - 0.36 + (target ? -0.5 : 0), 0, LIFT_Z + 0.3);
+  if (target) nozzle.y = clamp(target[1] - 1.15, 0.15, 2.6) + 0.35 + 1.0;
+  const toPoint = target ? new THREE.Vector3(target[0], target[1], WALL.z + WALL.d / 2 + 0.02) : null;
+
+  // personnage de la personne peinte : arrive (fantôme), regarde, devient son personnage à la révélation, repart à l'effacement
+  let pos: [number, number, number] = STAGE, pose: 'idle' | 'wave' | 'jump' | 'walk' = 'idle', ghost = true;
+  if (active && ph) {
+    const q0 = queuePos(0);
+    if (ph.phase === 'approche') {const k = EASE.cubicOut(ph.k); pos = [lerp(q0[0], STAGE[0], k), 0.12 + 0.25 * Math.sin(k * Math.PI), lerp(q0[2], STAGE[2], k)]; pose = 'walk';}
+    if (ph.phase === 'pose') {ghost = false; pose = it!.n % 2 ? 'jump' : 'wave';}
+    if (ph.phase === 'effacement') {ghost = false; const k = EASE.sine(ph.k); pos = [lerp(STAGE[0], EXIT[0], k), 0.12, lerp(STAGE[2], EXIT[2], k)]; pose = 'walk';}
+  }
+  const popF = useMemo(() => (active && ph?.phase === 'pose' ? nowFrame() : 0), [active, ph?.phase === 'pose', it?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cam = {target: P.clone().add(new THREE.Vector3(0, CAM.ty, CAM.tz)), dist: CAM.dist, az: 3 * Math.sin(f / 300), el: CAM.el, fov: 30};
+  const queue = (state?.queue ?? []).filter((q) => q.n !== it?.n || !active).slice(0, QUEUE_SLOTS);
+  const recent = (state?.recent ?? []).filter((r) => !active || r.n !== it?.n).slice(-4);
+
+  // point d'observation pour les tests automatiques (lecture seule)
+  window.__live = {online, phase: active ? ph?.phase : 'attente', k: ph?.k ?? 0, n: active ? it?.n : null, reveal, erase, tagReveal,
+    portraitLoaded: !!portrait?.loaded, portraitIsPhoto: !!portrait && !!it?.portrait && !portrait.failed, queue: state?.queue?.length ?? 0, total,
+    textures: glRef.current?.info.memory.textures ?? null, geometries: glRef.current?.info.memory.geometries ?? null, sounds: sound.loaded(), fps: currentFps(), labels: labelCacheSize(), portraitCache: portraitCacheSize,
+    heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
   return (
     <>
       <Canvas style={{position: 'absolute', inset: 0, width: 1080, height: 1920}} dpr={1} shadows
         gl={{antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05}}
         camera={{fov: 30, near: 0.1, far: 900, position: [0, 10, 20]}}
-        onCreated={({scene}) => {scene.fog = new THREE.FogExp2(PALETTE.fog, 0.011);}}>
+        onCreated={({scene, gl}) => {scene.fog = new THREE.FogExp2(PALETTE.fog, 0.011); glRef.current = gl; if (location.search.includes('debug')) (window as unknown as {__three: unknown}).__three = {gl, scene, THREE};}}>
         <CameraRig state={cam} frame={f} />
         <Sky frame={f} />
-        <NightLights focus={cam.target} span={Math.max(14, cam.dist * 1.1)} mapSize={2048} />
+        <NightLights focus={cam.target} span={14} mapSize={2048} />
         <CityScene city={city} heroLampId={-1} levels={{
           windowLevel: (n: number) => (n <= total ? 1 : 0),
           lampLevel: (id: number) => (city.lamps[id]?.nearLots.some((n: number) => n <= total) ? 1 : 0),
         }} />
         <group position={P}>
           <Plaza frame={f} />
-          <Graffeur frame={f} spray={sprayK} color={colors[0]} />
-          <Spray frame={f} k={sprayK} colors={colors} />
-          {/* file d'attente : fantômes avec pseudo, qui avancent vers le podium */}
+          <Mural tex={active ? portrait?.tex ?? null : null} tag={active ? portrait?.tag ?? null : null} reveal={reveal} tagReveal={tagReveal} erase={erase} time={f / FPS} />
+          <Graffeur frame={f} target={target} spraying={!!active && ph?.phase === 'peinture'} buffing={!!active && ph?.phase === 'effacement'} color={colors[0]} />
+          {toPoint && <Spray frame={f} from={nozzle} to={toPoint} colors={ph?.phase === 'effacement' ? ['#d9d4c7', '#bdb6a6'] : colors} k={1} />}
+          {/* file d'attente : fantômes ; seul le premier porte son pseudo (les autres sont listés dans le bandeau) */}
           {queue.map((q, i) => (
-            <Character key={q.id} seedKey={q.pseudo} frame={f} position={queuePos(i + (painting && u < 0.15 ? 0 : 0))} ghost
-              label={i === 0 ? q.pseudo : undefined} labelPx={34} rotY={0} pose="idle" />
+            <Character key={q.n} seedKey={q.pseudo} frame={f} position={queuePos(i)} ghost label={i === 0 ? q.pseudo : undefined} labelPx={32} rotY={0.5} pose="idle" />
           ))}
-          {/* personnage en cours : fantôme qui arrive puis personnage peint */}
-          {painting && it && f < popF + 2 && (
-            <Character seedKey={it.pseudo} frame={f} position={curPos} ghost outAt={popF - 4} pose="idle" />
-          )}
-          {painting && it && (
-            <>
-              <Character seedKey={it.pseudo} frame={f} position={curPos} apparence={it.look} metier={it.metier} couleur={it.couleur}
-                popAt={popF} accessoryAt={popF + 5} label={it.pseudo} labelAt={popF + 4} labelPx={64} badge={`N°${it.n}`}
-                pose={curPose} poseAt={popF + 10} jumpH={0.4} rotY={curPose === 'walk' ? Math.PI * 0.85 : 0} />
-              <Burst x={0} y={1} z={0} at={popF} frame={f} n={16} color={colors[0]} radius={1.2} />
-              <SlotMarker x={0} z={0} k={sprayK} pulse={0.5 + 0.5 * Math.sin(f / 3)} color={colors[0]} />
-            </>
-          )}
-          {/* mur des derniers arrivés (10 places, position stable = n % 10) */}
+          {/* la personne en cours */}
+          {active && it && (ghost
+            ? <Character key={`g${it.n}`} seedKey={it.pseudo} frame={f} position={pos} ghost pose={pose} poseAt={0} rotY={0} />
+            : <Character key={`c${it.n}`} seedKey={it.pseudo} frame={f} position={pos} apparence={it.look} metier={it.metier} couleur={it.couleur}
+                popAt={popF} accessoryAt={popF + 5} pose={pose} poseAt={popF + 8} jumpH={0.4} rotY={ph?.phase === 'effacement' ? Math.PI * 0.8 : 0}
+                label={ph?.phase === 'pose' ? it.pseudo : undefined} labelPx={40} labelAt={popF + 3} />)}
+          {active && ph?.phase === 'pose' && <Burst x={STAGE[0]} y={1} z={STAGE[2]} at={popF} frame={f} n={16} color={colors[0]} radius={1.1} />}
+          {/* les derniers peints flânent sur la place */}
           {recent.map((r, i) => (
-            <Character key={r.n} seedKey={r.pseudo} frame={f} position={wallPos(r.n % 10)} apparence={r.look} metier={r.metier} couleur={r.couleur}
-              label={i >= recent.length - 3 ? r.pseudo : undefined} labelPx={30} rotY={wallPos(r.n % 10)[0] > 0 ? -0.35 : 0.35} pose="idle" />
+            <Character key={r.n} seedKey={r.pseudo} frame={f} position={recentPos(i)} apparence={r.look} metier={r.metier} couleur={r.couleur}
+              rotY={recentPos(i)[0] > 0 ? -0.4 : 0.4} pose="idle" />
           ))}
           <CrowdFx frame={f} fx={fx} />
         </group>
       </Canvas>
-      <Hud frame={f} state={state} paint={paint} u={u} fx={fx} />
+      <Hud frame={f} state={state} paint={active ? paint : null} phase={active ? ph?.phase ?? null : null} online={online} fx={fx} />
     </>
   );
 };

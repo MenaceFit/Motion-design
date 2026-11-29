@@ -1,0 +1,44 @@
+// L'artiste : prépare tout ce qu'il faut pour peindre un spectateur (portrait graffiti + apparence du personnage).
+// Ne lève JAMAIS : en cas de problème, on peint un monogramme et un personnage aux couleurs locales.
+import sharp from 'sharp';
+import {fetchImage, makePortrait, lookColors} from './portrait.mjs';
+import {PortraitPool} from './portrait-pool.mjs';
+
+let pool = null; // créé à la première utilisation ; prepare(…, {inline: true}) calcule sur le fil courant (tests)
+import {analyse} from './claude.mjs';
+import {localLook, sanitizeLook} from '../../shared/looks.mjs';
+
+/**
+ * @param {{pseudo, avatarUrl?, avatarBuffer?}} who
+ * @param {{claude?: object|null, model?: string, fetchTimeoutMs?: number, claudeTimeoutMs?: number, log?: Function}} opts
+ * @returns {Promise<{png: Buffer|null, secours: string|null, look: object, photoOk: boolean, source: string, ms: number, erreurs: string[]}>}
+ */
+export async function prepare(who, {claude = null, model, fetchTimeoutMs = 5000, claudeTimeoutMs = 9000, inline = false} = {}) {
+  const t0 = Date.now();
+  const erreurs = [];
+  let buf = who.avatarBuffer ?? null, fetchRaison = null;
+  if (!buf) {
+    const r = await fetchImage(who.avatarUrl, {timeoutMs: fetchTimeoutMs});
+    buf = r.buf; fetchRaison = r.raison;
+    if (r.raison) erreurs.push(r.raison);
+  }
+  const portrait = inline ? await makePortrait(buf) : await (pool ??= new PortraitPool()).run(buf);
+  if (!buf && fetchRaison) portrait.secours = fetchRaison;   // la vraie cause (404, trop lente…) pour la régie
+  const colors = lookColors(portrait.palette);
+  let look = localLook(who.pseudo, colors);
+  let source = 'local', photoOk = true, secours = portrait.secours;
+  if (claude && portrait.png) {
+    try {
+      // Claude voit la photo d'origine réduite (plus fidèle que le pochoir) ; repli sur le pochoir si besoin
+      const orig = await sharp(buf, {limitInputPixels: 40_000_000}).resize(256, 256, {fit: 'cover', position: 'attention'}).flatten({background: '#ffffff'}).png().toBuffer()
+        .catch(() => sharp(portrait.png).resize(256, 256).png().toBuffer());
+      const a = await analyse(claude, {png: orig, pseudo: who.pseudo, model, timeoutMs: claudeTimeoutMs});
+      source = 'claude';
+      if (!a.photoOk) {photoOk = false; secours = a.refusal ? 'photo refusée (modèle)' : 'photo refusée par la modération';}
+      if (a.look) look = sanitizeLook({...a.look});
+    } catch (e) {
+      erreurs.push(`Claude indisponible : ${e?.status ?? ''} ${e?.message ?? e}`.trim());
+    }
+  }
+  return {png: photoOk ? portrait.png : null, secours, look, photoOk, source, ms: Date.now() - t0, erreurs};
+}

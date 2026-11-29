@@ -4,3 +4,6 @@ out/*
 !out/video-01-legende.txt
 stills/tmp/
 live/scene/dist/
+stills/live-e2e/
+stills/live-review/*
+!stills/live-review/planche-finale.jpg

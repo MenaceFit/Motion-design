@@ -1,5 +1,5 @@
 // character-rig — étiquette de pseudo en billboard, taille CONSTANTE à l'écran (toujours lisible).
-import React, {useMemo} from 'react';
+import React from 'react';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 
@@ -8,11 +8,17 @@ export const LABEL_FONT = '"Archivo Black", "Noto Color Emoji", sans-serif';
 type LabelStyle = 'solid' | 'ghost' | 'job';
 const CENTER_B = new THREE.Vector2(0.5, 0), CENTER_T = new THREE.Vector2(0.5, 1);
 const texCache = new Map<string, {tex: THREE.CanvasTexture; aspect: number}>();
+// Cache LRU borné : au-delà de la limite, la texture la moins récemment utilisée est libérée (dispose).
+// (Une étiquette encore affichée est simplement ré-envoyée au GPU par three.js si besoin.)
+let LABEL_LIMIT = 96;
+export const setLabelCacheLimit = (n: number) => {LABEL_LIMIT = n;};
+export const labelCacheSize = () => texCache.size;
 
 /** Dessine une pastille arrondie + pointe, texte centré. Mise en cache par contenu. */
 export function labelTexture(text: string, style: LabelStyle = 'solid', badge?: string) {
   const key = `${text}|${style}|${badge ?? ''}`;
-  if (texCache.has(key)) return texCache.get(key)!;
+  const hit = texCache.get(key);
+  if (hit) {texCache.delete(key); texCache.set(key, hit); return hit;}
   const H = 176, PAD = 46, FS = 88;
   const c = document.createElement('canvas');
   const g = c.getContext('2d')!;
@@ -52,6 +58,7 @@ export function labelTexture(text: string, style: LabelStyle = 'solid', badge?: 
   tex.anisotropy = 4;
   const out = {tex, aspect: c.width / c.height};
   texCache.set(key, out);
+  while (texCache.size > LABEL_LIMIT) {const [k, v] = texCache.entries().next().value!; texCache.delete(k); v.tex.dispose();}
   return out;
 }
 
@@ -62,7 +69,8 @@ export function labelTexture(text: string, style: LabelStyle = 'solid', badge?: 
 export const Label: React.FC<{text: string; position: [number, number, number]; pxH?: number; scale?: number; style?: LabelStyle; badge?: string; opacity?: number; anchor?: 'bottom' | 'top'}> =
   ({text, position, pxH = 70, scale = 1, style = 'solid', badge, opacity = 1, anchor = 'bottom'}) => {
     const {camera, size} = useThree();
-    const {tex, aspect} = useMemo(() => labelTexture(text, style, badge), [text, style, badge]);
+    // lookup à chaque rendu (Map) : une étiquette affichée reste « récente » et n'est jamais évincée du cache
+    const {tex, aspect} = labelTexture(text, style, badge);
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 30;
     const worldPerPx = (2 * Math.tan((fov * Math.PI) / 360)) / size.height;
     const h = pxH * (220 / 176) * worldPerPx * scale; // la texture inclut marge + pointe

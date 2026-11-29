@@ -219,3 +219,13 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   chevauchent le HUD (garder tête de file + 3 derniers) ; captures calées sur l'événement `paint` pour vérifier une séquence.
 - `npm test` : + test d'intégration du live (registre réel intact, modération, ajout manuel, numéros continus).
 - Skill `tiktok-live`.
+
+## 2026-11-29 — Live « La Grande Place » : version testée (le graffeur peint les photos de profil)
+- Nouveau concept demandé : chaque abonné rejoint la file ; le robot **peint sa photo de profil** en pochoir sur un mur
+  (passes de bombe en zigzag, tag du pseudo + N°), la laisse admirer, **l'efface** (buff avec coulures), passe au suivant.
+- Réarchitecture en modules purs testables (`live/core/`), source TikTok à dépendances injectables, rejeu de trames binaires,
+  registre journalisé (aucune perte au kill -9), portraits calculés en threads, file de préparation FIFO, régie avec
+  bouton panique « Effacer maintenant ».
+- **63 tests** (unitaires, contrats TikTok avec le vrai décodeur protobuf et Claude avec faux serveur, intégration,
+  endurance 1 000 abonnés, navigateur réel) : 12 bugs trouvés et corrigés, détaillés dans `live/TESTS.md`.
+- Non testable ici : connexion TikTok réelle (réseau bloqué), clé Claude, fluidité sur GPU, capture LIVE Studio/OBS.

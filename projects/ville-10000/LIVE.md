@@ -1,7 +1,7 @@
 # La Grande Place — live TikTok interactif (étude de conception)
 
-> **Construit le 2026-11-28** : voir `live/README-LIVE.md` (mode d'emploi) et la skill `tiktok-live`.
-> Étapes 1 à 3 faites et testées en simulation. Étapes 4 et 5 (vrai TikTok, LIVE Studio/OBS) à tester chez toi.
+> **Construit et testé** (2026-11-29) : mode d'emploi `live/README-LIVE.md`, rapport de tests `live/TESTS.md`, skill `tiktok-live`.
+> Concept final : le graffeur **peint la photo de profil** sur un mur, l'efface, passe au suivant (le texte ci-dessous est l'étude initiale).
 
 **Le concept** : en live, une grande place au centre de la ville. Chaque personne qui **s'abonne pendant le live**
 entre dans une file d'attente visible à l'écran. Un graffeur (un robot peintre) « peint » son personnage d'après

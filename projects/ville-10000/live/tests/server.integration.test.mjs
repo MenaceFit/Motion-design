@@ -1,0 +1,211 @@
+// Intégration : vrai serveur (processus séparé) + vraies trames TikTok rejouées par le vrai décodeur + faux CDN de photos.
+import {test, before, after} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fork} from 'node:child_process';
+import sharp from 'sharp';
+import WebSocket from 'ws';
+import {startServer, startAvatarServer, wsClient, waitFor, sleep, ROOT} from './helpers.mjs';
+import * as F from './tiktok-frames.mjs';
+
+let av;
+before(async () => {av = await startAvatarServer();});
+after(async () => {await av.close();});
+const user = (i, extra = {}) => F.tiktokUser({id: 5000 + i, nickname: `fan_${i}`, displayId: `fan${i}`, ...extra});
+const peints = (srv) => srv.readRegistry().residents.filter((r) => r.peint).length;
+
+test('parcours nominal : abonnements + !moi -> tous peints dans l’ordre, registre complet', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  const c = await wsClient(srv.url);
+  try {
+    await srv.frame(F.frame(
+      F.follow(user(1, {avatar: av.url('/ok/selfie.jpg')})),
+      F.follow(user(2, {avatar: av.url('/ok/chat.webp')})),
+      F.follow(user(3, {avatar: av.url('/404')})),
+      F.chat(user(4), '!moi pompier rouge'),
+      F.follow(user(1, {avatar: av.url('/ok/selfie.jpg')})),   // même personne qui se réabonne
+      F.chat(user(1), '!moi'),                                  // déjà habitant -> message, pas de doublon
+    ));
+    await waitFor(async () => peints(srv) === 4 && (await srv.health()).enCours === null, {timeout: 20000, what: '4 peints'});
+    await srv.flush();
+    const reg = srv.readRegistry().residents;
+    assert.deepEqual(reg.map((r) => [r.n, r.pseudo]), [[1, 'fan_1'], [2, 'fan_2'], [3, 'fan_3'], [4, 'fan_4']]);
+    assert.ok(reg.every((r) => r.peint && r.look && r.source === 'live' && !('_avatarUrl' in r)));
+    assert.equal(reg[3].metier, 'pompier'); assert.equal(reg[3].couleurNom, 'rouge');
+    const starts = c.of('paint').map((m) => m.item.n);
+    assert.deepEqual(starts, [1, 2, 3, 4], 'ordre d’arrivée');
+    const byN = Object.fromEntries(c.of('paint').map((m) => [m.item.n, m.item]));
+    assert.ok(byN[1].portrait && byN[2].portrait, 'photos -> portrait');
+    assert.equal(byN[3].portrait, null); assert.match(byN[3].secours, /404/, 'photo introuvable -> monogramme avec raison');
+    assert.ok(c.of('toast').some((t) => /déjà la ville : N°1/.test(t.text)));
+    const h = await srv.health();
+    assert.equal(h.portraitsEnMemoire, 0, 'aucun portrait gardé après effacement');
+    assert.equal(h.liveFollows, 4);
+  } finally {c.close(); await srv.stop();}
+});
+
+test('portrait servi uniquement pendant sa peinture (et pour les 2 suivants), jamais archivé', async () => {
+  const srv = await srv0(['--rythme', 'normal']);
+  try {
+    await srv.frame(F.frame(F.follow(user(1, {avatar: av.url('/ok/selfie.jpg')})), F.follow(user(2, {avatar: av.url('/ok/chat.webp')})),
+      F.follow(user(3, {avatar: av.url('/ok/cafe.jpg')})), F.follow(user(4, {avatar: av.url('/ok/astronaute.jpg')}))));
+    await waitFor(async () => (await srv.health()).phase === 'peinture', {what: 'peinture n°1'});
+    await waitFor(async () => (await fetch(`${srv.url}/portrait/3.png`)).status === 200, {what: 'portrait n°3 prêt'});
+    const r1 = await fetch(`${srv.url}/portrait/1.png`);
+    assert.equal(r1.status, 200); assert.equal(r1.headers.get('cache-control'), 'no-store');
+    const m = await sharp(Buffer.from(await r1.arrayBuffer())).metadata();
+    assert.deepEqual([m.format, m.width, m.height], ['png', 512, 512]);
+    assert.equal((await fetch(`${srv.url}/portrait/4.png`)).status, 404, 'le 4e de la file n’est pas exposé');
+    assert.equal((await fetch(`${srv.url}/portrait/99.png`)).status, 404);
+    const c = await wsClient(srv.url); c.send({cmd: 'skip'}); await sleep(300); c.close();
+    await waitFor(async () => (await fetch(`${srv.url}/portrait/1.png`)).status === 404, {what: 'portrait n°1 supprimé'});
+  } finally {await srv.stop();}
+});
+
+test('modération et pseudos : insultes, emojis seuls, trop longs, doublons par identifiant ou par pseudo', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  try {
+    await srv.frame(F.frame(
+      F.follow(F.tiktokUser({id: 1, nickname: 'c0nnard du 93', displayId: 'c0nnard93'})),
+      F.follow(F.tiktokUser({id: 2, nickname: '🔥🔥🔥', displayId: 'nina.k'})),
+      F.follow(F.tiktokUser({id: 3, nickname: 'unpseudovraimenttroplongpourlaville', displayId: 'long'})),
+      F.follow(F.tiktokUser({id: 4, nickname: 'Lucas_92', displayId: 'lucas'})),
+      F.follow(F.tiktokUser({id: 5, nickname: 'LUCAS.92', displayId: 'autre'})),
+      F.follow(F.tiktokUser({id: 4, nickname: 'Lucas nouveau nom', displayId: 'lucas'})),
+      F.chat(F.tiktokUser({id: 6, nickname: 'zoe', displayId: 'zoe'}), '!moi salope'),
+    ));
+    await waitFor(async () => (await srv.health()).enFile === 0 && (await srv.health()).enCours === null, {timeout: 15000, what: 'file vidée'});
+    await srv.flush();
+    assert.deepEqual(srv.readRegistry().residents.map((r) => r.pseudo), ['nina.k', 'unpseudovraimen…', 'Lucas_92']);
+    const rej = JSON.parse(fs.readFileSync(path.join(path.dirname(srv.registry), 'rejected.json'), 'utf8'));
+    assert.ok(rej.some((r) => /insultant|interdit/.test(r.reason) && /c0nnard/.test(r.pseudo)));
+    assert.ok(rej.some((r) => /salope/.test(r.reason)), 'texte du !moi aussi modéré');
+  } finally {await srv.stop();}
+});
+
+test('photos de profil en panne (lente, énorme, corrompue, HTML, flux sans fin) : tout le monde passe, dans l’ordre', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  const c = await wsClient(srv.url);
+  try {
+    const paths = ['/slow', '/huge', '/corrupt', '/html', '/stream-bomb', '/gray', '/transparent', '/gif', '/redirect'];
+    await srv.frame(F.frame(...paths.map((p, i) => F.follow(user(i + 1, {avatar: av.url(p)})))));
+    await waitFor(async () => peints(srv) === paths.length, {timeout: 40000, what: 'tous peints'});
+    assert.deepEqual(c.of('paint').map((m) => m.item.n), paths.map((_, i) => i + 1));
+    const it = Object.fromEntries(c.of('paint').map((m) => [paths[m.item.n - 1], m.item]));
+    for (const p of ['/huge', '/transparent', '/gif', '/redirect']) assert.ok(it[p].portrait, `${p} -> portrait`);
+    for (const p of ['/slow', '/corrupt', '/html', '/stream-bomb', '/gray']) assert.ok(!it[p].portrait && it[p].secours, `${p} -> monogramme (${it[p].secours})`);
+    assert.ok((await srv.health()).rssMo < 600);
+  } finally {c.close(); await srv.stop();}
+});
+
+test('régie : pause, effacement immédiat, retrait (bannissement), ajout manuel', async () => {
+  const srv = await srv0(['--rythme', 'normal']);
+  const c = await wsClient(srv.url);
+  try {
+    await srv.frame(F.frame(F.follow(user(1, {avatar: av.url('/ok/selfie.jpg')})), F.follow(user(2, {avatar: av.url('/ok/chat.webp')}))));
+    await waitFor(async () => (await srv.health()).phase === 'peinture', {what: 'peinture'});
+    c.send({cmd: 'pause'}); await sleep(200);
+    const p1 = c.last('state').current.elapsed; await sleep(1500);
+    assert.ok(Math.abs(c.last('state').current.elapsed - p1) < 0.1, 'temps gelé en pause');
+    assert.equal(c.last('state').paused, true);
+    c.send({cmd: 'pause'}); await sleep(200);
+    c.send({cmd: 'erase'});
+    await waitFor(async () => (await srv.health()).phase === 'effacement', {what: 'effacement immédiat'});
+    await waitFor(async () => (await srv.health()).enCours === 2, {timeout: 8000, what: 'au suivant'});
+    c.send({cmd: 'ban', n: 2});
+    await waitFor(async () => (await srv.health()).enCours === null, {timeout: 8000, what: 'n°2 retiré'});
+    c.send({cmd: 'add', pseudo: 'regie_test', texte: 'boulanger bleu'});
+    await waitFor(async () => (await srv.health()).enCours === 3, {timeout: 8000, what: 'ajout manuel peint'});
+    await srv.flush();
+    const reg = srv.readRegistry().residents;
+    assert.equal(reg.find((r) => r.n === 2).banni, true);
+    assert.equal(reg.find((r) => r.n === 3).metier, 'boulanger');
+    assert.equal(c.last('state').total, 2, 'le retiré ne compte plus');
+  } finally {c.close(); await srv.stop();}
+});
+
+test('écran qui se (re)connecte en pleine peinture : reçoit la peinture en cours avec le bon temps écoulé', async () => {
+  const srv = await srv0(['--rythme', 'normal']);
+  try {
+    await srv.frame(F.frame(F.follow(user(1, {avatar: av.url('/ok/selfie.jpg')}))));
+    await waitFor(async () => (await srv.health()).phase === 'peinture', {what: 'peinture'});
+    await sleep(1200);
+    const c = await wsClient(srv.url);
+    await waitFor(() => c.of('paint').length, {what: 'paint à la connexion'});
+    const p = c.of('paint')[0];
+    assert.equal(p.item.n, 1);
+    assert.ok(p.elapsed > 1.5 && p.elapsed < 4, `écoulé ${p.elapsed}`);
+    assert.ok(c.of('state')[0].current, 'état complet envoyé');
+    c.close();
+  } finally {await srv.stop();}
+});
+
+test('redémarrage propre ET plantage brutal (kill -9) : la file reprend, dans l’ordre, sans perte ni doublon', async () => {
+  const reg = path.join(ROOT, `out/live-test/crash-${process.pid}/residents.json`);
+  fs.rmSync(path.dirname(reg), {recursive: true, force: true});
+  let srv = await srv0(['--rythme', 'lent'], {registry: reg});
+  await srv.frame(F.frame(...Array.from({length: 25}, (_, i) => F.follow(user(i + 1, {avatar: av.url('/ok/chat.webp')})))));
+  await waitFor(async () => (await srv.health()).enFile >= 24, {what: 'file remplie'});
+  await srv.stop('SIGKILL');                                   // plantage brutal, juste après les entrées
+  srv = await srv0(['--rythme', 'test'], {registry: reg});
+  try {
+    const c = await wsClient(srv.url);
+    await waitFor(async () => peints(srv) === 25, {timeout: 30000, what: 'les 25 peints après reprise'});
+    const reg2 = srv.readRegistry().residents;
+    assert.deepEqual(reg2.map((r) => r.n), Array.from({length: 25}, (_, i) => i + 1), 'aucune perte, numéros continus');
+    assert.equal(new Set(reg2.map((r) => r.tiktokId)).size, 25, 'aucun doublon');
+    const order = c.of('paint').map((m) => m.item.n);
+    assert.deepEqual(order, [...order].sort((a, b) => a - b), 'ordre conservé après reprise');
+    assert.ok(srv.logs.some((l) => /reprise : 2[45] personne/.test(l)));
+    c.close();
+  } finally {await srv.stop();}
+});
+
+test('sécurité : rejeu interdit hors mode test, traversée de répertoires, messages géants, commandes illisibles', async () => {
+  const regFile = path.join(ROOT, `out/live-test/secu-${process.pid}/residents.json`);
+  const prod = fork(path.join(ROOT, 'live/server.mjs'), ['--port', '18799', '--no-tiktok', '--registry', path.relative(ROOT, regFile)], {cwd: ROOT, stdio: ['ignore', 'ignore', 'ignore', 'ipc']});
+  await new Promise((r) => prod.on('message', (m) => m?.ready && r()));
+  try {
+    assert.equal((await fetch('http://127.0.0.1:18799/test/frame', {method: 'POST', body: 'x'})).status, 403);
+    for (const p of ['/audio/../data/residents.json', '/audio/..%2f..%2fdata%2fresidents.json', '/..%2fdata%2fresidents.json', '/../../package.json']) {
+      const r = await fetch(`http://127.0.0.1:18799${p}`); const t = await r.text();
+      assert.ok(!t.includes('"residents"') && !t.includes('"dependencies"'), `${p} ne doit pas fuiter`);
+    }
+    const ws = new WebSocket('ws://127.0.0.1:18799/ws');
+    await new Promise((r) => ws.on('open', r));
+    ws.send('pas du json'); ws.send(JSON.stringify({cmd: 'inconnue'})); ws.send(JSON.stringify(null));
+    const closed = new Promise((r) => ws.on('close', r));
+    ws.send('x'.repeat(200 * 1024));                       // > maxPayload : connexion fermée, serveur intact
+    await closed;
+    assert.equal((await (await fetch('http://127.0.0.1:18799/health')).json()).ok, true);
+  } finally {prod.kill(); await new Promise((r) => prod.once('exit', r));}
+});
+
+test('garde-fou : une simulation ou un test ne peut jamais écrire dans data/residents.json', async () => {
+  const before = fs.readFileSync(path.join(ROOT, 'data/residents.json'), 'utf8');
+  const p = fork(path.join(ROOT, 'live/server.mjs'), ['--test-mode', '--port', '18798', '--registry', 'data/residents.json'], {cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe', 'ipc']});
+  let err = ''; p.stderr.on('data', (d) => (err += d));
+  const code = await new Promise((r) => p.on('exit', r));
+  assert.notEqual(code, 0); assert.match(err, /interdits sur data\/residents\.json/);
+  assert.equal(fs.readFileSync(path.join(ROOT, 'data/residents.json'), 'utf8'), before);
+});
+
+test('aucune photo de profil n’est écrite sur disque', async () => {
+  const t0 = Date.now() - 1000;
+  const srv = await srv0(['--rythme', 'test']);
+  try {
+    await srv.frame(F.frame(...['/ok/selfie.jpg', '/ok/chat.webp', '/gif'].map((p, i) => F.follow(user(i + 1, {avatar: av.url(p)})))));
+    await waitFor(async () => peints(srv) === 3, {timeout: 15000, what: 'peints'});
+  } finally {await srv.stop();}
+  const found = [];
+  const walk = (d) => {for (const e of fs.readdirSync(d, {withFileTypes: true})) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) {if (!['node_modules', 'stills', 'dist', 'fixtures', '.git'].includes(e.name)) walk(p);}
+    else if (/\.(png|jpe?g|webp|gif)$/i.test(e.name) && fs.statSync(p).mtimeMs > t0) found.push(p);
+  }};
+  walk(ROOT);
+  assert.deepEqual(found, []);
+});
+
+async function srv0(args, opts) {return startServer(args, opts);}
