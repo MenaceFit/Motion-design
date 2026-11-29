@@ -6,6 +6,8 @@
 import React, {useEffect, useMemo, useRef} from 'react';
 
 export const PAPIER = '#f3ead6';
+/** tableaux terminés sur CET écran (n -> image) : la galerie montre le vrai tableau peint (mémoire, 16 au plus) */
+export const tableaux = new Map<number, string>();
 type Touche = {x: number; y: number; a: number; l: number; w: number; couche: number};
 const COUCHES = [
   {n: 46, l: [0.20, 0.34], w: [0.11, 0.15], rangs: 5},
@@ -40,6 +42,7 @@ export function touches(seed: number): Touche[] {
 }
 /** nombre de touches posées pour une progression 0..1 (chaque couche a sa part du temps) */
 export function posees(reveal: number): number {
+  if (reveal >= 0.9999) return COUCHES.reduce((a, c) => a + c.n, 0);   // tout (sans erreur d'arrondi des parts)
   let acc = 0, n = 0;
   for (let i = 0; i < COUCHES.length; i++) {
     const k = Math.min(1, Math.max(0, (reveal - acc) / PARTS[i]));
@@ -76,8 +79,8 @@ function angle(E: Echantillon, t: Touche) {
   return Math.hypot(gx, gy) > 18 ? Math.atan2(gy, gx) + Math.PI / 2 : t.a;
 }
 
-export const Peinture: React.FC<{source: CanvasImageSource | null; cle: string; seed: number; reveal: number; erase: number; size: number; onCouleur?: (c: string) => void}> =
-  ({source, cle, seed, reveal, erase, size, onCouleur}) => {
+export const Peinture: React.FC<{source: CanvasImageSource | null; cle: string; seed: number; reveal: number; erase: number; size: number; onCouleur?: (c: string) => void; n?: number | null}> =
+  ({source, cle, seed, reveal, erase, size, onCouleur, n = null}) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const st = useRef({cle: '', faites: 0, effacees: 0, E: null as Echantillon | null});
   const R = 2;   // résolution interne ×2 : net même si la scène est affichée plus grande
@@ -112,6 +115,14 @@ export const Peinture: React.FC<{source: CanvasImageSource | null; cle: string; 
     }
     x.globalAlpha = 1;
     if (last && onCouleur) onCouleur(last);
+    if (n !== null && s.faites >= T.length && erase === 0 && !tableaux.has(n)) {
+      try {
+        const v = document.createElement('canvas'); v.width = v.height = 232;
+        v.getContext('2d')!.drawImage(cv, 0, 0, 232, 232);
+        tableaux.set(n, v.toDataURL('image/jpeg', 0.85));
+        while (tableaux.size > 16) tableaux.delete(tableaux.keys().next().value!);
+      } catch {/* rien : la galerie garde la vignette du serveur */}
+    }
     // effacement : grandes touches couleur papier
     if (erase > 0) {
       const n = Math.floor(erase * 70);

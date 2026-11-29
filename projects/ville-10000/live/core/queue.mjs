@@ -25,6 +25,7 @@ export class LiveQueue {
     this.recent = [];
     this.paused = false;
     this.pausedAt = 0;
+    this.hold = false;
   }
 
   enqueue(item) {
@@ -121,6 +122,8 @@ export class LiveQueue {
       if (ph.phase === 'fini') this.finish();
       else return;
     }
+    // mini-jeu en cours (Devine le dessin) : la peinture en cours se termine, la suivante attend la fin de la manche
+    if (this.hold) return;
     const head = this.waiting[0];
     if (!head) return;
     if (head.status !== 'pret') {

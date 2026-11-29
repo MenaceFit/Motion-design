@@ -137,3 +137,17 @@ Tant qu'un fichier manque, le live affiche la phrase dans la bulle sans la dire.
 | `record-02` | record de spectateurs | `[laughs] Record battu ! Bienvenue à tous !` |
 | `place-01` | quelqu'un écrit « moi » et entre dans la file | `[warmly] C'est noté ! Ton portrait arrive bientôt, reste avec nous !` |
 | `place-02` | quelqu'un écrit « moi » et entre dans la file | `[happy] Je t'ai inscrit ! Ne pars pas, ton tour arrive !` |
+
+### Mini-jeu « Devine le dessin » (à générer aussi)
+| Fichier | Moment | Texte à coller |
+|---|---|---|
+| `devine-01` | début d'une manche « Devine le dessin » | `[excited] À vous de jouer ! [curious] Qu'est-ce que je dessine ?` |
+| `devine-02` | début d'une manche « Devine le dessin » | `[mischievously] Devinez mon dessin… [short pause] le plus rapide gagne !` |
+| `devine-03` | début d'une manche « Devine le dessin » | `[curious] Hmm… qu'est-ce que ça pourrait bien être ?` |
+| `bravo-01` | quelqu'un a trouvé | `[excited] Bravo ! [laughs] Trouvé !` |
+| `bravo-02` | quelqu'un a trouvé | `[happy] Quel œil ! Champion !` |
+| `bravo-03` | quelqu'un a trouvé | `[surprised] Déjà ? [chuckles] Impressionnant !` |
+| `perdu-01` | personne n'a trouvé | `[sighs] Personne ? [chuckles] C'était pourtant facile !` |
+| `perdu-02` | personne n'a trouvé | `[mischievously] Trop dur ? On retente tout de suite !` |
+| `proche-01` | une réponse presque juste | `[excited] Oh, ça chauffe !` |
+| `proche-02` | une réponse presque juste | `[curious] Presque… presque !` |

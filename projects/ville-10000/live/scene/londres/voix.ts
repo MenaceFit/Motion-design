@@ -26,6 +26,8 @@ export const voix = {
     } catch {}
   },
   get pret() {return charge;},
+  /** la catégorie a-t-elle au moins une réplique ENREGISTRÉE (sinon on préfère une bulle personnalisée) */
+  aAudio(categorie: string) {return (pools.get(categorie) ?? []).some((x) => bufs.has(x.fichier));},
   /** prononce une réplique de la catégorie. proba : chance de parler ; prio : 1 bavardage … 5 régie. */
   dire(categorie: string, {proba = 1, prio = 1} = {}): boolean {
     if (!this.actif || !charge) return false;

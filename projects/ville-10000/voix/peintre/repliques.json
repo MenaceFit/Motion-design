@@ -356,6 +356,76 @@
    "texte": "Je t'ai inscrit ! Ne pars pas, ton tour arrive !",
    "duree": 3.0,
    "aGenerer": "[happy] Je t'ai inscrit ! Ne pars pas, ton tour arrive !"
+  },
+  {
+   "fichier": "devine-01.mp3",
+   "categorie": "devine",
+   "texte": "À vous de jouer ! Qu'est-ce que je dessine ?",
+   "duree": 2.5,
+   "aGenerer": "[excited] À vous de jouer ! [curious] Qu'est-ce que je dessine ?"
+  },
+  {
+   "fichier": "devine-02.mp3",
+   "categorie": "devine",
+   "texte": "Devinez mon dessin… le plus rapide gagne !",
+   "duree": 2.5,
+   "aGenerer": "[mischievously] Devinez mon dessin… [short pause] le plus rapide gagne !"
+  },
+  {
+   "fichier": "devine-03.mp3",
+   "categorie": "devine",
+   "texte": "Hmm… qu'est-ce que ça pourrait bien être ?",
+   "duree": 2.5,
+   "aGenerer": "[curious] Hmm… qu'est-ce que ça pourrait bien être ?"
+  },
+  {
+   "fichier": "bravo-01.mp3",
+   "categorie": "bravo",
+   "texte": "Bravo ! Trouvé !",
+   "duree": 2.5,
+   "aGenerer": "[excited] Bravo ! [laughs] Trouvé !"
+  },
+  {
+   "fichier": "bravo-02.mp3",
+   "categorie": "bravo",
+   "texte": "Quel œil ! Champion !",
+   "duree": 2.5,
+   "aGenerer": "[happy] Quel œil ! Champion !"
+  },
+  {
+   "fichier": "bravo-03.mp3",
+   "categorie": "bravo",
+   "texte": "Déjà ? Impressionnant !",
+   "duree": 2.5,
+   "aGenerer": "[surprised] Déjà ? [chuckles] Impressionnant !"
+  },
+  {
+   "fichier": "perdu-01.mp3",
+   "categorie": "perdu",
+   "texte": "Personne ? C'était pourtant facile !",
+   "duree": 2.5,
+   "aGenerer": "[sighs] Personne ? [chuckles] C'était pourtant facile !"
+  },
+  {
+   "fichier": "perdu-02.mp3",
+   "categorie": "perdu",
+   "texte": "Trop dur ? On retente tout de suite !",
+   "duree": 2.5,
+   "aGenerer": "[mischievously] Trop dur ? On retente tout de suite !"
+  },
+  {
+   "fichier": "proche-01.mp3",
+   "categorie": "proche",
+   "texte": "Oh, ça chauffe !",
+   "duree": 2.5,
+   "aGenerer": "[excited] Oh, ça chauffe !"
+  },
+  {
+   "fichier": "proche-02.mp3",
+   "categorie": "proche",
+   "texte": "Presque… presque !",
+   "duree": 2.5,
+   "aGenerer": "[curious] Presque… presque !"
   }
  ]
 }

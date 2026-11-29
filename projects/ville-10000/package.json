@@ -8,7 +8,7 @@
     "episode": "node scripts/episode.mjs",
     "stills": "node scripts/stills.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-ingest.mjs && node --test --test-concurrency=1 live/tests/config.test.mjs live/tests/session.test.mjs live/tests/vote.test.mjs live/tests/entrants.test.mjs live/tests/queue.test.mjs live/tests/registry.test.mjs live/tests/portrait.test.mjs live/tests/portrait-pool.test.mjs live/tests/tiktok-contract.test.mjs live/tests/claude-contract.test.mjs live/tests/server.integration.test.mjs live/tests/lanceur.test.mjs live/tests/fenetre.test.mjs live/tests/installation.test.mjs live/tests/tunnel.test.mjs",
+    "test": "node scripts/test-ingest.mjs && node --test --test-concurrency=1 live/tests/config.test.mjs live/tests/session.test.mjs live/tests/vote.test.mjs live/tests/devine.test.mjs live/tests/entrants.test.mjs live/tests/queue.test.mjs live/tests/registry.test.mjs live/tests/portrait.test.mjs live/tests/portrait-pool.test.mjs live/tests/tiktok-contract.test.mjs live/tests/claude-contract.test.mjs live/tests/server.integration.test.mjs live/tests/lanceur.test.mjs live/tests/fenetre.test.mjs live/tests/installation.test.mjs live/tests/tunnel.test.mjs",
     "live": "node live/server.mjs",
     "live:sim": "node live/server.mjs --simulate",
     "live:build": "vite build --config live/scene/vite.config.mjs",

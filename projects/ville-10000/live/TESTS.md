@@ -1,7 +1,7 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **125 tests, 125 réussis** : 107 dans `npm test` et
-18 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
+Dernière exécution complète : 2026-11-29, sur le code livré. **132 tests, 132 réussis** : 112 dans `npm test` et
+20 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
 **léger** (le live seul : 102 Mo sous Linux, ~89 Mo sous Windows, sans Remotion ni outil de construction) : diagnostic ✓
@@ -10,8 +10,8 @@ npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows 
 (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (107 tests ; installation légère suffisante)
-npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 125 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (112 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 132 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -116,6 +116,17 @@ page locale seulement) ; feu d'artifice à 500, 1 000, 1 500 puis après réglag
 Engagement (ajout du 29/11, suite) : vote du chat (mots entiers, accents, une voix par compte, ambigu ignoré, fin à
 l'heure, couleur actuelle exclue), partage reçu du vrai décodeur TikTok, remerciements, place dans la file, record de
 spectateurs (une fête au plus toutes les 2 min), tout visible à l'écran dans le navigateur.
+
+29. **Dernières touches jamais posées** (test du mini-jeu / galerie) : la somme des parts de temps des couches de
+    touches valait 0,9999… au lieu de 1 ; la dernière touche n'était jamais peinte, donc le tableau n'était jamais
+    « terminé » → tout est posé dès 99,99 %.
+30. **Nouvelle manche ignorée pendant l'affichage du résultat** (test d'intégration) : la demande de la régie est
+    maintenant mémorisée et la manche démarre dès la fin de l'affichage.
+
+Mini-jeu « Devine le dessin » : réponses (accents, phrase, pluriel, faute, variantes, faux amis refusés), points 3/2/1,
+un seul gagnant, masque sans le mot, mot jamais envoyé aux écrans pendant la manche (seulement à la régie), file en
+attente pendant la manche puis reprise, manches automatiques (file vide, après N portraits), chaque mot a son dessin ;
+à l'écran : tracé qui avance, crayon sur la toile, « chauffe », bandeau gagnant, champions, feu d'artifice.
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Le vrai lien https** : ouvrir un tunnel public depuis mon atelier a été refusé par son contrôle de sécurité (et le

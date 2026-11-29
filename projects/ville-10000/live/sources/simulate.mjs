@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import sharp from 'sharp';
+import {MOTS} from '../core/devine.mjs';
 
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), '../tests/fixtures');
 const SYL = ['lu', 'ma', 'zo', 'ki', 'na', 'to', 'ri', 'sa', 'no', 'pa', 'ju', 'li', 'mo', 'ka', 'te'];
@@ -31,7 +32,7 @@ export function simulate(h, {rate = 6} = {}) {
     else h.follow(u);
     setTimeout(next, rate * 1000 * (0.4 + Math.random() * 1.2));
   };
-  setInterval(() => {const p = `test_chat${Math.ceil(Math.random() * 40)}`; h.comment?.({uniqueId: p, nickname: p}, rand(['trop beau', 'rouge', 'bleu', 'vert', 'or', 'rose', 'violet', 'salut']));}, 2300);
+  setInterval(() => {const p = `test_chat${Math.ceil(Math.random() * 40)}`; h.comment?.({uniqueId: p, nickname: p}, Math.random() < 0.45 ? rand(MOTS).mot.toLowerCase() : rand(['trop beau', 'rouge', 'bleu', 'vert', 'or', 'rose', 'violet', 'salut', 'parasol', 'chien']));}, 2300);
   setInterval(() => h.like(Math.ceil(Math.random() * 30)), 1500);
   setInterval(() => Math.random() < 0.3 && h.gift(`test_fan${i}`, Math.ceil(Math.random() * 5)), 9000);
   setInterval(() => Math.random() < 0.4 && h.share?.({uniqueId: `test_share${i}`, nickname: `test_share${i}`}), 12000);

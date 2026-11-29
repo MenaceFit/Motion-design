@@ -326,3 +326,11 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   touches orientées le long des contours ; pseudo écrit à la main ; « Portrait n°N » ; cadre doré ; bandeau « rejoint
   la file » + pile à gauche ; éclaboussures depuis le pinceau. « moi » détecté n'importe où, toutes variantes.
 - Serveur : version « tableau » (JPEG 384 px, photo entière) en mémoire, servie seulement pendant la peinture. 125 tests.
+
+## 2026-11-29 (12) — Live : version finale + mini-jeu « Devine le dessin »
+- Nouveau mini-jeu : 27 dessins originaux tracés trait par trait, réponses du chat (accents, phrase, pluriel, petite
+  faute, variantes), 3/2/1 points, « chauffe », champions du live, réponse visible seulement dans la régie ; modes
+  portraits / alterne (défaut : file vide + tous les 5 portraits) / devine. Inviter et récompenser par des points,
+  jamais contre un abonnement/like/cadeau (règles TikTok).
+- Galerie : le vrai tableau peint (capturé à l'écran) au lieu de la vignette. Bug corrigé : la dernière touche du
+  tableau n'était jamais posée (somme flottante des parts). 132 tests.

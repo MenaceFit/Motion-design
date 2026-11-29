@@ -68,6 +68,16 @@
       <button id="likesplus" title="Monter l'objectif de likes">×2</button>
     </div>
     <div class="bar"><div id="likesbar" style="background:linear-gradient(90deg,#ff4f8b,#ffc24a)"></div></div>
+    <h2 style="margin-top:16px">Mini-jeu « Devine le dessin »</h2>
+    <div class="row" style="border:0;flex-wrap:wrap;gap:6px">
+      <button data-jeu="portraits" title="Portraits seulement (manches seulement avec le bouton)">🎨 Portraits</button>
+      <button data-jeu="alterne" title="Une manche quand la file est vide, et après quelques portraits">🔀 Alterner</button>
+      <button data-jeu="devine" title="Manches en continu : les portraits attendent">✏️ Jeu seulement</button>
+      <span class="grow"></span>
+      <button id="manche" class="gold">✏️ Nouvelle manche</button>
+      <button id="stopmanche" class="red">⏹ Arrêter</button>
+    </div>
+    <div class="row" style="border:0"><small id="devinetxt">—</small></div>
     <h2 style="margin-top:16px">Voix du peintre &amp; album</h2>
     <div class="row" style="border:0;flex-wrap:wrap;gap:6px">
       <button id="voix" title="Coupe ou remet la voix du peintre (fichiers voix/peintre)">🗣 Voix : —</button>
@@ -120,6 +130,11 @@
         }
         $('voix').textContent = m.voix === false ? '🔇 Voix : coupée' : '🗣 Voix : active';
         $('nalbum').textContent = m.album?.total ?? 0;
+        for (const b of document.querySelectorAll('[data-jeu]')) b.classList.toggle('gold', b.dataset.jeu === m.jeu);
+        {const d = m.devine, ma = d?.manche;
+          $('devinetxt').innerHTML = (ma ? (ma.etat === 'jeu' ? `Manche ${ma.id} en cours · ${ma.resteS} s · ${esc(ma.masque)}` + (reponse ? ` · réponse (toi seul la vois) : <b>${esc(reponse)}</b>` : '')
+            : ma.gagnant ? `🏆 ${esc(ma.gagnant.pseudo)} a trouvé ${esc(ma.mot)}` : `Personne n'a trouvé ${esc(ma.mot)}`) : `Pas de manche en cours · ${d?.manches ?? 0} jouée(s)`)
+            + (d?.top?.length ? ` · Champions : ${d.top.slice(0, 3).map((x) => `${esc(x.pseudo)} (${x.points})`).join(', ')}` : '');}
         $('vote').textContent = m.vote ? `🗳 Vote en cours (${m.vote.resteS} s)` : '🗳 Lancer un vote';
         const c = m.current;
         $('current').innerHTML = c ? `N°${c.item.n} ${esc(c.item.pseudo)} <small>— ${PH[c.phase] ?? c.phase} · ${c.item.portrait ? '📷 photo' : '🔤 monogramme' + (c.item.secours ? ' (' + esc(c.item.secours) + ')' : '')}</small>` : '— <small>mur libre</small>';
@@ -127,7 +142,7 @@
         $('recent').innerHTML = m.recent.slice().reverse().map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span><button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>personne encore</small>';
       }
       if (m.type === 'toast-regie' && !document.getElementById('refus')) document.querySelector('header').insertAdjacentHTML('afterend', `<div id="refus" style="background:#5a1f2a;color:#ffd6d6;padding:10px 16px">⚠ ${esc(m.text)}</div>`);
-      if (m.type === 'log' && m.sante) {$('ncom').textContent = m.sante.commentaires ?? 0; $('npart').textContent = m.sante.partages ?? 0; $('nvotes').textContent = m.sante.votes ?? 0;}
+      if (m.type === 'log' && m.sante) {reponse = m.sante.reponse ?? null; $('ncom').textContent = m.sante.commentaires ?? 0; $('npart').textContent = m.sante.partages ?? 0; $('nvotes').textContent = m.sante.votes ?? 0;}
       if (m.type === 'log') {
         $('log').textContent = m.lines.slice().reverse().join('\n');
         if (m.lien) {$('lien').hidden = false; $('lienurl').textContent = m.lien;}
@@ -156,6 +171,10 @@
   $('voix').onclick = () => cmd({cmd: 'voix', on: !(last?.voix !== false)});
   $('album').onclick = () => cmd({cmd: 'album'});
   $('vote').onclick = () => cmd({cmd: 'vote'});
+  $('manche').onclick = () => cmd({cmd: 'manche'});
+  $('stopmanche').onclick = () => cmd({cmd: 'stopManche'});
+  for (const b of document.querySelectorAll('[data-jeu]')) b.onclick = () => cmd({cmd: 'jeu', value: b.dataset.jeu});
+  let reponse = null;
   for (const [c, l] of [['calme', '👋 invitation'], ['debut', '🎨 début'], ['fin', '✨ fin'], ['cadeau', '🎁 merci'], ['feu', '🎆 feu'], ['croquis', '✏️ bienvenue']]) {
     const b = document.createElement('button'); b.textContent = l; b.onclick = () => cmd({cmd: 'dire', categorie: c}); $('dire').appendChild(b);
   }

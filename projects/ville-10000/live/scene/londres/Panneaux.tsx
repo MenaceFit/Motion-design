@@ -1,6 +1,7 @@
 // Panneaux du live de Londres (DOM, au-dessus du décor) : enseigne suspendue, barre de likes, file d'attente avec les
 // médaillons, galerie de cadres dorés (le portrait fini s'y envole), plaque du nom, bulle du peintre, célébrations.
 // Zones TikTok : haut (0-210) et bas-gauche (chat, à partir de ~1270) restent décoratifs.
+import {tableaux} from './Peinture';
 import React, {useRef} from 'react';
 import type {Item, LiveState} from '../LiveApp';
 
@@ -74,7 +75,9 @@ export const BarreLikes: React.FC<{likes: number; objectif: number; base: number
 };
 
 // ------------------------------------------------------------------ médaillon (atlas : moitié gauche) ou initiales
-const Medaillon: React.FC<{it: Item; size: number}> = ({it, size}) => it.portrait
+const Medaillon: React.FC<{it: Item; size: number}> = ({it, size}) => tableaux.has(it.n)
+  ? <img data-testid="tableau-galerie" src={tableaux.get(it.n)} alt="" style={{width: size, height: size, objectFit: 'cover', display: 'block', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.2)'}} />
+  : it.portrait
   ? <div style={{width: size, height: size, backgroundImage: `url(${it.portrait}?v=${it.n})`, backgroundSize: '200% 100%', backgroundPosition: '0% 0%'}} />
   : <div style={{width: size, height: size, borderRadius: '50%', background: `linear-gradient(135deg, hsl(${(it.n * 67) % 360} 70% 60%), hsl(${(it.n * 67 + 60) % 360} 70% 45%))`,
       display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontSize: size * 0.36, color: '#fff', textShadow: '0 2px 0 rgba(0,0,0,0.4)'}}>
@@ -169,8 +172,10 @@ export const Galerie: React.FC<{t: number; recent: Item[]; envol: {item: Item; k
 };
 
 // ------------------------------------------------------------------ plaque du nom (sur le chevalet)
-export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number}> = ({it, phase, k}) => {
+export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number; texte?: string}> = ({it, phase, k, texte}) => {
   const Z = ZONE.plaque;
+  if (texte) return <div data-testid="status" style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, borderRadius: 8, background: 'linear-gradient(#f3d27e, #c39234)',
+    border: '2px solid #6d4c17', boxShadow: '0 4px 10px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SERIF, color: '#2d1f08', fontSize: 22, fontWeight: 700}}>{texte}</div>;
   if (!it || !phase) return null;
 
   return (

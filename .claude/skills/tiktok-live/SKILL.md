@@ -54,6 +54,14 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 | `Feux.tsx` | particules canvas 2D additives, pas de temps réel (indépendant des img/s), boucle active seulement pendant un tir |
 Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau testée (toujours sur la toile).
 
+## Mini-jeu « Devine le dessin » (`core/devine.mjs` + `scene/londres/Devine.tsx`, `dessins.ts`)
+- Machine pure (horloge injectée) : `start()`, `propose(pseudo, texte)` -> gagne/proche, `tick()` -> perdu/termine,
+  `masque()` (lettres à 45/65/82 %), `top()`. Mots côté serveur seulement ; la scène ne connaît que l'id du dessin.
+- Serveur : `queue.hold` met la file en attente pendant une manche ; modes `jeu` portraits/alterne/devine ;
+  la réponse ne part qu'aux connexions de régie (`sante.reponse`). Tests : `devine.test.mjs`, intégration, e2e.
+- Dessins : traits 100×100 (`l p c a r e q k`), tracés avec stroke-dashoffset, crayon = `pointe(d, k)`.
+- Tableau peint (`Peinture.tsx`) : 5 couches de touches, `posees(1)` = toutes (piège : somme des parts ≠ 1 en flottant).
+
 ## Conformité TikTok (règles de monétisation des lives, extraits)
 « offrir des likes, abonnements ou cadeaux en échange d'engagement » sanctionné ; contenu « passif, répétitif, sans
 personne derrière » non monétisé ; vidéo en boucle présentée comme du direct exclue → appel par commentaire « moi »

@@ -460,6 +460,42 @@ test('Londres, tableau peint à la main (référence ref11) : touches de plus en
   } finally {await page.close(); await srv.stop();}
 });
 
+test('mini-jeu Devine le dessin à l’écran : dessin tracé trait par trait (le crayon suit le trait), mot masqué, « chauffe », gagnant, champions ; la galerie montre le vrai tableau peint', {timeout: 240000}, async () => {
+  const srv = await startServer(['--rythme', 'normal', '--devine-secondes', '20', '--devine-pause', '3']);
+  const {page, errors, live} = await openScene(srv);
+  const regie = await wsClient(srv.url);
+  try {
+    const {MOTS} = await import('../core/devine.mjs');
+    // un portrait d'abord : il finit dans la galerie sous forme du tableau peint
+    await srv.frame(F.frame(F.chat(user(601, av.url('/ok/selfie.jpg')), 'moi')));
+    await waitFor(async () => (await page.getByTestId('tableau-galerie').count()) === 1, {timeout: 90000, what: 'tableau peint dans la galerie'});
+    regie.send({cmd: 'manche'});
+    await waitFor(async () => (await live()).devine?.etat === 'jeu', {timeout: 15000, what: 'manche à l’écran'});
+    assert.ok(await page.getByTestId('devine').isVisible() && await page.getByTestId('dessin').isVisible());
+    const did = (await live()).devine.d;
+    const mot = MOTS.find((m) => m.d === did).mot;
+    assert.equal((await page.getByTestId('masque').innerText()).replace(/\s/g, ''), '', 'aucune lettre au début');
+    const ks = [];
+    for (let i = 0; i < 10; i++) {const l = await live(); ks.push(l.devine.k);
+      if (l.peintre.etat === 'peinture') {const [x, y] = l.peintre.pinceau; assert.ok(x > 600 && x < 1000 && y > 870 && y < 1270, `crayon sur la toile (${x}, ${y})`);} await sleep(250);}
+    assert.ok(ks.at(-1) > ks[0], 'le dessin avance');
+    const colle = mot.replace(/ /g, '');
+    if (colle.length >= 4) {   // réponse à 2 lettres près : « ça chauffe »
+      await srv.frame(F.frame(F.chat(user(610), colle.slice(0, -2) + 'ZZ')));
+      await waitFor(async () => (await page.getByTestId('chauffe').count()) > 0, {timeout: 8000, what: '« chauffe »'});
+    }
+    await srv.frame(F.frame(F.chat(user(611), mot.toLowerCase())));
+    await waitFor(() => page.getByTestId('devine-resultat').isVisible(), {timeout: 8000, what: 'bandeau gagnant'});
+    assert.match(await page.getByTestId('devine-resultat').innerText(), new RegExp(`E2E_611 A TROUVÉ[\\s\\S]*${mot}`));
+    assert.match(await page.getByTestId('champions').innerText(), /e2e_611/);
+    assert.equal((await page.getByTestId('masque').innerText()).replace(/\s/g, ''), mot.replace(/ /g, ''), 'le mot complet à la fin');
+    await sleep(800);
+    await page.screenshot({path: `${SHOTS}/londres-devine.jpg`, type: 'jpeg', quality: 85});
+    assert.ok((await live()).feux > 0, 'feu d’artifice pour le gagnant');
+    assert.deepEqual(errors, []);
+  } finally {regie.close(); await page.close(); await srv.stop();}
+});
+
 test('Londres, fenêtre plus petite que 1080×1920 : décor et panneaux remplissent le cadre 9:16 centré', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   try {

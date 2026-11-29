@@ -65,6 +65,23 @@ Ancien décor : la Grande Place en 3D avec le robot graffeur, en ajoutant `?deco
 En ligne de commande : `npm ci --omit=dev` (le live seul), puis `npm run lancer`, `npm run live:sim`, `npm run live`,
 `npm run live:check`. Vidéos d'épisodes, reconstruction de la scène, tests navigateur : `npm ci` (complet, ~500 Mo).
 
+## Mini-jeu « Devine le dessin » (nouveau)
+Entre deux portraits, le peintre **dessine un objet trait par trait** sur la toile (27 dessins originaux : parapluie,
+Big Ben, bus, chat, couronne, fusée…). Les spectateurs **écrivent leur réponse dans le chat** : le premier qui trouve
+gagne **3, 2 ou 1 point** selon sa rapidité, bandeau « 🏆 pseudo A TROUVÉ ! », feu d'artifice, cloche, et il entre au
+**classement « Champions du live »**. Pendant la manche (45 s) : le mot masqué « _ _ _ _ » avec des lettres dévoilées
+petit à petit, le compte à rebours, « 🔥 pseudo chauffe ! » quand une réponse est presque juste. À la fin, le peintre
+écrit la réponse sous le dessin.
+- **Pourquoi** : chaque manche fait écrire des dizaines de commentaires (le signal qui fait le plus monter un live) et
+  garde les gens jusqu'à la fin de la manche (temps de visionnage). Les points ne s'échangent contre rien : règles TikTok
+  respectées (pas de récompense contre un abonnement, un like ou un cadeau).
+- **Quand** (`"jeu"` dans `reglages.json`, ou boutons de la régie) : `"alterne"` (par défaut) = une manche quand la
+  file est vide, et après `devineToutesLes` portraits (5) ; `"devine"` = manches en continu, les portraits attendent ;
+  `"portraits"` = seulement quand tu cliques « Nouvelle manche ».
+- **La réponse** n'est jamais envoyée à l'écran du live pendant la manche ; **toi seul la vois dans la régie** (pour
+  animer : « c'est rond… »). Réponses acceptées : majuscules/accents indifférents, dans une phrase, au pluriel, avec une
+  petite faute, ou une variante (« horloge » pour Big Ben, « cornet » pour la glace…).
+
 ## 2. Réglages : `live/reglages.json` et `live/cles.txt`
 Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit (Mac).
 
@@ -72,6 +89,9 @@ Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit
 |---|---|---|
 | `tiktok` | `""` | ton pseudo TikTok, sans @ (le lanceur le demande au premier live) |
 | `appel` | `"commentaire"` | texte de l'enseigne : `"commentaire"` (« Écris « moi » », le plus sûr vis-à-vis des règles TikTok) ou `"abonnement"` (« Abonne-toi ») |
+| `jeu` | `"alterne"` | mini-jeu « Devine le dessin » : `"alterne"`, `"devine"` (en continu) ou `"portraits"` (seulement depuis la régie) |
+| `devineToutesLes` | `5` | en mode alterné : une manche après ce nombre de portraits (0 = seulement quand la file est vide) |
+| `voteMinutes` | `5` | vote de couleur du chat toutes les N minutes (0 = seulement depuis la régie) |
 | `objectifLikes` | `500` | objectif de likes de la barre (puis +500 à chaque fois ; réglable en direct dans la régie) |
 | `objectif` | `20` | objectif d'abonnés pendant le live (🎯 dans le panneau de la file) |
 | `palier` | (absent) | de combien l'objectif d'abonnés monte une fois atteint ; absent = de sa valeur de départ |
@@ -127,6 +147,7 @@ public existe). Ouvre-la toujours depuis le lanceur ou l'adresse qu'il affiche.
 | Objectif −5 / +5 · Likes ÷2 / ×2 | ajuste l'objectif d'abonnés et l'objectif de likes en direct |
 | 🗣 Voix : active / coupée | coupe ou remet la voix du peintre (ou `"voix": false` dans `reglages.json`) |
 | Faire dire : 👋 🎨 ✨ 🎁 🎆 ✏️ | le peintre dit tout de suite une réplique de cette catégorie (pour relancer le chat) |
+| 🎨 / 🔀 / ✏️ · Nouvelle manche · Arrêter | mode du mini-jeu ; lancer ou arrêter une manche ; **la réponse s'affiche ici pour toi seul** |
 | 🗳 Lancer un vote | vote de couleur tout de suite (45 s) ; compteurs commentaires · partages · votes à côté |
 | 📚 Montrer l'album · voir l'album ici | affiche l'album à l'écran du live · ouvre la page de tous les croquis |
 | 🔗 lien · 👀 spectateurs · Écran | lien https à coller dans LIVE Studio ; spectateurs ; fluidité et taille réelle de la capture |

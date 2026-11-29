@@ -73,3 +73,7 @@ Le lanceur normal le fait aussi tout seul desormais des qu'un module manque ou e
 
 LIEN DANS TIKTOK LIVE STUDIO : en ajoutant la source "Lien", ACTIVE "Resolution personnalisee"
 et mets Largeur 1080, Hauteur 1920. L'image est alors en 9:16, nette, sans rien agrandir.
+
+MINI-JEU "DEVINE LE DESSIN" : entre deux portraits, le peintre dessine un objet ; le premier qui ecrit
+la bonne reponse dans le chat gagne des points (classement "Champions du live"). Dans la regie : boutons
+Portraits / Alterner / Jeu seulement, "Nouvelle manche", et la reponse affichee pour toi seul.
