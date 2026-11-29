@@ -3,7 +3,7 @@
 //   1. vérifie la machine (rapide)   2. construit la scène si besoin   3. menu : répétition / live / diagnostic complet
 //   4. démarre le serveur, ouvre la régie (et la scène en répétition), REDÉMARRE le serveur s'il plante (la file reprend
 //      grâce au journal), s'arrête proprement avec Ctrl+C.
-// Options (tests, utilisateurs avancés) : --mode sim|live|check  --user <pseudo>  --port <n>  --no-open  --duree <s>
+// Options (tests, utilisateurs avancés) : --mode sim|live|check  --scene tour (La Tour des 10 000)  --user <pseudo>  --port <n>  --no-open  --duree <s>
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
@@ -81,7 +81,7 @@ function supervise(serverArgs, {onReady}) {
 }
 
 async function main() {
-  say(c(1, '\n  🎨  LA GRANDE PLACE — live TikTok interactif\n'));
+  say(c(1, '\n  🎨  LE PEINTRE DE LONDRES · LA TOUR DES 10 000 — lives TikTok interactifs\n'));
   ensureUserFiles();
   // 1. vérification rapide (sans réseau ni essai à blanc : quelques dixièmes de seconde)
   const rs = await runChecks({essai: false, reseau: false, port: arg('port') ? Number(arg('port')) : undefined});
@@ -98,17 +98,27 @@ async function main() {
 
   // 2. choix
   let mode = arg('mode');
+  let scene = arg('scene') === 'tour' ? 'tour' : 'peintre';
   const cfg = loadConfig({liveDir: LIVE, argv});
   if (!mode) {
-    say(`  Que veux-tu faire ?\n`);
-    say(`    ${c(1, '1')}  Répétition : faux abonnés de test (rien n'est ajouté à la vraie ville)`);
+    const nom = scene === 'tour' ? 'La Tour des 10 000' : 'Le peintre de Londres';
+    say(`  ${c(1, nom)} — que veux-tu faire ?\n`);
+    say(`    ${c(1, '1')}  Répétition : faux spectateurs de test (rien n'est ajouté pour de vrai)`);
     say(`    ${c(1, '2')}  Live TikTok${cfg.settings.tiktok ? ` : @${cfg.settings.tiktok}` : ''} (capture de fenêtre ou OBS)`);
     say(`    ${c(1, '3')}  Live TikTok + LIEN https pour TikTok LIVE Studio (source « Lien »)`);
     say(`    ${c(1, '4')}  Vérifier ma machine (diagnostic complet, ~10 s)`);
-    say(`    ${c(1, '5')}  Quitter\n`);
-    const choix = await ask('  Ton choix (1 à 5) : ');
-    mode = {1: 'sim', 2: 'live', 3: 'live', 4: 'check'}[choix] ?? 'quit';
-    if (choix === '3') argv.push('--lien');
+    say(`    ${c(1, '5')}  Quitter`);
+    if (scene === 'peintre') {
+      say(c(33, `\n    ── Autre jeu : 🧱 « La Tour des 10 000 » (chaque spectateur pose sa brique, les abonnés une brique dorée) ──`));
+      say(`    ${c(1, '6')}  La Tour : répétition`);
+      say(`    ${c(1, '7')}  La Tour : live TikTok + LIEN https (LIVE Studio)`);
+      say(`    ${c(1, '8')}  La Tour : live TikTok (capture de fenêtre ou OBS)`);
+    }
+    const choix = await ask(`\n  Ton choix (1 à ${scene === 'peintre' ? 8 : 5}) : `);
+    mode = {1: 'sim', 2: 'live', 3: 'live', 4: 'check', 6: 'sim', 7: 'live', 8: 'live'}[choix] ?? 'quit';
+    if (choix === '3' || choix === '7') argv.push('--lien');
+    if (['6', '7', '8'].includes(choix) && scene === 'peintre') scene = 'tour';
+    else if (['6', '7', '8'].includes(choix)) mode = 'quit';
   }
   if (mode === 'quit') return 0;
   if (mode === 'check') {
@@ -123,6 +133,7 @@ async function main() {
   const serverArgs = ['--cle', cle];
   if (arg('port')) serverArgs.push('--port', arg('port'));
   if (mode === 'sim') serverArgs.push('--simulate');
+  if (scene === 'tour') serverArgs.push('--scene', 'tour');
   if (mode === 'live') {
     let user = cfg.settings.tiktok;
     if (!user) {
@@ -142,7 +153,7 @@ async function main() {
     if (lienActuel) toServer({lien: lienActuel});            // serveur redémarré : il retrouve le lien
     if (!first) return;
     if (lien) demarrerLien(port).then((t) => {tunnel = t;}, (e) => say(c(31, `  ✗ Lien https impossible : ${e?.message ?? e}\n    → Utilise la capture de fenêtre ou OBS (voir le mode d'emploi).`)));
-    say(c(32, `\n  ✓ C'est parti !`));
+    say(c(32, `\n  ✓ C'est parti !${scene === 'tour' ? ' 🧱 La Tour des 10 000' : ''}`));
     say(`    Régie (tes boutons)          : ${c(1, `${base}/control?cle=${cle}`)}`);
     say(`    Fenêtre de capture 9:16      : s'ouvre toute seule (« La Grande Place — live »)`);
     say(`      → TikTok LIVE Studio : Ajouter une source > Capture de fenêtre > « La Grande Place — live »`);

@@ -491,4 +491,42 @@ test('mode alterné : une manche démarre toute seule quand la file est vide, et
   } finally {c.close(); await srv.stop();}
 });
 
+test('La Tour des 10 000 (--scene tour) : « moi » pose une brique (une par live), un abonné une brique dorée, la grue des likes, la régie ; la tour est gardée au redémarrage', async () => {
+  const fichier = `out/live-test/tour-integ-${process.pid}.json`;
+  fs.rmSync(path.join(ROOT, fichier), {force: true});
+  const args = ['--scene', 'tour', '--tour-fichier', fichier, '--palier-grue', '100'];
+  let srv = await srv0(args);
+  let c = await wsClient(srv.url), scene = await wsClient(srv.url, {cle: null});
+  try {
+    const html = await (await fetch(`${srv.url}/`)).text();
+    assert.match(html, /window\.__SCENE="tour"/, 'la page dit à la scène quel jeu afficher');
+    await srv.frame(F.frame(F.chat(user(201), 'moi stp'), F.chat(user(201), 'moi'), F.follow(user(202)), F.chat(user(203), 'salut'), F.chat(F.tiktokUser({id: 9002, nickname: 'connard', displayId: 'c9'}), 'moi')));
+    await waitFor(() => scene.of('tour-bloc').length === 2, {what: '2 briques'});
+    await sleep(400);
+    assert.deepEqual(scene.of('tour-bloc').map((m) => [m.bloc.n, m.bloc.pseudo, m.bloc.type]), [[1, 'fan_201', 'chat'], [2, 'fan_202', 'abonne']], 'une brique par personne, insulte refusée, « salut » ne pose rien');
+    assert.ok(scene.of('abonne').some((m) => m.pseudo === 'fan_202'));
+    await srv.frame(F.frame(F.follow(user(201))));
+    await waitFor(() => scene.of('tour-dore').length === 1, {what: 'brique devenue dorée'});
+    await srv.frame(F.frame(F.like(user(204), 60), F.like(user(204), 50)));
+    await waitFor(() => scene.of('tour-bloc').length === 3, {what: 'étage de la grue'});
+    assert.equal(scene.of('tour-bloc')[2].bloc.type, 'bonus');
+    await waitFor(() => c.last('state')?.tour?.total === 3, {what: 'état à jour'});
+    const st = c.last('state');
+    assert.equal(st.scene, 'tour'); assert.equal(st.tour.total, 3); assert.equal(st.tour.hauteur, 9); assert.equal(st.tour.likes, 10);
+    assert.equal((await srv.health()).enCours, null, 'aucun portrait dans ce jeu'); assert.equal((await srv.health()).briques, 3);
+    c.send({cmd: 'add', pseudo: 'Ajout_regie'}); await waitFor(() => c.last('state')?.tour?.total === 4, {what: 'ajout depuis la régie'});
+    c.send({cmd: 'brique', n: 3}); await waitFor(() => c.last('state')?.tour?.total === 3, {what: 'brique retirée'});
+    scene.send({cmd: 'add', pseudo: 'pirate'}); await sleep(300); assert.equal(c.last('state').tour.total, 3, 'sans clé : refusé');
+  } finally {c.close(); scene.close(); await srv.stop();}
+  assert.ok(fs.existsSync(path.join(ROOT, fichier)), 'tour enregistrée');
+  srv = await srv0(args); c = await wsClient(srv.url);
+  try {
+    await waitFor(() => c.last('state')?.tour, {what: 'état'});
+    assert.equal(c.last('state').tour.total, 3, 'la tour continue au live suivant');
+    assert.equal(c.last('state').tour.lives, 2);
+    await srv.frame(F.frame(F.chat(user(201), 'moi')));
+    await waitFor(() => c.last('state')?.tour?.total === 4, {what: 'nouveau live : il peut reposer une brique'});
+  } finally {c.close(); await srv.stop(); fs.rmSync(path.join(ROOT, fichier), {force: true});}
+});
+
 async function srv0(args, opts) {return startServer(args, opts);}

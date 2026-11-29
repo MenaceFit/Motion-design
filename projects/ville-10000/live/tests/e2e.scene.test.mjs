@@ -496,6 +496,52 @@ test('mini-jeu Devine le dessin à l’écran : dessin tracé trait par trait (l
   } finally {regie.close(); await page.close(); await srv.stop();}
 });
 
+test('peintre fluide : le bout du pinceau ne saute jamais (mesuré à chaque image, deux portraits enchaînés)', {timeout: 180000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors} = await openScene(srv, '?qualite=haute&demo=0', {width: 540, height: 960});
+  try {
+    await page.evaluate(() => {window.__trace = []; const f = () => {const l = window.__live; if (l) window.__trace.push([l.peintre.t * 1000, ...l.peintre.pinceau]); requestAnimationFrame(f);}; requestAnimationFrame(f);});
+    await srv.frame(F.frame(F.chat(user(701, av.url('/ok/selfie.jpg')), 'moi'), F.chat(user(702, av.url('/ok/chat.webp')), 'moi')));
+    await waitFor(async () => (await page.evaluate(() => window.__live.n)) === 2 && (await page.evaluate(() => window.__live.phase)) === 'effacement', {timeout: 90000, what: 'deux portraits'});
+    const tr = await page.evaluate(() => window.__trace);
+    let sauts = 0, max = 0;
+    // vitesse mesurée avec l'horloge du peintre (instant de chaque image calculée) : en navigateur sans écran, les
+    // rappels d'affichage tombent à des moments irréguliers et fausseraient la vitesse
+    for (let i = 1, j = 0; i < tr.length; i++) {
+      if (tr[i][1] === tr[j][1] && tr[i][2] === tr[j][2]) continue;
+      const dt = (tr[i][0] - tr[j][0]) / 1000; const d = Math.hypot(tr[i][1] - tr[j][1], tr[i][2] - tr[j][2]); j = i;
+      if (dt <= 0 || dt > 0.25) continue;
+      const v = d / (dt * 60); max = Math.max(max, v); if (v > 60) sauts++;}
+    console.log(`  peintre : ${tr.length} images, déplacement max ${Math.round(max)} px/image (60 i/s), ${sauts} au-delà de 60 px`);
+    assert.ok(tr.length > 300);
+    assert.ok(sauts <= 6 && max < 100, `pinceau qui saute : ${sauts} sauts, max ${Math.round(max)} px (avant la correction : 421 sauts, 928 px)`);
+    assert.deepEqual(errors, []);
+  } finally {await page.close(); await srv.stop();}
+});
+
+test('La Tour des 10 000 à l’écran : briques qui tombent de la grue et se posent, brique dorée d’un abonné avec merci, règle des hauteurs, objectif d’abonnés', {timeout: 180000}, async () => {
+  const srv = await startServer(['--scene', 'tour', '--palier-grue', '50']);
+  const page = await browser.newPage({viewport: {width: 1080, height: 1920}});
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => {if (m.type() === 'error') errors.push(m.text());});
+  const live = () => page.evaluate(() => window.__live);
+  try {
+    await page.goto(`${srv.url}/`);
+    await waitFor(async () => (await live())?.online && (await live()).decor === 'tour', {timeout: 30000, what: 'scène de la tour'});
+    assert.ok(await page.getByTestId('invite-tour').isVisible(), 'tour vide : invitation');
+    await srv.frame(F.frame(...[1, 2, 3, 4, 5].map((i) => F.chat(user(800 + i), 'moi')), F.follow(user(810))));
+    await waitFor(async () => (await live()).tour.enChute > 0, {timeout: 8000, what: 'briques en chute'});
+    await waitFor(async () => (await live()).tour.posees === 6 && (await live()).tour.enChute === 0, {timeout: 20000, what: '6 briques posées'});
+    assert.equal(await page.getByTestId('brique').count(), 6);
+    assert.equal(await page.locator('[data-testid=brique][data-type=abonne]').count(), 1, 'une brique dorée');
+    assert.match(await page.getByTestId('altitude').innerText(), /18\s*m/);
+    assert.match(await page.getByTestId('objectif-tour').innerText(), /1\s*\/\s*20 abonnés/);
+    await page.screenshot({path: `${SHOTS}/tour.jpg`, type: 'jpeg', quality: 80});
+    await srv.frame(F.frame(F.like(user(820), 55)));
+    await waitFor(async () => (await live()).tour.total === 7, {timeout: 8000, what: 'étage de la grue'});
+    assert.deepEqual(errors, []);
+  } finally {await page.close(); await srv.stop();}
+});
+
 test('Londres, fenêtre plus petite que 1080×1920 : décor et panneaux remplissent le cadre 9:16 centré', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   try {

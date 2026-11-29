@@ -62,6 +62,19 @@ Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau te
 - Dessins : traits 100×100 (`l p c a r e q k`), tracés avec stroke-dashoffset, crayon = `pointe(d, k)`.
 - Tableau peint (`Peinture.tsx`) : 5 couches de touches, `posees(1)` = toutes (piège : somme des parts ≠ 1 en flottant).
 
+## Jeu séparé « La Tour des 10 000 » (`--scene tour`)
+- `core/tour.mjs` (pur, testé) : `ajouter({pseudo, id, type: chat|abonne|bonus})` (une brique par personne et par live ;
+  abonnement -> dorée), `like(n)` (étage bonus tous les `palierLikes`), repères, `save()` atomique (`data/tour.json` ;
+  répétition `out/live-sim/tour.json`, test `--tour-fichier`), garde-fou : simulation/test jamais sur data/tour.json.
+- Serveur : `SCENE` ; en mode tour, handlers follow/chatCommand/like redirigés vers la tour, portrait/devine/vote coupés ;
+  la page `/` reçoit `window.__SCENE` (le lien LIVE Studio ne change pas). Scène : `scene/tour/TourApp.tsx`.
+- Lanceur : menu 6/7/8 ou `LANCER-LA-TOUR` (`--scene tour`, menu 1–5).
+
+## Mouvement du peintre (leçon)
+- Ne jamais lier la main directement à une cible qui bouge par à-coups : pose voulue -> ressorts amortis (`animer()`),
+  un seul modèle de bras (2 os + pinceau), et une trajectoire de pinceau continue (`chemin(r)`) le long de laquelle on
+  ORDONNE les touches. Test e2e : déplacement du pinceau mesuré à chaque image (≤ 6 sauts > 60 px).
+
 ## Conformité TikTok (règles de monétisation des lives, extraits)
 « offrir des likes, abonnements ou cadeaux en échange d'engagement » sanctionné ; contenu « passif, répétitif, sans
 personne derrière » non monétisé ; vidéo en boucle présentée comme du direct exclue → appel par commentaire « moi »

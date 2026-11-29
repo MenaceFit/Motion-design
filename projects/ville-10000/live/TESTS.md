@@ -1,7 +1,7 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **132 tests, 132 réussis** : 112 dans `npm test` et
-20 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
+Dernière exécution complète : 2026-11-29, sur le code livré. **139 tests, 139 réussis** : 117 dans `npm test` et
+22 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
 **léger** (le live seul : 102 Mo sous Linux, ~89 Mo sous Windows, sans Remotion ni outil de construction) : diagnostic ✓
@@ -10,8 +10,8 @@ npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows 
 (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (112 tests ; installation légère suffisante)
-npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 132 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (117 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 139 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -127,6 +127,18 @@ Mini-jeu « Devine le dessin » : réponses (accents, phrase, pluriel, faute, va
 un seul gagnant, masque sans le mot, mot jamais envoyé aux écrans pendant la manche (seulement à la régie), file en
 attente pendant la manche puis reprise, manches automatiques (file vide, après N portraits), chaque mot a son dessin ;
 à l'écran : tracé qui avance, crayon sur la toile, « chauffe », bandeau gagnant, champions, feu d'artifice.
+
+31. **Peintre qui sautait** (retour utilisateur, puis mesure image par image) : 421 sauts du pinceau de plus de 60 px
+    en 20 s, jusqu'à 928 px d'un coup → squelette unique lissé par ressorts, trajectoire de pinceau continue, touches
+    ordonnées le long de la trajectoire. Mesuré avec l'horloge du peintre : 40 px par image au maximum, aucun saut.
+32. **Bond au début de chaque peinture** (même mesure) : le calcul de l'ordre des touches gelait la page une fraction
+    de seconde, puis le ressort rattrapait d'un coup → calcul fait pendant l'arrivée du peintre, pas d'animation de
+    plus de 1/30 s par image.
+
+La Tour des 10 000 (jeu séparé) : moteur (une brique par personne et par live, dorée pour un abonné, grue des likes,
+repères, sauvegarde, fichier abîmé), serveur (--scene tour, insulte refusée, régie, sans clé refusé, la tour continue
+au redémarrage), écran (chute, pose, brique dorée, altitude, objectif, grue), lanceur (menu, répétition sans toucher
+à data/tour.json).
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Le vrai lien https** : ouvrir un tunnel public depuis mon atelier a été refusé par son contrôle de sécurité (et le

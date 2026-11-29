@@ -94,7 +94,8 @@ test('lanceur : un live tourne déjà sur le port -> ouvre sa régie au lieu d�
   } finally {await srv.stop()}
   const q = await run(['--no-open', '--port', String(srv.port)]); // pas de --mode, pas de clavier : quitte proprement
   assert.equal(q.code, 0, q.out);
-  assert.match(q.out, /Que veux-tu faire/);
+  assert.match(q.out, /que veux-tu faire/i);
+  assert.match(q.out, /6.*La Tour : répétition/, 'le jeu de la tour est dans le menu');
 });
 
 test('lanceur : le serveur plante en plein live -> redémarré automatiquement, la répétition continue', {timeout: 90000}, async () => {
@@ -112,4 +113,16 @@ test('lanceur : le serveur plante en plein live -> redémarré automatiquement, 
   assert.match(out, /redémarrage dans 2 s/);
   const code = await new Promise((r) => p.on('exit', r));
   assert.equal(code, 0);
+});
+
+test('lanceur : le jeu « La Tour des 10 000 » se lance depuis le terminal (--scene tour) et ne touche jamais data/tour.json en répétition', {timeout: 60000}, async () => {
+  const avant = fs.existsSync(path.join(ROOT, 'data/tour.json')) ? fs.readFileSync(path.join(ROOT, 'data/tour.json')) : null;
+  const port = 18600 + Math.floor(Math.random() * 90);
+  const {code, out} = await run(['--mode', 'sim', '--scene', 'tour', '--no-open', '--port', String(port), '--duree', '8']);
+  assert.equal(code, 0, out);
+  assert.match(out, /La Tour des 10 000/);
+  assert.match(out, /🧱 brique n°1/);
+  const apres = fs.existsSync(path.join(ROOT, 'data/tour.json')) ? fs.readFileSync(path.join(ROOT, 'data/tour.json')) : null;
+  assert.deepEqual(apres, avant, 'la vraie tour est intacte');
+  for (const f of ['LANCER-LA-TOUR.bat', 'LANCER-LA-TOUR.command']) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /--scene tour/, f);
 });

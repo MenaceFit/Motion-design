@@ -8,7 +8,7 @@ import React, {useEffect, useMemo, useRef} from 'react';
 export const PAPIER = '#f3ead6';
 /** tableaux terminés sur CET écran (n -> image) : la galerie montre le vrai tableau peint (mémoire, 16 au plus) */
 export const tableaux = new Map<number, string>();
-type Touche = {x: number; y: number; a: number; l: number; w: number; couche: number};
+type Touche = {x: number; y: number; a: number; l: number; w: number; couche: number; t: number};
 const COUCHES = [
   {n: 46, l: [0.20, 0.34], w: [0.11, 0.15], rangs: 5},
   {n: 160, l: [0.10, 0.18], w: [0.055, 0.075], rangs: 9},
@@ -18,6 +18,25 @@ const COUCHES = [
 ];
 export const PARTS = [0.10, 0.20, 0.24, 0.24, 0.22];   // part du temps de peinture de chaque couche (gros -> fin)
 
+/**
+ * Trajet du pinceau pendant la peinture (r = 0..1) : pour chaque couche, deux balayages en zigzag (haut puis bas,
+ * aller puis retour), à vitesse humaine. Les touches sont posées LÀ OÙ passe le pinceau (chaque touche apparaît
+ * quand le pinceau passe au plus près d'elle) : la main et la peinture vont ensemble, sans sauts.
+ */
+export function chemin(r: number): [number, number] {
+  let acc = 0;
+  for (let i = 0; i < PARTS.length; i++) {
+    if (r <= acc + PARTS[i] || i === PARTS.length - 1) {
+      const s = Math.min(1, Math.max(0, (r - acc) / PARTS[i])), j = s < 0.5 ? 0 : 1, w = s * 2 - j;
+      const e = w * w * (3 - 2 * w) * 0.35 + w * 0.65;               // départ et arrivée un peu adoucis
+      const u = 0.1 + 0.8 * (j === 0 ? e : 1 - e);
+      const v = (j === 0 ? 0.3 : 0.7) + 0.17 * Math.sin(Math.PI * 2 * 3 * w + i);
+      return [u, Math.min(0.93, Math.max(0.07, v))];
+    }
+    acc += PARTS[i];
+  }
+  return [0.5, 0.5];
+}
 function rng(seed: number) {let s = (seed * 9301 + 49297) % 233280 || 1; return () => {s = (s * 16807) % 2147483647; return (s - 1) / 2147483646;};}
 const cache = new Map<number, Touche[]>();
 /** touches du portrait n : par couche, rangées en zigzag (le pinceau balaie la toile comme un vrai peintre) */
@@ -28,12 +47,17 @@ export function touches(seed: number): Touche[] {
     const layer: Touche[] = [];
     for (let i = 0; i < C.n; i++) {
       const x = r(), y = r();
-      layer.push({x, y, a: (r() - 0.5) * Math.PI, l: C.l[0] + r() * (C.l[1] - C.l[0]), w: C.w[0] + r() * (C.w[1] - C.w[0]), couche: ci});
+      layer.push({x, y, a: (r() - 0.5) * Math.PI, l: C.l[0] + r() * (C.l[1] - C.l[0]), w: C.w[0] + r() * (C.w[1] - C.w[0]), couche: ci, t: 0});
     }
-    layer.sort((p, q) => {
-      const rp = Math.floor(p.y * C.rangs), rq = Math.floor(q.y * C.rangs);
-      return rp !== rq ? rp - rq : (rp % 2 ? q.x - p.x : p.x - q.x);
-    });
+    // chaque touche apparaît quand le pinceau passe au plus près d'elle pendant le temps de sa couche
+    const a0 = PARTS.slice(0, ci).reduce((p, q) => p + q, 0), N = 200;
+    const pts = Array.from({length: N + 1}, (_, k) => {const tt = a0 + PARTS[ci] * (k / N) * 0.9999; return [tt, ...chemin(tt)];});
+    for (const tc of layer) {
+      let best = 1e9, bt = a0;
+      for (const [tt, u, v] of pts) {const d = (u - tc.x) ** 2 + (v - tc.y) ** 2; if (d < best) {best = d; bt = tt;}}
+      tc.t = bt + (r() - 0.5) * PARTS[ci] / N;
+    }
+    layer.sort((p, q) => p.t - q.t);
     out.push(...layer);
   });
   if (cache.size > 20) cache.delete(cache.keys().next().value!);
@@ -41,23 +65,15 @@ export function touches(seed: number): Touche[] {
   return out;
 }
 /** nombre de touches posées pour une progression 0..1 (chaque couche a sa part du temps) */
-export function posees(reveal: number): number {
-  if (reveal >= 0.9999) return COUCHES.reduce((a, c) => a + c.n, 0);   // tout (sans erreur d'arrondi des parts)
-  let acc = 0, n = 0;
-  for (let i = 0; i < COUCHES.length; i++) {
-    const k = Math.min(1, Math.max(0, (reveal - acc) / PARTS[i]));
-    n += Math.floor(k * COUCHES[i].n);
-    if (k < 1) return n;
-    acc += PARTS[i];
-  }
-  return n;
+export function posees(reveal: number, seed = 1): number {
+  const T = touches(seed);
+  if (reveal >= 0.9999) return T.length;                 // tout (sans erreur d'arrondi des parts)
+  let lo = 0, hi = T.length;                             // touches triées par instant de passage du pinceau
+  while (lo < hi) {const m = (lo + hi) >> 1; if (T[m].t <= reveal) lo = m + 1; else hi = m;}
+  return lo;
 }
 /** position (0..1) du pinceau sur la toile pour cette progression */
-export function pinceauUV(reveal: number, seed: number): [number, number] {
-  const T = touches(seed), i = Math.min(T.length - 1, posees(reveal));
-  const t = T[i], d = 0.5 * t.l;
-  return [t.x + Math.cos(t.a) * d, t.y + Math.sin(t.a) * d];
-}
+export function pinceauUV(reveal: number, _seed?: number): [number, number] {return chemin(reveal);}
 
 type Echantillon = {w: number; h: number; d: Uint8ClampedArray}[];
 function echantillonner(src: CanvasImageSource): Echantillon {
@@ -97,7 +113,7 @@ export const Peinture: React.FC<{source: CanvasImageSource | null; cle: string; 
       for (let i = 0; i < 260; i++) {x.fillStyle = `rgba(120,95,60,${0.03 + g() * 0.05})`; x.fillRect(g() * S, g() * S, 1 + g() * 3, 1 + g() * 3);}
     }
     if (!s.E) return;
-    const cible = Math.min(T.length, posees(reveal));
+    const cible = Math.min(T.length, posees(reveal, seed));
     x.lineCap = 'round';
     let last = '';
     for (; s.faites < cible; s.faites++) {

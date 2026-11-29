@@ -334,3 +334,15 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   jamais contre un abonnement/like/cadeau (règles TikTok).
 - Galerie : le vrai tableau peint (capturé à l'écran) au lieu de la vignette. Bug corrigé : la dernière touche du
   tableau n'était jamais posée (somme flottante des parts). 132 tests.
+
+## 2026-11-29 (13) — Live : peintre fluide + jeu séparé « La Tour des 10 000 »
+- Retour utilisateur « déplacements bugués, pas fluides » : mesuré à chaque image (requestAnimationFrame) : 421 sauts
+  du pinceau de plus de 60 px en 20 s (jusqu'à 928 px). Causes : deux modèles de bras selon l'état, corps recalé à
+  chaque touche, cible du pinceau qui sautait d'une touche à l'autre (3 236 touches en 5 s). Correction : squelette
+  unique lissé par ressorts, trajectoire de pinceau continue en zigzag, touches ordonnées le long de cette trajectoire,
+  main qui tapote et poignet qui tourne ; calcul des touches pendant l'arrivée (plus de gel au départ). Après : 40 px
+  par image au maximum, aucun saut (mesuré avec l'horloge du peintre). Test de non-régression ajouté. 139 tests.
+- Mini-jeu : tracé plus rapide (60 % du temps) et traits plus épais (lisibles sur téléphone).
+- Nouveau jeu séparé, lançable depuis le menu (6/7/8) ou LANCER-LA-TOUR : chaque « moi » pose une brique nommée, chaque
+  abonné une brique dorée (merci, pas d'avantage), grue des likes, objectif d'abonnés -> toit doré, repères de hauteur,
+  tour gardée d'un live à l'autre. Tests : moteur, intégration (persistance, garde-fous), écran, lanceur.

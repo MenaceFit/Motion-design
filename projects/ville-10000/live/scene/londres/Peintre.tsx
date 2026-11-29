@@ -24,7 +24,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(x));
 
 /** Bras seul (épaule -> main) vers une cible proche ; le pinceau est tenu avec l'angle donné. */
-function ikMain(s: [number, number], t: [number, number], brushDeg: number) {
+function ikMain(s: [number, number], t: [number, number], brushDeg: number, br = BR) {
   let dx = t[0] - s[0], dy = t[1] - s[1];
   let d = Math.hypot(dx, dy);
   const dmax = L1 + L2 - 1, dmin = Math.abs(L1 - L2) + 20;
@@ -35,25 +35,7 @@ function ikMain(s: [number, number], t: [number, number], brushDeg: number) {
   const e: [number, number] = [s[0] + Math.cos(th + a1) * L1, s[1] + Math.sin(th + a1) * L1];  // coude vers l'extérieur
   const hand: [number, number] = [s[0] + dx, s[1] + dy];
   const a = (brushDeg * Math.PI) / 180;
-  const tip: [number, number] = [hand[0] + Math.cos(a) * BR, hand[1] + Math.sin(a) * BR];
-  return {e, hand, tip};
-}
-
-/** Bras en deux segments (avant-bras + pinceau alignés) vers une cible ; le coude plie vers le bas. */
-function ik(s: [number, number], t: [number, number]) {
-  const L2b = L2 + BR;
-  let dx = t[0] - s[0], dy = t[1] - s[1];
-  let d = Math.hypot(dx, dy);
-  const dmax = L1 + L2b - 1, dmin = Math.abs(L2b - L1) + 1;
-  if (d > dmax) {dx *= dmax / d; dy *= dmax / d; d = dmax;}
-  if (d < dmin) {dx *= dmin / d; dy *= dmin / d; d = dmin;}
-  const th = Math.atan2(dy, dx);
-  const a1 = Math.acos(clamp((L1 * L1 + d * d - L2b * L2b) / (2 * L1 * d), -1, 1));
-  const sgn = Math.cos(th) >= 0 ? 1 : -1;     // coude vers le bas
-  const e: [number, number] = [s[0] + Math.cos(th + sgn * a1) * L1, s[1] + Math.sin(th + sgn * a1) * L1];
-  const tip: [number, number] = [s[0] + dx, s[1] + dy];
-  const ux = (tip[0] - e[0]) / L2b, uy = (tip[1] - e[1]) / L2b;
-  const hand: [number, number] = [e[0] + ux * L2, e[1] + uy * L2];
+  const tip: [number, number] = [hand[0] + Math.cos(a) * br, hand[1] + Math.sin(a) * br];
   return {e, hand, tip};
 }
 
@@ -62,31 +44,71 @@ const rot = ([px, py]: [number, number], deg: number): [number, number] => {
   return [px * c - py * s, px * s + py * c];
 };
 
-export function peintrePose({t, etat, k, cible}: PeintreProps) {
-  let x = BASE[0], y = BASE[1], lean = 0;
-  if (etat === 'peinture' && cible) {x += clamp((cible[0] - 640) * 0.55, 0, 190); lean = 3 + 2 * Math.sin(t * 3);}
-  if (etat === 'admire') x -= 30 * ease(k * 4);
-  if (etat === 'fete') y -= 80 * Math.abs(Math.sin(t * 7));
-  return {x, y, lean};
+// ------------------------------------------------------------------ mouvement lissé
+// Chaque image : on calcule la POSE VOULUE (corps, main, angle du pinceau) puis le squelette la rejoint avec des
+// ressorts amortis. Plus aucun saut quand le peintre change d'action ou quand la cible du pinceau bouge vite ;
+// pendant la peinture, la main tapote la toile (petits allers-retours) et le poignet tourne.
+type Ressort = {v: number; vit: number};
+const R0 = (v: number): Ressort => ({v, vit: 0});
+function suivre(r: Ressort, but: number, w: number, dt: number) {
+  const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;        // sous-pas : stable même à 15 images/s
+  for (let i = 0; i < n; i++) {r.vit += (w * w * (but - r.v) - 2 * w * r.vit) * h; r.v += r.vit * h;}
 }
+export type PoseRig = {x: number; y: number; lean: number; e: [number, number]; hand: [number, number]; tip: [number, number]; ang: number};
+const rig = {t: -1, x: R0(BASE[0]), lean: R0(0), hx: R0(168), hy: R0(-430), ang: R0(62), pose: null as PoseRig | null};
+const BRP = 170;                                     // longueur du pinceau
+
+/** pose voulue (repère du corps : pieds à l'origine, y vers le bas) */
+function voulu({t, etat, k, cible}: PeintreProps, bx: number, by: number, lean: number) {
+  const toLocal = (w: [number, number]): [number, number] => rot([w[0] - bx, w[1] - by], -lean);
+  if (etat === 'peinture' && cible) {
+    const ph = t * Math.PI * 2 * 4.2;                                   // tapotements (~4 par seconde)
+    const tl = toLocal(cible);
+    const th = Math.atan2(tl[1] - SHOULDER[1], tl[0] - SHOULDER[0]) * 180 / Math.PI;
+    const ang = clamp(th * 0.75 - 8, -70, 45) + 7 * Math.sin(t * 2 * Math.PI * 1.3);   // le poignet tourne doucement
+    const a = ang * Math.PI / 180, poke = -6 + 9 * Math.sin(ph);
+    const tip: [number, number] = [tl[0] + Math.cos(a) * poke + 4 * Math.sin(ph * 0.5), tl[1] + Math.sin(a) * poke];
+    return {hand: [tip[0] - Math.cos(a) * BRP, tip[1] - Math.sin(a) * BRP] as [number, number], ang, w: 22};
+  }
+  if (etat === 'salut') return {hand: [205 + 12 * Math.sin(t * 8), -770] as [number, number], ang: -45 + 22 * Math.sin(t * 8), w: 10};   // il salue / montre la galerie
+  if (etat === 'admire') return k < 0.55 ? {hand: [44, -628] as [number, number], ang: -35, w: 9}                                        // main au menton
+    : {hand: [150, -700 - 8 * Math.sin(t * 6)] as [number, number], ang: -75, w: 10};                                                 // pouce levé
+  if (etat === 'accueil') return {hand: [180, -720] as [number, number], ang: -70 + 18 * Math.sin(t * 10), w: 10};                      // « à toi ! »
+  if (etat === 'fete') return {hand: [130, -770] as [number, number], ang: -85 + 22 * Math.sin(t * 9), w: 12};
+  return {hand: [168 + 6 * Math.sin(t * 1.3), -430 + 6 * Math.sin(t * 1.7)] as [number, number], ang: 62 + 4 * Math.sin(t * 0.9), w: 7}; // repos
+}
+
+/** avance le squelette jusqu'à l'instant p.t (une seule fois par image) et renvoie la pose lissée */
+export function animer(p: PeintreProps): PoseRig {
+  if (rig.pose && rig.t === p.t) return rig.pose;
+  // pas plus de 1/30 s par image : après un gel de la page, le mouvement reprend au lieu de faire un bond
+  const dt = rig.t < 0 ? 1 / 30 : clamp(p.t - rig.t, 0, 1 / 30);
+  rig.t = p.t;
+  const {t, etat, k, cible} = p;
+  let bx = BASE[0], leanV = 0;
+  if (etat === 'peinture' && cible) {bx += clamp((cible[0] - 640) * 0.55, 0, 190); leanV = 4 + 2 * Math.sin(t * 3);}
+  if (etat === 'admire') bx -= 30 * ease(k * 4);
+  if (etat === 'salut') leanV = -3;
+  suivre(rig.x, bx, 3.2, dt); suivre(rig.lean, leanV, 5, dt);
+  const y = BASE[1] - (etat === 'fete' ? 80 * Math.abs(Math.sin(t * 7)) : 0);
+  const v = voulu(p, rig.x.v, y, rig.lean.v);
+  suivre(rig.hx, v.hand[0], v.w, dt); suivre(rig.hy, v.hand[1], v.w, dt); suivre(rig.ang, v.ang, v.w * 0.9, dt);
+  const arm = ikMain(SHOULDER, [rig.hx.v, rig.hy.v], rig.ang.v, BRP);
+  rig.pose = {x: rig.x.v, y, lean: rig.lean.v, e: arm.e, hand: arm.hand, tip: arm.tip, ang: rig.ang.v};
+  return rig.pose;
+}
+export function peintrePose(p: PeintreProps) {const r = animer(p); return {x: r.x, y: r.y, lean: r.lean};}
 
 export const Peintre: React.FC<PeintreProps> = (p) => {
   const {t, etat, k, cible, couleur} = p;
-  const {x, y, lean} = peintrePose(p);
+  const pose = animer(p);
+  const {x, y, lean} = pose;
   const breath = 1 + 0.012 * Math.sin(t * 2.2);
   const bob = (etat === 'peinture' ? 1.2 * Math.sin(t * 9) : 2.5 * Math.sin(t * Math.PI * 1.6)) + 7 * (p.hoche ?? 0) * Math.sin((p.hoche ?? 0) * Math.PI * 4);
   const blink = (t % 3.7) < 0.12 || (t % 11.3) < 0.1 ? 0.12 : 1;
-  // cible du pinceau en repère local (y vers le haut négatif)
   const toLocal = (w: [number, number]): [number, number] => rot([w[0] - x, w[1] - y], -lean); // repère du corps (penché)
-  let arm: {e: [number, number]; hand: [number, number]; tip: [number, number]};
-  if (etat === 'peinture' && cible) arm = ik(SHOULDER, toLocal([cible[0] + 6 * Math.sin(t * 23), cible[1] + 6 * Math.cos(t * 19)]));
-  else if (etat === 'salut') arm = ik(SHOULDER, toLocal([760 + 40 * Math.sin(t * 8), 700]));          // montre la galerie
-  else if (etat === 'admire') arm = k < 0.55
-    ? ikMain(SHOULDER, [44, -628], -35)                                                              // main au menton, il admire
-    : ikMain(SHOULDER, [150, -700 - 8 * Math.sin(t * 6)], -75);                                       // pouce levé
-  else if (etat === 'accueil') arm = ikMain(SHOULDER, [180, -720], -70 + 18 * Math.sin(t * 10));      // pinceau levé : « à toi ! »
-  else if (etat === 'fete') arm = ikMain(SHOULDER, [130, -760], -85 + 20 * Math.sin(t * 9));
-  else arm = ikMain(SHOULDER, [168 + 6 * Math.sin(t * 1.3), -430 + 6 * Math.sin(t * 1.7)], 62);      // repos : pinceau baissé
+  const arm = {e: pose.e, hand: pose.hand, tip: pose.tip};
+  void k;
   // regard
   const head: [number, number] = [0, -690];
   const look = p.regard ? toLocal(p.regard) : etat === 'peinture' && cible ? toLocal(cible) : etat === 'salut' ? toLocal([760, 700]) : [head[0] + 30, head[1] + 400];
@@ -162,7 +184,10 @@ export const Peintre: React.FC<PeintreProps> = (p) => {
           <line x1={arm.e[0]} y1={arm.e[1]} x2={arm.hand[0]} y2={arm.hand[1]} stroke="#d99a1e" strokeWidth={36} strokeLinecap="round" />
           <line x1={arm.hand[0]} y1={arm.hand[1]} x2={arm.tip[0]} y2={arm.tip[1]} stroke="#8b5a2b" strokeWidth={9} strokeLinecap="round" />
           <circle cx={arm.tip[0]} cy={arm.tip[1]} r={10} fill={couleur} stroke="#2a2440" strokeWidth={2} data-testid="pinceau" />
+          {/* main : paume + pouce qui suit l'angle du pinceau (on voit le poignet tourner) */}
           <circle cx={arm.hand[0]} cy={arm.hand[1]} r={20} fill="#f1c7a1" />
+          <circle cx={arm.hand[0] + Math.cos((pose.ang - 70) * Math.PI / 180) * 16} cy={arm.hand[1] + Math.sin((pose.ang - 70) * Math.PI / 180) * 16} r={9} fill="#e8b48f" />
+          <path d={`M${arm.hand[0] - 14} ${arm.hand[1] + 6} q 14 10 28 0`} stroke="#d49a76" strokeWidth={3} fill="none" />
         </g>
       </g>
     </g>
@@ -171,11 +196,6 @@ export const Peintre: React.FC<PeintreProps> = (p) => {
 
 /** Position du bout du pinceau dans le cadre 1080×1920 (pour les tests et les effets). */
 export function pinceauMonde(p: PeintreProps): [number, number] {
-  const {x, y, lean} = peintrePose(p);
-  if (p.etat === 'peinture' && p.cible) {
-    const arm = ik(SHOULDER, rot([p.cible[0] - x, p.cible[1] - y], -lean));
-    const w = rot(arm.tip, lean);
-    return [w[0] + x, w[1] + y];
-  }
-  return [x, y];
+  const r = animer(p), w = rot(r.tip, r.lean);
+  return [w[0] + r.x, w[1] + r.y];
 }

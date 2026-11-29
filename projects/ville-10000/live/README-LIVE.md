@@ -1,5 +1,10 @@
 # Live « Le peintre de Londres » — mode d'emploi
 
+**Mouvements du peintre (refaits)** : un seul squelette lissé par des ressorts : plus de sauts quand il change
+d'action, le pinceau balaie la toile en zigzag là où la peinture apparaît, la main tapote la toile et le poignet
+tourne. Mesuré à chaque image : avant, 421 sauts de plus de 60 px en 20 s (jusqu'à 928 px) ; maintenant 40 px par image au
+maximum, aucun saut (test automatique).
+
 **Le principe** : les spectateurs écrivent **« moi »** (ou « me ») dans le chat, et les **nouveaux abonnés** du live
 entrent aussi dans la file d'attente. Quand vient son tour, le peintre (devant Big Ben) **peint sa photo de profil** sur
 la toile du chevalet, **en étapes** : croquis à l'encre, aplats noir et blanc, **couleurs vives**, puis un liseré blanc
@@ -65,7 +70,24 @@ Ancien décor : la Grande Place en 3D avec le robot graffeur, en ajoutant `?deco
 En ligne de commande : `npm ci --omit=dev` (le live seul), puis `npm run lancer`, `npm run live:sim`, `npm run live`,
 `npm run live:check`. Vidéos d'épisodes, reconstruction de la scène, tests navigateur : `npm ci` (complet, ~500 Mo).
 
-## Mini-jeu « Devine le dessin » (nouveau)
+## Autre jeu, à part : « La Tour des 10 000 » 🧱
+Lancement : **menu du lanceur, choix 6 (répétition), 7 (live + lien https) ou 8 (live)**, ou double-clic sur
+**LANCER-LA-TOUR** (même installation, menu 1 à 5 de la tour). Le lien pour LIVE Studio fonctionne pareil (1080 × 1920).
+- **Chaque spectateur qui écrit « moi »** (ou « moi stp », « mi »…) pose **sa brique avec son nom** : elle pend à la
+  grue au sommet, tombe, se pose avec un petit choc et de la poussière. Une brique par personne et par live.
+- **Chaque nouvel abonné** pose une **brique dorée** (ou sa brique devient dorée s'il en avait déjà une) : bandeau
+  « ❤️ MERCI pseudo ! », feu d'artifice. C'est un merci visible : tout le monde peut jouer sans s'abonner.
+- **Les likes font avancer la grue** : tous les 300 likes, un étage bonus collectif. Beaucoup de likes : la tour se balance.
+- **Objectif d'abonnés du live** (comme l'objectif natif de TikTok) : atteint → **toit doré** et feu d'artifice.
+- **Repères de hauteur** (3 m par brique) : Tower Bridge, Big Ben, le London Eye, The Shard, la tour Eiffel… jusqu'à
+  **10 000 briques = la stratosphère**. À chaque repère franchi : grand bandeau et feu d'artifice.
+- **La tour est gardée d'un live à l'autre** (`data/tour.json`) : les gens reviennent voir leur brique et la tour
+  monter — c'est ce qui donne envie de s'abonner (« abonne-toi pour voir la tour grandir à chaque live »).
+- Quand c'est calme : **visite de la tour** (la caméra descend jusqu'au pied et remonte).
+- Régie : « Ajouter à la main » pose une brique ; le journal affiche chaque brique ; la répétition n'écrit jamais
+  dans la vraie tour (`out/live-sim/tour.json`).
+
+## Mini-jeu « Devine le dessin » (dans le live du peintre)
 Entre deux portraits, le peintre **dessine un objet trait par trait** sur la toile (27 dessins originaux : parapluie,
 Big Ben, bus, chat, couronne, fusée…). Les spectateurs **écrivent leur réponse dans le chat** : le premier qui trouve
 gagne **3, 2 ou 1 point** selon sa rapidité, bandeau « 🏆 pseudo A TROUVÉ ! », feu d'artifice, cloche, et il entre au

@@ -9,7 +9,7 @@ import {ZONE} from './Panneaux';
 
 export type MancheEtat = NonNullable<NonNullable<LiveState['devine']>['manche']>;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-export const PART_DESSIN = 0.72;    // le dessin est fini à 72 % du temps (la fin de manche sert aux derniers indices)
+export const PART_DESSIN = 0.6;     // le dessin est fini à 60 % du temps (la fin de manche sert aux derniers indices)
 
 /** horloge locale de la manche (lisse entre deux états du serveur) */
 export function useManche(state: LiveState | null) {
@@ -46,7 +46,7 @@ export const DessinDevine: React.FC<{m: MancheEtat; k: number; T: {x: number; y:
         {d.traits.map((tr, i) => {
           const loc = clamp((k - tr.a) / Math.max(1e-6, tr.b - tr.a));
           if (loc <= 0) return null;
-          return <polyline key={i} points={tr.p.map((p) => p.join(',')).join(' ')} fill="none" stroke="#1d1832" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"
+          return <polyline key={i} points={tr.p.map((p) => p.join(',')).join(' ')} fill="none" stroke="#1d1832" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round"
             strokeDasharray={`${tr.l} ${tr.l + 1}`} strokeDashoffset={tr.l * (1 - loc)} />;
         })}
       </g>

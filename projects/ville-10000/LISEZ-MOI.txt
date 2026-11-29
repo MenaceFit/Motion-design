@@ -77,3 +77,7 @@ et mets Largeur 1080, Hauteur 1920. L'image est alors en 9:16, nette, sans rien 
 MINI-JEU "DEVINE LE DESSIN" : entre deux portraits, le peintre dessine un objet ; le premier qui ecrit
 la bonne reponse dans le chat gagne des points (classement "Champions du live"). Dans la regie : boutons
 Portraits / Alterner / Jeu seulement, "Nouvelle manche", et la reponse affichee pour toi seul.
+
+NOUVEAU JEU A PART : "LA TOUR DES 10 000" - menu du lanceur, choix 6 (repetition), 7 (live + lien https)
+ou 8 (live), ou double-clic sur LANCER-LA-TOUR. Chaque spectateur qui ecrit "moi" pose sa brique avec son nom,
+chaque nouvel abonne une brique doree ; la tour est gardee d'un live a l'autre (data/tour.json).

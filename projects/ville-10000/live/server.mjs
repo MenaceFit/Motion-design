@@ -22,6 +22,7 @@ import {loadConfig} from './core/config.mjs';
 import {LiveSession} from './core/session.mjs';
 import {Vote} from './core/vote.mjs';
 import {Devine} from './core/devine.mjs';
+import {Tour} from './core/tour.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -33,6 +34,8 @@ const TEST = flag('test-mode');
 const CFG = loadConfig({liveDir: path.join(ROOT, 'live'), argv, env: process.env, useFiles: !TEST});
 for (const [k, v] of Object.entries(CFG.env)) if (!process.env[k]) process.env[k] = v;
 const PORT = CFG.settings.port;
+// jeu affiché : « peintre » (portraits, défaut) ou « tour » (La Tour des 10 000, jeu séparé : --scene tour)
+const SCENE = ['peintre', 'tour'].includes(arg('scene')) ? arg('scene') : 'peintre';
 const HOST = arg('host', '127.0.0.1'); // régie sans mot de passe : local par défaut
 const TIKTOK_USER = CFG.settings.tiktok || null;
 const RYTHME = arg('rythme', CFG.settings.rythme === 'auto' ? null : CFG.settings.rythme);
@@ -44,6 +47,11 @@ const REGISTRY = SIM ? path.join(ROOT, 'out/live-sim/residents.json')
 if ((SIM || TEST) && path.resolve(REGISTRY) === path.resolve(ROOT, 'data/residents.json')) throw new Error('simulation/test interdits sur data/residents.json');
 // une répétition repart toujours d'une place vide (les faux abonnés d'une répétition précédente ne reviennent pas)
 if (SIM && !flag('reprise')) for (const f of ['residents.json', 'residents.json.journal', 'rejected.json']) fs.rmSync(path.join(path.dirname(REGISTRY), f), {force: true});
+// la tour : gardée d'un live à l'autre ; une répétition ou un test ne touche JAMAIS à la vraie tour
+const TOUR_FILE = SIM ? path.join(ROOT, 'out/live-sim/tour.json') : TEST ? path.resolve(ROOT, arg('tour-fichier', `out/live-test/tour-${process.pid}.json`))
+  : path.join(ROOT, 'data/tour.json');
+if ((SIM || TEST) && path.resolve(TOUR_FILE) === path.resolve(ROOT, 'data/tour.json')) throw new Error('simulation/test interdits sur data/tour.json');
+if (SIM && SCENE === 'tour' && !flag('reprise')) fs.rmSync(TOUR_FILE, {force: true});
 const REJECTED = path.join(path.dirname(REGISTRY), (SIM || TEST) ? 'rejected.json' : 'rejected-live.json');
 const MODEL = process.env.GRAFFEUR_MODEL || DEFAULT_MODEL;
 const claude = hasClaudeKey() && process.env.GRAFFEUR !== 'local' ? makeClient(process.env.ANTHROPIC_BASE_URL ? {baseURL: process.env.ANTHROPIC_BASE_URL} : {}) : null;
@@ -95,7 +103,7 @@ async function addToAlbum(n, pseudo, png) {
 // vote du chat (couleur de l'atelier) : toutes les voteMinutes (0 = jamais tout seul), ou depuis la régie
 const vote = new Vote();
 let ambiance = null, lastVoteEnd = Date.now();
-const VOTE_EVERY = (CFG.settings.voteMinutes ?? 5) * 60000;
+const VOTE_EVERY = SCENE === 'tour' ? 0 : (CFG.settings.voteMinutes ?? 5) * 60000;
 function startVote() {
   if (vote.actif) return;
   const s = vote.start(Number(arg('vote-secondes', 45)) * 1000, ambiance?.mot ?? null);
@@ -117,7 +125,7 @@ let recordSpectateurs = 0, lastRecord = 0;
 // devineToutesLes portraits) | devine (manches en continu, les portraits attendent)
 const devine = new Devine({dureeMs: Number(arg('devine-secondes', 45)) * 1000, pauseMs: Number(arg('devine-pause', 7)) * 1000});
 // les tests automatiques ne lancent jamais de manche toute seule (sauf --jeu) : leurs files vides restent vides
-let jeu = arg('jeu', TEST ? 'portraits' : CFG.settings.jeu), portraitsDepuisManche = 0, mancheDemandee = false, libreDepuis = null, lastProche = 0;
+let jeu = SCENE === 'tour' ? 'portraits' : arg('jeu', TEST ? 'portraits' : CFG.settings.jeu), portraitsDepuisManche = 0, mancheDemandee = false, libreDepuis = null, lastProche = 0;
 const DEVINE_TOUS = Number(arg('devine-tous', CFG.settings.devineToutesLes));
 const ATTENTE_LIBRE = Number(arg('devine-attente', 6)) * 1000;
 function startManche(raison) {
@@ -156,7 +164,7 @@ const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseu
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
-    total: registry.size, goal: GOAL, voix: voixOn, jeu, devine: devine.snapshot(), album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
+    scene: SCENE, tour: tour?.snapshot() ?? null, total: registry.size, goal: GOAL, voix: voixOn, jeu, devine: devine.snapshot(), album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
     // les 60 premiers suffisent à l'écran et à la régie (un état léger, même avec 1 000 personnes en attente)
     queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})), queueTotal: q.waiting.length,
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
@@ -317,6 +325,45 @@ const handlers = {
   },
   activity: () => {S.lastActivity = Date.now();},
 };
+// ------------------------------------------------------------------ La Tour des 10 000 (jeu séparé)
+const tour = SCENE === 'tour' ? new Tour({fichier: TOUR_FILE, palierLikes: Number(arg('palier-grue', 300))}) : null;
+function poserBrique(u, type) {
+  const raw = u?.nickname || u?.uniqueId || '';
+  let {display, reason} = cleanPseudo(raw);
+  if (!display && u?.uniqueId) ({display, reason} = cleanPseudo(u.uniqueId));
+  if (!display) return {ok: false, reason};
+  const bad = moderate(display) ?? moderate(u?.uniqueId ?? '');
+  if (bad) {log(`✗ brique refusée : ${display} — ${bad}`); return {ok: false, reason: bad};}
+  const r = tour.ajouter({pseudo: display, id: u?.tiktokId ?? u?.uniqueId ?? display, type});
+  if (r.deja) return {ok: false, reason: 'déjà posée pendant ce live', n: r.bloc.n};
+  if (r.dore) {log(`✨ brique n°${r.bloc.n} de ${display} devient dorée (abonnement)`); broadcast({type: 'tour-dore', bloc: r.bloc});}
+  else {
+    log(`🧱 brique n°${r.bloc.n} : ${display}${type === 'abonne' ? ' (abonné, dorée)' : ''} — ${tour.hauteur} m`);
+    broadcast({type: 'tour-bloc', bloc: r.bloc, hauteur: tour.hauteur, repere: r.repere});
+    if (r.repere) log(`🎉 la tour dépasse ${r.repere.nom} (${r.repere.m} m) !`);
+  }
+  pushState();
+  return {ok: true, n: r.bloc.n};
+}
+if (tour) {
+  setInterval(() => {try {tour.save();} catch (e) {log(`⚠ tour non enregistrée : ${e?.message ?? e}`);}}, 3000).unref();
+  handlers.follow = (u) => {
+    const g = session.follow(u.tiktokId ?? null);
+    const r = poserBrique(u, 'abonne');
+    {const {display} = cleanPseudo(u?.nickname || u?.uniqueId || ''); if (display && !moderate(display)) broadcast({type: 'abonne', pseudo: display});}
+    if (g) celebrate(g);
+    pushState();
+    return r;
+  };
+  handlers.chatCommand = (u, cmd) => (cmd.cmd === 'moi' ? poserBrique(u, 'chat') : null);
+  handlers.tour = true;   // la répétition envoie aussi des « moi » du chat
+  const like0 = handlers.like;
+  handlers.like = (n) => {
+    like0(n);
+    for (const r of tour.like(n)) {log(`🏗 la grue pose un étage bonus (${r.bloc.pseudo})`); broadcast({type: 'tour-bloc', bloc: r.bloc, hauteur: tour.hauteur, repere: r.repere});}
+  };
+  log(`🧱 La Tour des 10 000 : ${tour.blocs.length} briques (${tour.hauteur} m), live n°${tour.lives}`);
+}
 let replay = null;
 if (SIM) (await import('./sources/simulate.mjs')).simulate(handlers, {rate: Number(arg('rate', 6))});
 else if (TEST) replay = (await import('./sources/tiktok.mjs')).replaySource(handlers);
@@ -326,7 +373,8 @@ else if (TIKTOK_USER && !flag('no-tiktok')) (await import('./sources/tiktok.mjs'
 // ------------------------------------------------------------------ régie
 function command(m) {
   switch (m?.cmd) {
-    case 'add': if (m.pseudo) return enter({nickname: String(m.pseudo).slice(0, 60), texte: String(m.texte ?? '').slice(0, 80), via: 'manuel'}); break;
+    case 'add': if (m.pseudo && tour) return poserBrique({nickname: String(m.pseudo).slice(0, 60)}, 'chat');
+      if (m.pseudo) return enter({nickname: String(m.pseudo).slice(0, 60), texte: String(m.texte ?? '').slice(0, 80), via: 'manuel'}); break;
     case 'pause': queue.paused ? queue.resume() : queue.pause(); log(queue.paused ? '⏸ pause' : '▶ reprise'); break;
     case 'skip': queue.skip(); break;
     case 'erase': if (queue.eraseNow()) {if (queue.current) gallery.delete(queue.current.item.n); log('🧽 effacement immédiat demandé par la régie (pas sur la corde)');} break;
@@ -339,6 +387,7 @@ function command(m) {
     case 'dire': if (/^[a-z]{2,12}$/.test(String(m.categorie ?? ''))) broadcast({type: 'dire', categorie: m.categorie}); break;
     case 'objectif': if (session.setObjectif(m.value)) log(`🎯 objectif du live : ${session.objectif} abonnés`); break;
     case 'objectifLikes': if (session.setObjectifLikes(m.value)) log(`❤️ objectif de likes : ${session.likesObjectif}`); break;
+    case 'brique': if (tour && tour.retirer(m.n)) log(`⛔ brique n°${m.n} retirée`); break;
     case 'ban': {
       const r = registry.find((x) => x.n === Number(m.n));
       if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); peintures.delete(r.n); gallery.delete(r.n); album.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
@@ -369,7 +418,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, {ok: true, pid: process.pid, mode: S.mode, connected: S.connected, graffeur: graffeurMode, enFile: q.waiting.length, enCours: q.current?.item.n ?? null,
       phase: q.current?.phase ?? null, habitants: registry.size, portraitsEnMemoire: portraits.size, clients: clients.size, liveFollows: session.abonnes,
       session: session.snapshot(), ecrans: ecrans(), port: PORT, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null,
-      galerie: gallery.size, album: album.size, voix: voixOn, commentaires: S.comments, partages: S.shares, votes: S.votes, ambiance: ambiance?.mot ?? null, jeu, manches: devine.nb, trouvailles: S.trouvailles, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
+      galerie: gallery.size, album: album.size, voix: voixOn, commentaires: S.comments, partages: S.shares, votes: S.votes, ambiance: ambiance?.mot ?? null, scene: SCENE, briques: tour?.blocs.length ?? null, jeu, manches: devine.nb, trouvailles: S.trouvailles, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
   }
   const pj = url.match(/^\/portrait\/(\d+)-p\.jpg$/);
   if (pj) {
@@ -417,7 +466,13 @@ const server = http.createServer(async (req, res) => {
   if (url.startsWith('/audio/')) {const f = path.join(ROOT, path.normalize(url)); return serveFile(res, inside(path.join(ROOT, 'audio'), f) ? f : null);}
   if (!fs.existsSync(DIST)) {res.writeHead(500, {'content-type': 'text/plain; charset=utf-8'}); return res.end('Scène non construite : lance « npm run live:build ».');}
   const f = path.join(DIST, path.normalize(url === '/' ? '/index.html' : url));
-  return serveFile(res, inside(DIST, f) && fs.existsSync(f) ? f : path.join(DIST, 'index.html'));
+  const cible = inside(DIST, f) && fs.existsSync(f) && !fs.statSync(f).isDirectory() ? f : path.join(DIST, 'index.html');
+  if (SCENE !== 'peintre' && cible === path.join(DIST, 'index.html')) {
+    // la page indique à la scène quel jeu afficher (le lien LIVE Studio reste le même : « / »)
+    res.writeHead(200, {'content-type': MIME['.html'], 'cache-control': 'no-cache'});
+    return res.end(fs.readFileSync(cible, 'utf8').replace('<head>', `<head><script>window.__SCENE=${JSON.stringify(SCENE)}</script>`));
+  }
+  return serveFile(res, cible);
 });
 // erreur au démarrage (port occupé…) : message clair et arrêt. Branché AVANT le serveur WebSocket, qui relaie aussi
 // l'erreur : sans gestionnaire de son côté, l'exception partait dans uncaughtException et le serveur restait à moitié vivant.
@@ -478,7 +533,7 @@ setInterval(() => pushState(), 1000); // re-synchronisation régulière des horl
 // bilan chiffré du live (aucune donnée personnelle), pour suivre la progression vers 10 000
 function writeBilan() {
   if (SIM || TEST || (!session.abonnes && !session.peints)) return null;
-  const b = {...session.bilan(), habitantsTotal: registry.size, likes: S.likes, cadeaux: S.gifts, commentaires: S.comments, partages: S.shares, manchesDevine: devine.nb, trouvailles: S.trouvailles, mode: S.mode};
+  const b = {...session.bilan(), habitantsTotal: registry.size, likes: S.likes, cadeaux: S.gifts, commentaires: S.comments, partages: S.shares, manchesDevine: devine.nb, ...(tour ? {tourBriques: tour.blocs.length, tourHauteurM: tour.hauteur, briquesPoseesCeLive: tour.posesCeLive} : {}), trouvailles: S.trouvailles, mode: S.mode};
   const dir = path.join(ROOT, 'out/lives');
   fs.mkdirSync(dir, {recursive: true});
   const f = path.join(dir, `bilan-${b.debut.slice(0, 16).replace(/[:T]/g, '-')}.json`);
@@ -489,6 +544,7 @@ let stopping = false;
 const shutdown = () => {
   if (stopping) return; stopping = true;
   registry.flush();
+  try {tour?.save();} catch {}
   try {
     const r = writeBilan();
     if (r) log(`Bilan : ${r.b.abonnesPendantLeLive} abonnés pendant ce live, ${r.b.peints} portraits peints, ${r.b.habitantsTotal} habitants (${path.relative(ROOT, r.f)})`);
@@ -500,7 +556,7 @@ process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
 process.on('SIGHUP', shutdown); // fenêtre du terminal fermée (Windows : bouton X)
 if (process.platform === 'win32') process.on('SIGBREAK', shutdown);
 server.listen(PORT, HOST, () => {
-  log(`La Grande Place — ${S.mode} — graffeur : ${graffeurMode} — objectif du live : ${session.objectif} abonnés`);
+  log(`${SCENE === 'tour' ? 'La Tour des 10 000' : 'Le peintre de Londres'} — ${S.mode} — graffeur : ${graffeurMode} — objectif du live : ${session.objectif} abonnés`);
   log(`Scène : http://localhost:${PORT}/   Régie : http://localhost:${PORT}/control?cle=${CLE}   Registre : ${path.relative(ROOT, REGISTRY)}`);
   if (process.send) process.send({ready: true, port: PORT, cle: CLE});
 });

@@ -82,7 +82,7 @@ test('lanceur Mac/Linux : disque plein pendant npm -> message clair, fichiers à
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /disque s'est rempli pendant l'installation/);
   assert.ok(!fs.existsSync(path.join(c.d, 'node_modules')) && !fs.existsSync(path.join(c.d, '.npm-cache')), 'nettoyé');
-  assert.doesNotMatch(r.stdout, /LA GRANDE PLACE/, 'ne lance pas le live sur une installation cassée');
+  assert.doesNotMatch(r.stdout, /PEINTRE DE LONDRES/, 'ne lance pas le live sur une installation cassée');
 });
 
 test('lanceur Mac/Linux : autre échec de npm (internet coupé) -> journal affiché, arrêt ; npm « réussi » mais incomplet -> arrêt', {skip: process.platform === 'win32'}, () => {

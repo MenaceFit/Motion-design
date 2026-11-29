@@ -7,7 +7,7 @@ import {monogram, inviteTextures} from '../Mural';
 import {sound} from '../sound';
 import {Decor} from './Decor';
 import {Peintre, pinceauMonde, type PeintreEtat} from './Peintre';
-import {Peinture, pinceauUV, posees, PAPIER} from './Peinture';
+import {Peinture, pinceauUV, posees, touches, PAPIER} from './Peinture';
 import '@fontsource/caveat/700.css';
 import {Enseigne, BarreLikes, PanneauFile, Galerie, Plaque, Bulle, ZONE} from './Panneaux';
 import {Feux, lancerFeux, feuxActifs} from './Feux';
@@ -198,6 +198,9 @@ export const LondresApp: React.FC = () => {
     else {etat = 'admire'; ek = 0.6;}
   }
   const seed = (it?.n ?? 1) * 13 + (isDemo ? 7 : 0);
+  // l'ordre des touches se calcule PENDANT l'arrivée du peintre (et pour le suivant), pas à la 1re image de peinture
+  const prepares = useRef(new Set<number>());
+  for (const sd of [seed, ...(next ? [next.n * 13] : [])]) if (!prepares.current.has(sd)) {prepares.current.add(sd); setTimeout(() => touches(sd), 0); if (prepares.current.size > 30) prepares.current.clear();}
   const uv = etat === 'peinture' && !signe && !jeuActif ? pinceauUV(reveal, seed) : null;
   const plume: [number, number] = [T.x + 30 + ecrit * (T.size - 60), T.y + T.size + 36 + 8 * Math.sin(t * 30)];
   const cible: [number, number] | null = jeuActif && etat === 'peinture' ? crayon(dv.m!.d, dv.k, T) : signe ? plume : uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
@@ -226,11 +229,11 @@ export const LondresApp: React.FC = () => {
 
   // point d'observation pour les tests automatiques (même contrat que la scène 3D)
   window.__live = {decor: 'londres', online, phase: realActive ? ph?.phase : 'attente', k: realActive ? ph?.k ?? 0 : 0, n: realActive ? it?.n : null,
-    reveal: realActive ? reveal : 0, erase: realActive ? erase : 0, tagReveal: realActive ? tagReveal : 0, glow, atlas, photo, ecrit, touches: active ? posees(reveal) : 0,
+    reveal: realActive ? reveal : 0, erase: realActive ? erase : 0, tagReveal: realActive ? tagReveal : 0, glow, atlas, photo, ecrit, touches: active ? posees(reveal, seed) : 0,
     demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: photo,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
-    peintre: {etat, pinceau: tip, parle: peintreProps.parle}, devine: dv.m ? {id: dv.m.id, etat: dv.m.etat, k: dv.k, masque: dv.m.masque, d: dv.m.d} : null, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
+    peintre: {etat, pinceau: tip, parle: peintreProps.parle, t}, devine: dv.m ? {id: dv.m.id, etat: dv.m.etat, k: dv.k, masque: dv.m.masque, d: dv.m.d} : null, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
   return (
