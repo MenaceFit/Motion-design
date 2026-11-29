@@ -26,6 +26,18 @@ au suivant. Pour choisir l'apparence de son petit personnage : `moi DJ violet`.
   live avec les pseudos) qui s'affiche tout seul quand c'est calme (toutes les ~3 min) ou depuis la régie. Sur ton
   ordinateur, la page **http://localhost:8787/album** les montre tous (clic droit → enregistrer pour en garder un).
   Les croquis restent **en mémoire** pendant le live et ne sont jamais écrits sur le disque ;
+- **engagement (classement du live)** — tout en restant dans les règles TikTok (rien n'est promis en échange d'un
+  abonnement, d'un like, d'un partage ou d'un cadeau : on invite et on remercie) :
+  - **vote du chat** toutes les 5 min (`"voteMinutes"`, 0 = seulement depuis la régie) : « écris VERT ou ROUGE »,
+    barres en direct pendant 45 s, la couleur gagnante habille l'atelier (cadre et lumière de la toile). Fait écrire
+    beaucoup de commentaires, un signal fort pour TikTok ;
+  - **partage** : colombes qui traversent le ciel + « MERCI pseudo POUR LE PARTAGE ! » + compteur 🔁 ;
+  - **nouvel abonné** : petite étiquette « ❤️ pseudo rejoint l'atelier » et un merci du peintre ;
+  - **« moi »** : « 🎨 pseudo : 3e · ~30 s » — chacun voit sa place et son attente, donc reste regarder (temps de visionnage) ;
+  - **record de spectateurs** du live : grand « 👀 RECORD ! », cloche et feu d'artifice ;
+  - **bandeau d'appels** en rotation : écrire « moi », s'abonner pour ne rater aucun live, partager à un ami, vote à venir ;
+  - 14 nouvelles répliques (partage, abonné, vote, résultat, record, place) : affichées dans la bulle tant que tu n'as
+    pas généré leur audio (texte à coller en bas de `voix/peintre/SCRIPT-ELEVENLABS.md`) ;
 - **likes** : feu d'artifice à **chaque** palier (500, 1 000, 1 500… avec `"objectifLikes": 500`) ;
 - quand personne n'attend, le peintre peint une **invitation** (« TON PORTRAIT ICI ? »), sans jamais créer de faux
   habitant, et un vrai spectateur passe aussitôt devant.
@@ -105,6 +117,7 @@ public existe). Ouvre-la toujours depuis le lanceur ou l'adresse qu'il affiche.
 | Objectif −5 / +5 · Likes ÷2 / ×2 | ajuste l'objectif d'abonnés et l'objectif de likes en direct |
 | 🗣 Voix : active / coupée | coupe ou remet la voix du peintre (ou `"voix": false` dans `reglages.json`) |
 | Faire dire : 👋 🎨 ✨ 🎁 🎆 ✏️ | le peintre dit tout de suite une réplique de cette catégorie (pour relancer le chat) |
+| 🗳 Lancer un vote | vote de couleur tout de suite (45 s) ; compteurs commentaires · partages · votes à côté |
 | 📚 Montrer l'album · voir l'album ici | affiche l'album à l'écran du live · ouvre la page de tous les croquis |
 | 🔗 lien · 👀 spectateurs · Écran | lien https à coller dans LIVE Studio ; spectateurs ; fluidité et taille réelle de la capture |
 

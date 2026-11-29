@@ -45,20 +45,82 @@ export const Album: React.FC<{items: AlbumItem[]; total: number; age: number; du
   );
 };
 
-/** Réactions aux commentaires : le pseudo monte dans une petite bulle (jamais le texte du commentaire). */
-export const Reactions: React.FC<{items: {pseudo: string; age: number; i: number}[]}> = ({items}) => (
+/** Petites annonces qui montent (commentaire, place dans la file, nouvel abonné). Jamais le texte d'un commentaire. */
+export type Annonce = {texte: string; fond: string; bord: string; encre: string; age: number; i: number; testid: string};
+export const Reactions: React.FC<{items: Annonce[]}> = ({items}) => (
   <>
-    {items.map(({pseudo, age, i}) => {
-      const k = age / 3;
+    {items.map(({texte, fond, bord, encre, age, i, testid}, j) => {
+      const k = age / 3.2;
       const op = Math.min(1, age / 0.25) * Math.min(1, (1 - k) / 0.3);
       return (
-        <div key={i} data-testid="reaction" style={{position: 'absolute', left: 36 + (i % 3) * 18, top: 1210 - k * 300, opacity: op, zIndex: 15,
+        <div key={i} data-testid={testid} style={{position: 'absolute', left: 36 + (j % 3) * 18, top: 1210 - k * 320, opacity: op, zIndex: 15,
           transform: `scale(${Math.min(1, 0.5 + age * 3)}) rotate(${Math.sin(age * 4 + i) * 4}deg)`, transformOrigin: 'left center',
-          background: '#fff', borderRadius: 22, padding: '8px 18px', boxShadow: '0 6px 16px rgba(0,0,0,0.3)', border: '4px solid #3a2b6b',
-          fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: '#3a2b6b', whiteSpace: 'nowrap'}}>
-          💬 {[...pseudo].slice(0, 16).join('')} <span style={{color: '#c8323a'}}>✎</span>
+          background: fond, borderRadius: 22, padding: '8px 18px', boxShadow: '0 6px 16px rgba(0,0,0,0.3)', border: `4px solid ${bord}`,
+          fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: encre, whiteSpace: 'nowrap'}}>
+          {texte}
         </div>
       );
     })}
   </>
 );
+
+/** Vote du chat : deux couleurs, barres en direct, compte à rebours. Posé sur le panneau de la file pendant 45 s. */
+export const PanneauVote: React.FC<{vote: {options: {mot: string; couleur: string}[]; compte: Record<string, number>; resteS: number; dureeS: number}; t: number}> = ({vote, t}) => {
+  const tot = Math.max(1, vote.options.reduce((a, o) => a + (vote.compte[o.mot] ?? 0), 0));
+  return (
+    <div data-testid="vote" style={{position: 'absolute', left: 300, top: 400, width: 760, height: 264, zIndex: 25, borderRadius: 26, boxSizing: 'border-box',
+      background: 'rgba(18,14,44,0.94)', border: '6px solid #ffc83d', padding: '16px 26px', color: '#fff', fontFamily: 'system-ui, sans-serif',
+      boxShadow: `0 0 ${30 + 14 * Math.sin(t * 4)}px rgba(255,200,61,0.6)`}}>
+      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline'}}>
+        <div style={{fontFamily: '"Archivo Black", sans-serif', fontSize: 34}}>🗳 LE CHAT CHOISIT LA COULEUR</div>
+        <div data-testid="vote-reste" style={{fontFamily: '"Archivo Black", sans-serif', fontSize: 34, color: vote.resteS <= 10 ? '#ff6b6b' : '#ffc83d'}}>{vote.resteS} s</div>
+      </div>
+      <div style={{fontSize: 24, opacity: 0.9, margin: '4px 0 12px'}}>Écris {vote.options.map((o) => <b key={o.mot} style={{color: o.couleur}}>{o.mot}</b>).reduce((a: React.ReactNode[], b, i) => (i ? [...a, ' ou ', b] : [b]), [])} dans le chat</div>
+      {vote.options.map((o) => {
+        const n = vote.compte[o.mot] ?? 0, p = n / tot;
+        return (
+          <div key={o.mot} style={{display: 'flex', alignItems: 'center', gap: 14, marginTop: 10}}>
+            <div style={{width: 130, fontFamily: '"Archivo Black", sans-serif', fontSize: 30, color: o.couleur}}>{o.mot}</div>
+            <div style={{flex: 1, height: 34, background: 'rgba(255,255,255,0.12)', borderRadius: 17, overflow: 'hidden'}}>
+              <div style={{width: `${Math.max(4, p * 100)}%`, height: '100%', background: o.couleur, borderRadius: 17, transition: 'width 0.4s'}} />
+            </div>
+            <div data-testid="vote-compte" style={{width: 60, textAlign: 'right', fontWeight: 900, fontSize: 28}}>{n}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/** Avions de papier qui traversent le ciel (partage du live) + bandeau de remerciement. */
+export const Partage: React.FC<{pseudo: string; age: number}> = ({pseudo, age}) => {
+  const k = age / 3.5, op = Math.min(1, age / 0.3) * Math.min(1, (1 - k) / 0.25);
+  return (
+    <>
+      {[0, 1, 2].map((j) => {
+        const x = -120 + (k * 1.25 - j * 0.12) * 1400, y = 520 + j * 70 - Math.sin(k * 6 + j) * 40 - k * 120;
+        return <div key={j} style={{position: 'absolute', left: x, top: y, fontSize: 64 - j * 10, transform: `rotate(${-12 + 8 * Math.sin(k * 8 + j)}deg)`, zIndex: 18}}>🕊️</div>;
+      })}
+      <div data-testid="partage" style={{position: 'absolute', left: 0, right: 0, top: 1150, textAlign: 'center', zIndex: 19, opacity: op}}>
+        <span style={{display: 'inline-block', background: '#ffc83d', color: '#1d1832', borderRadius: 30, padding: '12px 30px', border: '5px solid #1d1832',
+          fontFamily: '"Archivo Black", sans-serif', fontSize: 34, transform: `scale(${Math.min(1, 0.6 + age * 2)})`}}>
+          🔁 MERCI {pseudo ? [...pseudo].slice(0, 14).join('').toUpperCase() + ' ' : ''}POUR LE PARTAGE !
+        </span>
+      </div>
+    </>
+  );
+};
+
+/** Record de spectateurs du live. */
+export const Record: React.FC<{n: number; age: number}> = ({n, age}) => {
+  const op = Math.min(1, age / 0.3) * Math.min(1, (4.5 - age) / 0.5);
+  return (
+    <div data-testid="record" style={{position: 'absolute', left: 0, right: 0, top: 700, textAlign: 'center', zIndex: 26, opacity: op,
+      transform: `scale(${age < 0.5 ? 0.4 + age * 1.4 : 1 + 0.03 * Math.sin(age * 8)})`}}>
+      <div style={{display: 'inline-block', background: 'rgba(18,14,44,0.92)', border: '6px solid #ff6fb5', borderRadius: 30, padding: '18px 40px', color: '#fff'}}>
+        <div style={{fontFamily: '"Archivo Black", sans-serif', fontSize: 58}}>👀 RECORD !</div>
+        <div style={{fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 34, color: '#ffc83d'}}>{n} spectateurs en même temps</div>
+      </div>
+    </div>
+  );
+};

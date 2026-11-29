@@ -20,6 +20,7 @@ import {Registry} from './core/registry.mjs';
 import {hasClaudeKey, makeClient, DEFAULT_MODEL} from './core/claude.mjs';
 import {loadConfig} from './core/config.mjs';
 import {LiveSession} from './core/session.mjs';
+import {Vote} from './core/vote.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -49,7 +50,7 @@ const graffeurMode = claude ? `Claude (${MODEL})` : 'local (sans clé API)';
 
 // ------------------------------------------------------------------ journal
 const S = {mode: SIM ? 'simulation' : TEST ? 'test' : TIKTOK_USER && !flag('no-tiktok') ? `TikTok @${TIKTOK_USER}` : 'manuel', connected: SIM || TEST,
-  likes: 0, gifts: 0, comments: 0, log: [], started: Date.now(), lastActivity: null, lien: null};
+  likes: 0, gifts: 0, comments: 0, shares: 0, votes: 0, log: [], started: Date.now(), lastActivity: null, lien: null};
 // lien https du tunnel (donné par le lanceur) : affiché dans la régie, à coller dans LIVE Studio (source « Lien »)
 process.on('message', (m) => {if (m && typeof m.lien === 'string' && /^https:\/\/[a-z0-9.-]+$/i.test(m.lien)) {S.lien = m.lien; log(`🔗 lien pour LIVE Studio (source « Lien ») : ${S.lien}`);}});
 const session = new LiveSession({objectif: CFG.settings.objectif, palier: CFG.settings.palier, objectifLikes: CFG.settings.objectifLikes});
@@ -89,6 +90,27 @@ async function addToAlbum(n, pseudo, png) {
     pushState();
   } catch (e) {log(`⚠ album N°${n} : ${e?.message ?? e}`);}
 }
+// vote du chat (couleur de l'atelier) : toutes les voteMinutes (0 = jamais tout seul), ou depuis la régie
+const vote = new Vote();
+let ambiance = null, lastVoteEnd = Date.now();
+const VOTE_EVERY = (CFG.settings.voteMinutes ?? 5) * 60000;
+function startVote() {
+  if (vote.actif) return;
+  const s = vote.start(Number(arg('vote-secondes', 45)) * 1000, ambiance?.mot ?? null);
+  log(`🗳 vote : ${s.options.map((o) => o.mot).join(' ou ')} (${s.dureeS} s)`);
+  broadcast({type: 'vote', ...s}); pushState();
+}
+setInterval(() => {
+  const r = vote.tick();
+  if (r) {
+    lastVoteEnd = Date.now();
+    if (r.gagnant) ambiance = r.gagnant;
+    log(r.gagnant ? `🗳 ${r.gagnant.mot} gagne (${r.total} vote(s))` : '🗳 vote sans participant');
+    broadcast({type: 'vote-fin', ...r}); pushState();
+  }
+  if (VOTE_EVERY > 0 && !vote.actif && S.connected && !queue.paused && Date.now() - lastVoteEnd > VOTE_EVERY) startVote();
+}, 500);
+let recordSpectateurs = 0, lastRecord = 0;
 // voix du peintre (fichiers ElevenLabs découpés) : activée par défaut, coupée depuis la régie
 const VOIX_DIR = path.join(ROOT, 'voix/peintre');
 let voixOn = CFG.settings.voix !== false;
@@ -103,7 +125,7 @@ const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseu
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
-    total: registry.size, goal: GOAL, voix: voixOn, album: albumOut(), liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
+    total: registry.size, goal: GOAL, voix: voixOn, album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
     // les 60 premiers suffisent à l'écran et à la régie (un état léger, même avec 1 000 personnes en attente)
     queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})), queueTotal: q.waiting.length,
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
@@ -185,6 +207,8 @@ function enter(who) {
     date: new Date().toISOString(), episode: null, source: 'live', look: null, peint: false, ...(who.avatarUrl ? {_avatarUrl: who.avatarUrl} : {})});
   queue.enqueue({n: r.n, pseudo: display, metier, couleur, via: who.via});
   log(`+ N°${r.n} ${display} (${who.via})`);
+  {const rang = queue.waiting.length + (queue.current ? 1 : 0); const t = queue.current?.timings; const per = t ? t.approche + t.peinture + t.pose + t.effacement : 10;
+    broadcast({type: 'place', pseudo: display, rang, attenteS: Math.round(Math.max(0, rang - 1) * per)});}
   startPreparation(r, who);
   return {ok: true, n: r.n};
 }
@@ -199,7 +223,7 @@ for (const r of registry.residents) {
 if (queue.waiting.length) log(`↺ reprise : ${queue.waiting.length} personne(s) remise(s) dans la file`);
 
 // ------------------------------------------------------------------ événements de foule (effets visuels seulement, jamais de priorité)
-let likeAcc = 0, lastComment = 0;
+let likeAcc = 0, lastComment = 0, lastShare = 0;
 setInterval(() => {if (likeAcc) {broadcast({type: 'likes', count: likeAcc}); likeAcc = 0;}}, 1000);
 function celebrate(g) {
   log(`🎉 OBJECTIF ATTEINT : ${g.abonnes} abonnés pendant ce live ! Prochain objectif : ${g.prochain}`);
@@ -209,13 +233,15 @@ const handlers = {
   follow: (u) => {
     const g = session.follow(u.tiktokId ?? null);
     const r = enter({...u, via: SIM ? 'simulation' : 'follow'});
+    {const {display} = cleanPseudo(u?.nickname || u?.uniqueId || ''); if (display && !moderate(display)) broadcast({type: 'abonne', pseudo: display});}
     if (g) celebrate(g);
     pushState();
     return r;
   },
   chatCommand: (u, cmd) => (cmd.cmd === 'moi' ? enter({...u, texte: cmd.texte, via: 'chat'}) : null),
   // n'importe quel commentaire : petite réaction à l'écran (pseudo seulement, jamais le texte du commentaire)
-  comment: (u) => {
+  comment: (u, texte = '') => {
+    if (vote.actif && vote.vote(u?.tiktokId || u?.uniqueId, texte)) {S.votes++; pushState();}
     const {display} = cleanPseudo(u?.nickname || u?.uniqueId || '');
     if (!display || moderate(display) || moderate(u?.uniqueId ?? '')) return;
     const now = Date.now();
@@ -228,10 +254,26 @@ const handlers = {
     const g = session.like(n);
     if (g) {log(`❤️ OBJECTIF DE LIKES ATTEINT : ${g.likes} likes ! Feu d'artifice. Prochain : ${g.prochain}`); broadcast({type: 'likes-objectif', ...g});}
   },
+  // partage du live : remerciement public (jamais de récompense promise : règles TikTok)
+  share: (u) => {
+    S.shares++;
+    const {display} = cleanPseudo(u?.nickname || u?.uniqueId || '');
+    const ok = display && !moderate(display);
+    const now = Date.now();
+    if (now - lastShare > 1500) {lastShare = now; broadcast({type: 'share', pseudo: ok ? display : '', total: S.shares});}
+    pushState();
+  },
   gift: (pseudo, count) => {S.gifts += count; broadcast({type: 'gift', pseudo, count});},
   status: (ok, msg) => {S.connected = ok; log(msg); pushState();},
   error: (msg) => log(`⚠ ${msg}`),
-  viewers: (n) => {const before = session.spectateurs; session.viewers(n); if (before !== session.spectateurs) pushState();},
+  viewers: (n) => {
+    const before = session.spectateurs; session.viewers(n); if (before !== session.spectateurs) pushState();
+    // record de spectateurs du live (à partir de 10, au plus une fête toutes les 2 min)
+    if (session.spectateurs >= 10 && session.spectateurs > recordSpectateurs) {
+      const first = recordSpectateurs === 0; recordSpectateurs = session.spectateurs;
+      if (!first && Date.now() - lastRecord > 120000) {lastRecord = Date.now(); log(`👀 record de spectateurs : ${recordSpectateurs}`); broadcast({type: 'record', n: recordSpectateurs});}
+    }
+  },
   activity: () => {S.lastActivity = Date.now();},
 };
 let replay = null;
@@ -247,6 +289,7 @@ function command(m) {
     case 'pause': queue.paused ? queue.resume() : queue.pause(); log(queue.paused ? '⏸ pause' : '▶ reprise'); break;
     case 'skip': queue.skip(); break;
     case 'erase': if (queue.eraseNow()) {if (queue.current) gallery.delete(queue.current.item.n); log('🧽 effacement immédiat demandé par la régie (pas sur la corde)');} break;
+    case 'vote': startVote(); break;
     case 'album': broadcast({type: 'album-show'}); log(`📚 album montré (${album.size} croquis)`); break;
     case 'voix': voixOn = typeof m.on === 'boolean' ? m.on : !voixOn; log(voixOn ? '🗣 voix du peintre activée' : '🔇 voix du peintre coupée'); break;
     case 'dire': if (/^[a-z]{2,12}$/.test(String(m.categorie ?? ''))) broadcast({type: 'dire', categorie: m.categorie}); break;
@@ -282,7 +325,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, {ok: true, pid: process.pid, mode: S.mode, connected: S.connected, graffeur: graffeurMode, enFile: q.waiting.length, enCours: q.current?.item.n ?? null,
       phase: q.current?.phase ?? null, habitants: registry.size, portraitsEnMemoire: portraits.size, clients: clients.size, liveFollows: session.abonnes,
       session: session.snapshot(), ecrans: ecrans(), port: PORT, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null,
-      galerie: gallery.size, album: album.size, voix: voixOn, commentaires: S.comments, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
+      galerie: gallery.size, album: album.size, voix: voixOn, commentaires: S.comments, partages: S.shares, votes: S.votes, ambiance: ambiance?.mot ?? null, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
   }
   const pm = url.match(/^\/portrait\/(\d+)\.png$/);
   if (pm) {
@@ -309,6 +352,14 @@ const server = http.createServer(async (req, res) => {
     return res.end(e.png);
   }
   if (url === '/album') return serveFile(res, path.join(ROOT, 'live/album.html'));
+  if (url === '/voix/repliques.json') {
+    // manifeste vivant : chaque réplique dit si son fichier audio est présent (sinon : phrase affichée sans voix)
+    try {
+      const m = JSON.parse(fs.readFileSync(path.join(VOIX_DIR, 'repliques.json'), 'utf8'));
+      for (const r of m.repliques) {r.audio = /^[a-z]+-\d{2}\.mp3$/.test(r.fichier) && fs.existsSync(path.join(VOIX_DIR, r.fichier)); delete r.aGenerer;}
+      return json(res, 200, m);
+    } catch {return json(res, 200, {repliques: []});}
+  }
   if (url.startsWith('/voix/')) {const name = url.slice(6); return serveFile(res, /^[a-z]+-\d{2}\.mp3$|^repliques\.json$/.test(name) ? path.join(VOIX_DIR, name) : null);}
   if (url === '/control') return serveFile(res, path.join(ROOT, 'live/control.html'));
   if (url.startsWith('/audio/')) {const f = path.join(ROOT, path.normalize(url)); return serveFile(res, inside(path.join(ROOT, 'audio'), f) ? f : null);}
@@ -368,7 +419,7 @@ setInterval(() => {
     log(`⚠ écran lent : ${slow.map((x) => `${x.fps} img/s (${x.qualite})`).join(', ')} — active l'accélération matérielle (OBS) ou ferme les programmes lourds`);
   }
   broadcast({type: 'log', lines: S.log.slice(-30), sante: {lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6),
-    ecrans: clients.size, portraits: portraits.size, commentaires: S.comments, affichage: e, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null}, lien: S.lien}, (c) => c.admin);
+    ecrans: clients.size, portraits: portraits.size, commentaires: S.comments, partages: S.shares, votes: S.votes, affichage: e, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null}, lien: S.lien}, (c) => c.admin);
 }, 2000);
 setInterval(() => pushState(), 1000); // re-synchronisation régulière des horloges des écrans
 

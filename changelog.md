@@ -300,3 +300,10 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Album du live : tous les croquis terminés (vignettes en mémoire, jamais sur disque), compteur à l'écran, album montré
   quand c'est calme ou depuis la régie, page locale /album.
 - Bug corrigé : réglage de l'objectif depuis la régie qui faussait le pas des paliers suivants. 118 tests.
+
+## 2026-11-29 (8) — Live : fonctions d'engagement (abonnements, partages, classement)
+- Vote du chat sur la couleur de l'atelier (core/vote.mjs, testé), remerciements publics des partages et abonnés,
+  place et attente annoncées à chaque « moi », record de spectateurs, bandeau d'appels à l'action en rotation.
+- Principe gardé : inviter et remercier, jamais échanger un portrait contre un abonnement/like/partage/cadeau.
+- 14 répliques de plus dans le manifeste ; servi « vivant » (audio présent ou non) : sans fichier, la phrase s'affiche
+  seulement — évite des 404 et permet d'ajouter les MP3 plus tard sans toucher au code. 122 tests.

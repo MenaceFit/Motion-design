@@ -258,6 +258,104 @@
    "categorie": "efface",
    "texte": "Petit coup de chiffon… et on continue.",
    "duree": 2.34
+  },
+  {
+   "fichier": "partage-01.mp3",
+   "categorie": "partage",
+   "texte": "Merci pour le partage ! Plus on est nombreux, plus c'est beau !",
+   "duree": 3.0,
+   "aGenerer": "[excited] Merci pour le partage ! [happy] Plus on est nombreux, plus c'est beau !"
+  },
+  {
+   "fichier": "partage-02.mp3",
+   "categorie": "partage",
+   "texte": "Un partage ! Bienvenue aux nouveaux venus !",
+   "duree": 3.0,
+   "aGenerer": "[warmly] Un partage ! [chuckles] Bienvenue aux nouveaux venus !"
+  },
+  {
+   "fichier": "partage-03.mp3",
+   "categorie": "partage",
+   "texte": "Merci ! Londres entière va venir voir l'atelier !",
+   "duree": 3.0,
+   "aGenerer": "[happy] Merci ! Londres entière va venir voir l'atelier !"
+  },
+  {
+   "fichier": "abonne-01.mp3",
+   "categorie": "abonne",
+   "texte": "Bienvenue dans la famille de l'atelier !",
+   "duree": 3.0,
+   "aGenerer": "[warmly] Bienvenue dans la famille de l'atelier !"
+  },
+  {
+   "fichier": "abonne-02.mp3",
+   "categorie": "abonne",
+   "texte": "Oh, un nouvel abonné ! Merci beaucoup !",
+   "duree": 3.0,
+   "aGenerer": "[happy] Oh, un nouvel abonné ! [chuckles] Merci beaucoup !"
+  },
+  {
+   "fichier": "abonne-03.mp3",
+   "categorie": "abonne",
+   "texte": "Merci ! Ça me donne envie de peindre encore plus !",
+   "duree": 3.0,
+   "aGenerer": "[excited] Merci ! Ça me donne envie de peindre encore plus !"
+  },
+  {
+   "fichier": "vote-01.mp3",
+   "categorie": "vote",
+   "texte": "À vous de choisir… quelle couleur pour l'atelier ? Écrivez-la dans le chat !",
+   "duree": 3.0,
+   "aGenerer": "[curious] À vous de choisir… [short pause] quelle couleur pour l'atelier ? Écrivez-la dans le chat !"
+  },
+  {
+   "fichier": "vote-02.mp3",
+   "categorie": "vote",
+   "texte": "Petit vote ! Écrivez votre couleur préférée !",
+   "duree": 3.0,
+   "aGenerer": "[mischievously] Petit vote ! [happy] Écrivez votre couleur préférée !"
+  },
+  {
+   "fichier": "votefin-01.mp3",
+   "categorie": "votefin",
+   "texte": "Le chat a décidé ! Nouvelle couleur pour l'atelier !",
+   "duree": 3.0,
+   "aGenerer": "[excited] Le chat a décidé ! [happy] Nouvelle couleur pour l'atelier !"
+  },
+  {
+   "fichier": "votefin-02.mp3",
+   "categorie": "votefin",
+   "texte": "Et la couleur gagnante est… la voilà !",
+   "duree": 3.0,
+   "aGenerer": "[dramatically] Et la couleur gagnante est… [pause] [excited] la voilà !"
+  },
+  {
+   "fichier": "record-01.mp3",
+   "categorie": "record",
+   "texte": "Oh ! On n'a jamais été aussi nombreux !",
+   "duree": 3.0,
+   "aGenerer": "[gasps] Oh ! [excited] On n'a jamais été aussi nombreux !"
+  },
+  {
+   "fichier": "record-02.mp3",
+   "categorie": "record",
+   "texte": "Record battu ! Bienvenue à tous !",
+   "duree": 3.0,
+   "aGenerer": "[laughs] Record battu ! Bienvenue à tous !"
+  },
+  {
+   "fichier": "place-01.mp3",
+   "categorie": "place",
+   "texte": "C'est noté ! Ton portrait arrive bientôt, reste avec nous !",
+   "duree": 3.0,
+   "aGenerer": "[warmly] C'est noté ! Ton portrait arrive bientôt, reste avec nous !"
+  },
+  {
+   "fichier": "place-02.mp3",
+   "categorie": "place",
+   "texte": "Je t'ai inscrit ! Ne pars pas, ton tour arrive !",
+   "duree": 3.0,
+   "aGenerer": "[happy] Je t'ai inscrit ! Ne pars pas, ton tour arrive !"
   }
  ]
 }

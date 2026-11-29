@@ -4,7 +4,7 @@
 // quand même dans la bulle : la scène reste vivante.
 import {sound} from '../sound';
 
-type Replique = {fichier: string; categorie: string; texte: string; duree: number};
+type Replique = {fichier: string; categorie: string; texte: string; duree: number; audio?: boolean};
 const pools = new Map<string, Replique[]>();
 const bufs = new Map<string, AudioBuffer>();
 const derniere = new Map<string, string>();
@@ -21,7 +21,7 @@ export const voix = {
       for (const x of m.repliques) {if (!pools.has(x.categorie)) pools.set(x.categorie, []); pools.get(x.categorie)!.push(x);}
       charge = true;
       // décodage en tâche de fond (1,6 Mo au total) ; réessaie si le son n'était pas encore prêt
-      const load = async () => {for (const x of m.repliques) if (!bufs.has(x.fichier)) {const b = await sound.decode(`/voix/${x.fichier}`); if (b) bufs.set(x.fichier, b);}};
+      const load = async () => {for (const x of m.repliques) if (x.audio !== false && !bufs.has(x.fichier)) {const b = await sound.decode(`/voix/${x.fichier}`); if (b) bufs.set(x.fichier, b);}};
       load(); setTimeout(load, 4000);
     } catch {}
   },
@@ -41,6 +41,13 @@ export const voix = {
     courant = {r, fin: now + (b?.duration ?? r.duree) * 1000 + 600, prio};
     dites++; derniereCategorie = categorie; dernierePrise = now;
     return true;
+  },
+  /** phrase affichée sans voix (ex. avec un pseudo) ; mêmes règles de priorité */
+  bulle(texte: string, {prio = 1, duree = 2.6} = {}): boolean {
+    const now = performance.now();
+    if (courant && now < courant.fin && courant.prio >= prio) return false;
+    courant = {r: {fichier: '', categorie: 'bulle', texte, duree}, fin: now + duree * 1000, prio};
+    dernierePrise = now; return true;
   },
   /** texte en cours (bulle), sans les balises d'intonation */
   get texte(): string | null {return courant && performance.now() < courant.fin ? courant.r.texte : null;},

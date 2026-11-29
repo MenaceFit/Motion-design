@@ -73,7 +73,8 @@
       <button id="voix" title="Coupe ou remet la voix du peintre (fichiers voix/peintre)">🗣 Voix : —</button>
       <button id="album" title="Montre à l'écran l'album de tous les croquis de ce live">📚 Montrer l'album (<span id="nalbum">0</span>)</button>
       <a href="/album" target="_blank" style="color:var(--gold);align-self:center">voir l'album ici ↗</a>
-      <span class="grow"></span><small>💬 <span id="ncom">0</span> commentaires</small>
+      <button id="vote" title="Lance tout de suite un vote de couleur dans le chat (45 s)">🗳 Lancer un vote</button>
+      <span class="grow"></span><small>💬 <span id="ncom">0</span> commentaires · 🔁 <span id="npart">0</span> partages · 🗳 <span id="nvotes">0</span> votes</small>
     </div>
     <div class="row" style="border:0;flex-wrap:wrap;gap:6px" id="dire"><small style="align-self:center">Faire dire :</small></div>
     <h2 style="margin-top:16px">File d'attente (<span id="qn">0</span>)</h2>
@@ -119,13 +120,14 @@
         }
         $('voix').textContent = m.voix === false ? '🔇 Voix : coupée' : '🗣 Voix : active';
         $('nalbum').textContent = m.album?.total ?? 0;
+        $('vote').textContent = m.vote ? `🗳 Vote en cours (${m.vote.resteS} s)` : '🗳 Lancer un vote';
         const c = m.current;
         $('current').innerHTML = c ? `N°${c.item.n} ${esc(c.item.pseudo)} <small>— ${PH[c.phase] ?? c.phase} · ${c.item.portrait ? '📷 photo' : '🔤 monogramme' + (c.item.secours ? ' (' + esc(c.item.secours) + ')' : '')}</small>` : '— <small>mur libre</small>';
         $('queue').innerHTML = m.queue.map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span>${statut(q)}<button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>vide</small>';
         $('recent').innerHTML = m.recent.slice().reverse().map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span><button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>personne encore</small>';
       }
       if (m.type === 'toast-regie' && !document.getElementById('refus')) document.querySelector('header').insertAdjacentHTML('afterend', `<div id="refus" style="background:#5a1f2a;color:#ffd6d6;padding:10px 16px">⚠ ${esc(m.text)}</div>`);
-      if (m.type === 'log' && m.sante) $('ncom').textContent = m.sante.commentaires ?? $('ncom').textContent;
+      if (m.type === 'log' && m.sante) {$('ncom').textContent = m.sante.commentaires ?? 0; $('npart').textContent = m.sante.partages ?? 0; $('nvotes').textContent = m.sante.votes ?? 0;}
       if (m.type === 'log') {
         $('log').textContent = m.lines.slice().reverse().join('\n');
         if (m.lien) {$('lien').hidden = false; $('lienurl').textContent = m.lien;}
@@ -153,6 +155,7 @@
   $('pause').onclick = () => cmd({cmd: 'pause'});
   $('voix').onclick = () => cmd({cmd: 'voix', on: !(last?.voix !== false)});
   $('album').onclick = () => cmd({cmd: 'album'});
+  $('vote').onclick = () => cmd({cmd: 'vote'});
   for (const [c, l] of [['calme', '👋 invitation'], ['debut', '🎨 début'], ['fin', '✨ fin'], ['cadeau', '🎁 merci'], ['feu', '🎆 feu'], ['croquis', '✏️ bienvenue']]) {
     const b = document.createElement('button'); b.textContent = l; b.onclick = () => cmd({cmd: 'dire', categorie: c}); $('dire').appendChild(b);
   }

@@ -338,10 +338,11 @@ test('commentaires : petite réaction à l’écran (pseudo seulement, modéré,
     assert.ok(scene.of('comment').length <= 2, 'débit limité');
     // voix du peintre : 43 répliques, fichiers servis, rien d'autre
     const man = await (await fetch(`${srv.url}/voix/repliques.json`)).json();
-    assert.equal(man.repliques.length, 43);
+    assert.equal(man.repliques.filter((r) => r.audio).length, 43, '43 répliques enregistrées');
+    assert.ok(man.repliques.filter((r) => !r.audio).every((r) => r.texte && !('aGenerer' in r)), 'répliques à générer : texte seul');
     for (const cat of ['debut', 'couleur', 'fin', 'croquis', 'calme', 'cadeau', 'feu', 'objectif', 'rush', 'efface']) assert.ok(man.repliques.some((r) => r.categorie === cat), cat);
     for (const r of man.repliques) assert.ok(!/\[/.test(r.texte), 'pas de balise dans le texte affiché');
-    const mp3 = await fetch(`${srv.url}/voix/${man.repliques[0].fichier}`);
+    const mp3 = await fetch(`${srv.url}/voix/${man.repliques.find((r) => r.audio).fichier}`);
     assert.equal(mp3.status, 200); assert.equal(mp3.headers.get('content-type'), 'audio/mpeg'); assert.ok((await mp3.arrayBuffer()).byteLength > 5000);
     assert.equal((await fetch(`${srv.url}/voix/SCRIPT-ELEVENLABS.md`)).status, 404);
     assert.equal((await fetch(`${srv.url}/voix/..%2F..%2Fpackage.json`)).status, 404);
@@ -385,6 +386,39 @@ test('album du live : chaque croquis terminé y entre (vignette en mémoire), ja
     const pub = await fetch(`${srv.url}/album`, {headers: {'x-forwarded-for': '1.2.3.4'}});
     assert.equal(pub.status, 403);
   } finally {c.close(); await srv.stop();}
+});
+
+test('abonnements et partages : remerciements publics, place dans la file annoncée, record de spectateurs, vote de couleur du chat', async () => {
+  const srv = await srv0(['--rythme', 'normal', '--vote-secondes', '3']);
+  const c = await wsClient(srv.url), scene = await wsClient(srv.url, {cle: null});
+  try {
+    await srv.frame(F.frame(F.follow(user(101)), F.share(user(102)), F.chat(user(103), 'moi'), F.chat(user(104), 'moi')));
+    await waitFor(() => scene.of('abonne').length && scene.of('share').length && scene.of('place').length === 3, {what: 'merci + partage + places'});
+    assert.deepEqual(scene.of('abonne')[0], {type: 'abonne', pseudo: 'fan_101'});
+    assert.deepEqual(scene.of('share')[0], {type: 'share', pseudo: 'fan_102', total: 1});
+    assert.deepEqual(scene.of('place').map((m) => [m.pseudo, m.rang]), [['fan_101', 1], ['fan_103', 2], ['fan_104', 3]]);
+    assert.equal(scene.of('place')[0].attenteS, 0); assert.ok(scene.of('place')[2].attenteS > 10, 'attente estimée');
+    await waitFor(() => c.last('state')?.partages === 1, {what: 'compteur de partages'});
+    // record de spectateurs : la 1re valeur sert de référence, puis une fête quand elle est dépassée
+    await srv.frame(F.frame(F.roomUser(12))); await sleep(200);
+    await srv.frame(F.frame(F.roomUser(18)));
+    await waitFor(() => scene.of('record').length === 1, {what: 'record'});
+    assert.equal(scene.of('record')[0].n, 18);
+    await srv.frame(F.frame(F.roomUser(25))); await sleep(400);
+    assert.equal(scene.of('record').length, 1, 'au plus une fête toutes les 2 min');
+    // vote : seulement depuis la régie (avec clé), une voix par compte, gagnant = couleur de l'atelier
+    scene.send({cmd: 'vote'}); await sleep(300);
+    assert.equal(scene.of('vote').length, 0, 'sans clé : refusé');
+    c.send({cmd: 'vote'});
+    await waitFor(() => scene.of('vote').length === 1, {what: 'vote lancé'});
+    const [a, b] = scene.of('vote')[0].options.map((o) => o.mot);
+    await srv.frame(F.frame(F.chat(user(110), a.toLowerCase()), F.chat(user(111), `go ${a} !`), F.chat(user(112), b), F.chat(user(110), a)));
+    await waitFor(() => c.last('state')?.vote?.compte?.[a] === 2, {what: '2 votes pour ' + a});
+    assert.equal(c.last('state').vote.compte[b], 1);
+    await waitFor(() => scene.of('vote-fin').length === 1, {timeout: 8000, what: 'fin du vote'});
+    assert.equal(scene.of('vote-fin')[0].gagnant.mot, a);
+    await waitFor(() => c.last('state')?.ambiance?.mot === a && c.last('state').vote === null, {what: 'couleur de l’atelier'});
+  } finally {c.close(); scene.close(); await srv.stop();}
 });
 
 async function srv0(args, opts) {return startServer(args, opts);}

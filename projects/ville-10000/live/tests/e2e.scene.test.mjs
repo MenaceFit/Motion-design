@@ -391,6 +391,33 @@ test('Londres : la voix du peintre parle à chaque action (bulle = réplique, bo
   } finally {regie.close(); await page.close(); await srv.stop();}
 });
 
+test('Londres : engagement — vote du chat à l’écran, partage (avions + bandeau), merci aux abonnés, place dans la file, record, bandeau d’appels', {timeout: 240000}, async () => {
+  const srv = await startServer(['--rythme', 'normal', '--vote-secondes', '6']);
+  const {page, errors, live} = await openScene(srv);
+  const regie = await wsClient(srv.url);
+  try {
+    assert.ok(await page.getByTestId('ticker').isVisible(), 'bandeau d’appels');
+    await srv.frame(F.frame(F.follow(user(401, av.url('/ok/selfie.jpg'))), F.share(user(402)), F.chat(user(403), 'moi')));
+    await waitFor(() => page.getByTestId('partage').isVisible(), {timeout: 8000, what: 'bandeau partage'});
+    assert.match(await page.getByTestId('partage').innerText(), /MERCI E2E_402 POUR LE PARTAGE/);
+    await waitFor(async () => (await page.getByTestId('abonne').count()) > 0 && (await page.getByTestId('place').count()) > 0, {timeout: 8000, what: 'merci abonné + place'});
+    assert.match(await page.getByTestId('place').last().innerText(), /e2e_403 : 2e/);
+    assert.match(await page.getByTestId('partages').innerText(), /1/);
+    regie.send({cmd: 'vote'});
+    await waitFor(() => page.getByTestId('vote').isVisible(), {timeout: 8000, what: 'panneau de vote'});
+    const [a] = (await live()).vote.options.map((o) => o.mot);
+    await srv.frame(F.frame(F.chat(user(410), a), F.chat(user(411), a)));
+    await waitFor(async () => (await page.getByTestId('vote-compte').first().innerText()) === '2', {timeout: 8000, what: '2 votes affichés'});
+    await page.screenshot({path: `${SHOTS}/londres-vote.jpg`, type: 'jpeg', quality: 80});
+    await waitFor(async () => (await live()).ambiance !== null && (await live()).vote === null, {timeout: 15000, what: 'couleur gagnante appliquée'});
+    assert.ok(await page.getByTestId('ambiance').count());
+    await srv.frame(F.frame(F.roomUser(15))); await sleep(300); await srv.frame(F.frame(F.roomUser(30)));
+    await waitFor(() => page.getByTestId('record').isVisible(), {timeout: 8000, what: 'record à l’écran'});
+    await page.screenshot({path: `${SHOTS}/londres-record.jpg`, type: 'jpeg', quality: 80});
+    assert.deepEqual(errors, []);
+  } finally {regie.close(); await page.close(); await srv.stop();}
+});
+
 test('Londres, fenêtre plus petite que 1080×1920 : décor et panneaux remplissent le cadre 9:16 centré', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   try {

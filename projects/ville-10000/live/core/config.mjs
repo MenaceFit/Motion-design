@@ -16,7 +16,8 @@ export const DEFAULTS = Object.freeze({
   port: 8787,
   silenceMinutes: 3,     // sans aucun message de TikTok pendant ce temps : reconnexion automatique
   ouvrirNavigateur: true,
-  voix: true,            // voix du peintre (fichiers voix/peintre/*.mp3) ; coupable aussi depuis la régie
+  voix: true,
+  voteMinutes: 5,        // vote du chat sur la couleur de l'atelier toutes les N minutes (0 = seulement depuis la régie)            // voix du peintre (fichiers voix/peintre/*.mp3) ; coupable aussi depuis la régie
 });
 export const KEY_NAMES = ['ANTHROPIC_API_KEY', 'EULER_API_KEY', 'GRAFFEUR_MODEL'];
 export const KEY_FILES = ['cles.txt', 'cles.txt.txt', 'clés.txt', 'clés.txt.txt', '.env'];
@@ -83,7 +84,7 @@ export function normalizeSettings(raw = {}) {
     if (!s.tiktok) warnings.push(`pseudo TikTok invalide : ${JSON.stringify(raw.tiktok)} (lettres, chiffres, point et _ seulement).`);
   }
   int('objectif', 1, 10000); int('palier', 0, 10000); int('port', 1024, 65535); int('silenceMinutes', 1, 60);
-  int('objectifLikes', 10, 10_000_000);
+  int('objectifLikes', 10, 10_000_000); int('voteMinutes', 0, 120);
   if (raw.appel !== undefined) {
     if (['commentaire', 'abonnement'].includes(raw.appel)) s.appel = raw.appel;
     else warnings.push(`« appel » doit être "commentaire" ou "abonnement" (reçu : ${JSON.stringify(raw.appel)}) : commentaire utilisé.`);

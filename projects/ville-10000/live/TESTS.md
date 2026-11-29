@@ -1,7 +1,7 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **118 tests, 118 réussis** : 101 dans `npm test` et
-17 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
+Dernière exécution complète : 2026-11-29, sur le code livré. **122 tests, 122 réussis** : 104 dans `npm test` et
+18 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
 **léger** (le live seul : 102 Mo sous Linux, ~89 Mo sous Windows, sans Remotion ni outil de construction) : diagnostic ✓
@@ -10,8 +10,8 @@ npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows 
 (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (101 tests ; installation légère suffisante)
-npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 118 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (104 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 122 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -112,6 +112,10 @@ par un comptage de syllabes par segment. Ce découpage est une mesure : écoute-
 action, bulle = texte dit, bouche synchronisée, voix coupable depuis la régie ; réactions aux commentaires (pseudo
 seul, modéré, débit limité) ; album (entrée à la fin de chaque croquis, jamais après la panique ni après un retrait,
 page locale seulement) ; feu d'artifice à 500, 1 000, 1 500 puis après réglage de la régie.
+
+Engagement (ajout du 29/11, suite) : vote du chat (mots entiers, accents, une voix par compte, ambigu ignoré, fin à
+l'heure, couleur actuelle exclue), partage reçu du vrai décodeur TikTok, remerciements, place dans la file, record de
+spectateurs (une fête au plus toutes les 2 min), tout visible à l'écran dans le navigateur.
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Le vrai lien https** : ouvrir un tunnel public depuis mon atelier a été refusé par son contrôle de sécurité (et le

@@ -114,3 +114,26 @@ Une phrase neutre, qui ne commente pas la photo.
 qu'une même phrase revienne rarement. TikTok exclut de la monétisation les lives « largement passifs et répétitifs » : plus il y a de variantes,
 mieux c'est, et ta propre voix reste indispensable.
 Tu peux ajouter tes propres répliques en suivant les mêmes noms (`fin-09`, `calme-09`…).
+
+---
+
+## Nouvelles répliques (à générer, puis déposer dans `voix/peintre/` avec ces noms exacts)
+Tant qu'un fichier manque, le live affiche la phrase dans la bulle sans la dire. Tu peux les coller **d'une traite**
+(une par ligne, `[long pause]` entre deux) et me renvoyer l'audio : je le découpe comme la première fois.
+
+| Fichier | Moment | Texte à coller |
+|---|---|---|
+| `partage-01` | quelqu'un partage le live | `[excited] Merci pour le partage ! [happy] Plus on est nombreux, plus c'est beau !` |
+| `partage-02` | quelqu'un partage le live | `[warmly] Un partage ! [chuckles] Bienvenue aux nouveaux venus !` |
+| `partage-03` | quelqu'un partage le live | `[happy] Merci ! Londres entière va venir voir l'atelier !` |
+| `abonne-01` | nouvel abonné (remerciement) | `[warmly] Bienvenue dans la famille de l'atelier !` |
+| `abonne-02` | nouvel abonné (remerciement) | `[happy] Oh, un nouvel abonné ! [chuckles] Merci beaucoup !` |
+| `abonne-03` | nouvel abonné (remerciement) | `[excited] Merci ! Ça me donne envie de peindre encore plus !` |
+| `vote-01` | début du vote de couleur | `[curious] À vous de choisir… [short pause] quelle couleur pour l'atelier ? Écrivez-la dans le chat !` |
+| `vote-02` | début du vote de couleur | `[mischievously] Petit vote ! [happy] Écrivez votre couleur préférée !` |
+| `votefin-01` | résultat du vote | `[excited] Le chat a décidé ! [happy] Nouvelle couleur pour l'atelier !` |
+| `votefin-02` | résultat du vote | `[dramatically] Et la couleur gagnante est… [pause] [excited] la voilà !` |
+| `record-01` | record de spectateurs | `[gasps] Oh ! [excited] On n'a jamais été aussi nombreux !` |
+| `record-02` | record de spectateurs | `[laughs] Record battu ! Bienvenue à tous !` |
+| `place-01` | quelqu'un écrit « moi » et entre dans la file | `[warmly] C'est noté ! Ton portrait arrive bientôt, reste avec nous !` |
+| `place-02` | quelqu'un écrit « moi » et entre dans la file | `[happy] Je t'ai inscrit ! Ne pars pas, ton tour arrive !` |

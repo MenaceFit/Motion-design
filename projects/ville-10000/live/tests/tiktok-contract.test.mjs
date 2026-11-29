@@ -14,6 +14,7 @@ function recorder() {
     follow: (u) => ev.push(['follow', u]), chatCommand: (u, c) => ev.push(['moi', u, c]), like: (n) => ev.push(['like', n]),
     gift: (p, c) => ev.push(['gift', p, c]), status: (ok, msg) => ev.push(['status', ok, msg]), error: (m) => ev.push(['error', m]),
     viewers: (n) => ev.push(['viewers', n]), activity: () => ev.push(['activity']),
+    share: (u) => ev.push(['share', u?.nickname]), comment: (u, t) => ev.push(['comment', u?.nickname, t]),
   }};
 }
 const lea = F.tiktokUser({id: 7123, nickname: 'Léa 🌸', displayId: 'lea_92', avatar: 'https://p16-sign.tiktokcdn.com/lea.webp'});
@@ -28,7 +29,8 @@ test('abonnement : pseudo, identifiant, photo de profil extraits du protocole v3
 test('chat : seule la commande !moi fait entrer dans la file', async () => {
   const {ev, h} = recorder();
   await replaySource(h).feed(F.frame(F.chat(lea, 'salut tout le monde'), F.chat(lea, '!moi DJ violet'), F.chat(lea, 'trop bien !moi')));
-  const moi = ev.filter((e) => e[0] !== 'activity');
+  assert.deepEqual(ev.filter((e) => e[0] === 'comment').map((e) => e[2]), ['salut tout le monde', '!moi DJ violet', 'trop bien !moi'], 'tous les commentaires (réactions, vote)');
+  const moi = ev.filter((e) => e[0] !== 'activity' && e[0] !== 'comment');
   assert.equal(moi.length, 1);
   assert.equal(ev.filter((e) => e[0] === 'activity').length, 3, 'chaque message compte comme activité (chien de garde)');
   ev.splice(0, ev.length, ...moi);
@@ -40,7 +42,7 @@ test('partage ≠ abonnement ; likes cumulés ; série de cadeaux comptée une s
   await replaySource(h).feed(F.frame(F.share(lea), F.like(lea, 15), F.like(lea, 3),
     F.gift(lea, {streakable: true, repeatEnd: 0, repeatCount: 1}), F.gift(lea, {streakable: true, repeatEnd: 0, repeatCount: 2}),
     F.gift(lea, {streakable: true, repeatEnd: 1, repeatCount: 3}), F.gift(lea, {streakable: false, repeatCount: 1})));
-  assert.deepEqual(ev.filter((e) => e[0] !== 'activity'), [['like', 15], ['like', 3], ['gift', 'Léa 🌸', 3], ['gift', 'Léa 🌸', 1]]);
+  assert.deepEqual(ev.filter((e) => e[0] !== 'activity'), [['share', 'Léa 🌸'], ['like', 15], ['like', 3], ['gift', 'Léa 🌸', 3], ['gift', 'Léa 🌸', 1]]);
 });
 
 test('trame de 200 événements : tous reçus, dans l’ordre', async () => {

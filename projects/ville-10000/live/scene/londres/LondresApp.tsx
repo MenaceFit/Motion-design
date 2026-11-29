@@ -11,7 +11,7 @@ import {Toile, brushUV} from './Toile';
 import {Enseigne, BarreLikes, PanneauFile, Galerie, Plaque, Bulle, ZONE} from './Panneaux';
 import {Feux, lancerFeux, feuxActifs} from './Feux';
 import {voix} from './voix';
-import {Album, Reactions} from './Album';
+import {Album, Reactions, PanneauVote, Partage, Record, type Annonce} from './Album';
 import './londres.css';
 
 const BULLES = ['Brilliant !', 'Magnifique !', 'Quel style !', 'Chef-d’œuvre !', 'Lovely !', 'Superbe !'];
@@ -136,10 +136,18 @@ export const LondresApp: React.FC = () => {
       if (x.kind === 'gift' && performance.now() - lastGiftVoice.current > 8000 && voix.dire('cadeau', {prio: 3})) lastGiftVoice.current = performance.now();
       if (x.kind === 'dire' && x.categorie) voix.dire(x.categorie, {prio: 5});
       if (x.kind === 'comment') sound.play('blip', 0.25);
+      const p = performance.now(), nom = [...(x.pseudo ?? '')].slice(0, 14).join('');
+      if (x.kind === 'share') {sound.play('whoosh_long', 0.5); if (p - lastSay.current.share > 10000 && (voix.dire('partage', {prio: 3}) || voix.bulle(`Merci ${nom} pour le partage !`, {prio: 3}))) lastSay.current.share = p;}
+      if (x.kind === 'abonne') {sound.play('pop_hi', 0.4); if (p - lastSay.current.abonne > 20000 && voix.dire('abonne', {prio: 2})) lastSay.current.abonne = p; else if (nom) voix.bulle(`Merci ${nom} !`, {prio: 1});}
+      if (x.kind === 'place' && p - lastSay.current.place > 15000 && voix.dire('place', {proba: 0.5, prio: 2})) lastSay.current.place = p;
+      if (x.kind === 'vote') {sound.play('chime', 0.7); voix.dire('vote', {prio: 4});}
+      if (x.kind === 'vote-fin' && x.gagnant) {sound.play('shimmer', 0.9); lancerFeux(4); voix.dire('votefin', {prio: 4}) || voix.bulle(`Le chat a choisi : ${x.gagnant.mot} !`, {prio: 4});}
+      if (x.kind === 'record') {sound.bell?.(0.4, 147); lancerFeux(6); voix.dire('record', {prio: 4});}
       if (x.kind === 'album-show') albumAt.current = performance.now();
     }
   });
   const lastGiftVoice = useRef(-1e9);
+  const lastSay = useRef({share: -1e9, abonne: -1e9, place: -1e9});
   // album du live : depuis la régie, ou tout seul quand c'est calme (toutes les ~3 min, s'il y a au moins 3 croquis)
   const albumAt = useRef(-1e9), albumAuto = useRef(performance.now());
   const albumTotal = state?.album?.total ?? 0;
@@ -148,8 +156,16 @@ export const LondresApp: React.FC = () => {
   const albumAge = (performance.now() - albumAt.current) / 1000;
   const albumVisible = albumTotal > 0 && albumAge < ALBUM_S;
   // réactions aux commentaires (3 s chacune, 5 au plus)
-  const reactions = fx.map((x, i) => ({x, i})).filter(({x}) => x.kind === 'comment' && nowFrame() - x.at < 90).slice(-5)
-    .map(({x}) => ({pseudo: x.pseudo ?? '', age: (nowFrame() - x.at) / FPS, i: x.at}));
+  const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
+  const reactions: Annonce[] = fx.filter((x) => ['comment', 'place', 'abonne'].includes(x.kind) && nowFrame() - x.at < 96).slice(-5).map((x, j) => {
+    const base = {age: (nowFrame() - x.at) / FPS, i: x.at * 10 + j};
+    if (x.kind === 'place') return {...base, testid: 'place', texte: `🎨 ${court(x.pseudo)} : ${x.rang === 1 ? 'c’est ton tour !' : `${x.rang}e · ~${Math.max(5, Math.round((x.attenteS ?? 0) / 5) * 5)} s`}`, fond: '#fff4d1', bord: '#c8323a', encre: '#1d1832'};
+    if (x.kind === 'abonne') return {...base, testid: 'abonne', texte: `❤️ ${court(x.pseudo)} rejoint l’atelier`, fond: '#ff4f8b', bord: '#fff', encre: '#fff'};
+    return {...base, testid: 'reaction', texte: `💬 ${court(x.pseudo)} ✎`, fond: '#fff', bord: '#3a2b6b', encre: '#3a2b6b'};
+  });
+  const partage = fx.filter((x) => x.kind === 'share' && nowFrame() - x.at < 105).slice(-1)[0];
+  const record = fx.filter((x) => x.kind === 'record' && nowFrame() - x.at < 135).slice(-1)[0];
+  const ambiance = state?.ambiance?.couleur ?? null;
   const hoche = reactions.length ? Math.max(0, 1 - reactions[reactions.length - 1].age / 0.8) : 0;
   const recentGift = fx.filter((x) => x.kind === 'gift' && nowFrame() - x.at < 75).slice(-1)[0];
 
@@ -188,7 +204,7 @@ export const LondresApp: React.FC = () => {
     demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: !!portrait && !!it?.portrait && !portrait.failed && portrait.atlas,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
-    peintre: {etat, pinceau: tip, parle: peintreProps.parle}, voix: voix.etat(), album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
+    peintre: {etat, pinceau: tip, parle: peintreProps.parle}, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
   return (
@@ -201,7 +217,8 @@ export const LondresApp: React.FC = () => {
         <line x1={T.x + T.size - 40} y1={T.y + T.size} x2={T.x + T.size + 30} y2={1760} stroke="#7a4a22" strokeWidth={18} strokeLinecap="round" />
         <line x1={T.x + T.size / 2} y1={T.y - 40} x2={T.x + T.size / 2 + 40} y2={1780} stroke="#6a3f1c" strokeWidth={16} strokeLinecap="round" />
         <rect x={T.x - 22} y={T.y + T.size + 8} width={T.size + 44} height={16} rx={5} fill="#8b5a2b" />
-        <rect x={T.x - 16} y={T.y - 14} width={T.size + 32} height={T.size + 28} rx={4} fill="#fbf6e9" stroke="#8b5a2b" strokeWidth={8} />
+        {ambiance && <rect data-testid="ambiance" x={T.x - 60} y={T.y - 58} width={T.size + 120} height={T.size + 116} rx={40} fill={ambiance} opacity={0.28 + 0.08 * Math.sin(t * 2)} style={{filter: 'blur(18px)'}} />}
+        <rect x={T.x - 16} y={T.y - 14} width={T.size + 32} height={T.size + 28} rx={4} fill="#fbf6e9" stroke={ambiance ?? '#8b5a2b'} strokeWidth={ambiance ? 12 : 8} />
       </svg>
       <div style={{position: 'absolute', left: T.x, top: T.y, width: T.size, height: T.size}}>
         <Toile source={active ? src : null} atlas={atlas} reveal={reveal} glow={glow} erase={erase} time={f / FPS} size={T.size} />
@@ -219,7 +236,13 @@ export const LondresApp: React.FC = () => {
       <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} />
       <Galerie t={t} recent={recent} envol={envol} toile={T} />
       <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} />
+      <Ticker t={t} album={albumTotal} vote={!!state?.vote} appel={state?.appel ?? 'commentaire'} />
       <Reactions items={reactions} />
+      {state?.vote && <PanneauVote vote={state.vote} t={t} />}
+      {partage && <Partage pseudo={partage.pseudo ?? ''} age={(nowFrame() - partage.at) / FPS} />}
+      {record && <Record n={record.n ?? 0} age={(nowFrame() - record.at) / FPS} />}
+      {(state?.partages ?? 0) > 0 && <div data-testid="partages" style={{position: 'absolute', left: ZONE.galerie.x + 10, top: ZONE.galerie.y - 30, zIndex: 6, transform: 'rotate(2deg)', background: '#ffc83d', color: '#1d1832',
+        borderRadius: 16, padding: '2px 12px', fontFamily: 'system-ui, sans-serif', fontWeight: 900, fontSize: 24}}>🔁 {state!.partages} partage{state!.partages! > 1 ? 's' : ''}</div>}
       {albumTotal > 0 && <div data-testid="album-compteur" style={{position: 'absolute', left: ZONE.galerie.x + ZONE.galerie.w - 200, top: ZONE.galerie.y - 30, zIndex: 6,
         background: '#3a2b6b', color: '#fff', borderRadius: 18, padding: '4px 16px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 22,
         transform: `rotate(-3deg) scale(${1 + 0.04 * Math.sin(t * 2.4)})`}}>📚 {albumTotal} croquis</div>}
@@ -240,3 +263,24 @@ export const LondresApp: React.FC = () => {
 };
 
 const MemoDecor = React.memo(Decor);
+
+// Bandeau d'appels à l'action, en rotation (invitations simples : rien n'est promis en échange d'un abonnement,
+// d'un partage ou d'un cadeau — règles TikTok).
+const Ticker: React.FC<{t: number; album: number; vote: boolean; appel: string}> = ({t, album, vote, appel}) => {
+  const msgs = [
+    appel === 'abonnement' ? '🎨 Abonne-toi ou écris « moi » pour entrer dans la file' : '💬 Écris « moi » dans le chat pour entrer dans la file',
+    '❤️ Abonne-toi pour ne rater aucun live de l’atelier',
+    '🔁 Partage le live à un ami qui aime l’art',
+    vote ? '🗳 Vote en cours : écris ta couleur !' : '🗳 Bientôt : le chat choisit la couleur de l’atelier',
+    ...(album > 0 ? [`📚 ${album} croquis peints pendant ce live`] : []),
+  ];
+  const P = 7, i = Math.floor(t / P) % msgs.length, k = (t % P) / P;
+  const y = k < 0.06 ? (1 - k / 0.06) * 30 : k > 0.94 ? -((k - 0.94) / 0.06) * 30 : 0;
+  const op = k < 0.06 ? k / 0.06 : k > 0.94 ? (1 - k) / 0.06 : 1;
+  return (
+    <div data-testid="ticker" style={{position: 'absolute', left: 0, right: 0, top: 1222, textAlign: 'center', zIndex: 7, pointerEvents: 'none'}}>
+      <span style={{display: 'inline-block', transform: `translateY(${y}px)`, opacity: op, background: 'rgba(18,14,44,0.82)', color: '#fff', borderRadius: 22,
+        padding: '6px 22px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 25, border: '3px solid rgba(255,200,61,0.8)'}}>{msgs[i]}</span>
+    </div>
+  );
+};

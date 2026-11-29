@@ -11,8 +11,9 @@ export function attachHandlers(conn, h) {
   conn.on(WebcastEvent.CHAT, (d) => {
     const u = userFromTikTok(d?.user); const cmd = parseChatCommand(d?.comment ?? d?.content);
     if (u && cmd) h.chatCommand(u, cmd);
-    if (u) h.comment?.(u);
+    if (u) h.comment?.(u, String(d?.comment ?? d?.content ?? ''));
   });
+  conn.on(WebcastEvent.SHARE, (d) => {const u = userFromTikTok(d?.user); h.share?.(u ?? {});});
   conn.on(WebcastEvent.LIKE, (d) => h.like(Math.max(1, Number(d?.likeCount ?? d?.count) || 1)));
   conn.on(WebcastEvent.GIFT, (d) => {
     const g = giftCompleted(d);
