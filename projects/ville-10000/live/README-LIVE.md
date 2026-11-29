@@ -9,6 +9,10 @@ dans la file. Ils peuvent ajouter un métier ou une couleur pour leur petit pers
 À l'écran, sous le compteur d'habitants, une barre **« objectif du live »** compte les abonnés gagnés pendant ce
 live. Quand l'objectif est atteint : feu d'artifice, bandeau « OBJECTIF ATTEINT ! », puis l'objectif monte d'un palier.
 
+Quand personne n'attend, le robot peint en boucle une **invitation** (« TON PORTRAIT ICI ? » + « ABONNE-TOI ! »), puis
+l'efface : un nouveau spectateur comprend le principe en quelques secondes. Ce n'est pas un habitant (rien n'est
+enregistré) et un vrai abonné passe aussitôt devant.
+
 Rythme automatique : environ 10 s par personne, puis 7 s dès 4 personnes en attente, puis 4 s dès 11. La file ne
 déborde jamais, même pendant un pic d'abonnements.
 
@@ -59,15 +63,34 @@ Pour forcer une qualité : ajoute `?qualite=haute` (ou `moyenne`, `basse`) à l'
 2. Lanceur, choix **2**. La régie s'ouvre et doit afficher « ● connecté ». Sinon, le serveur réessaie seul (5 s, 10 s,
    20 s… jusqu'à 60 s). Si TikTok fige la connexion sans prévenir (plus aucun message pendant 3 min), le serveur
    relance la connexion tout seul et l'écrit dans le journal.
-3. **Capture de la scène** :
-   - **OBS** : source « Navigateur », URL `http://localhost:8787/`, largeur 1080, hauteur 1920, coche
-     « Contrôler l'audio via OBS ».
-   - **TikTok LIVE Studio** : source « lien / navigateur » si ton logiciel la propose. Sinon, ouvre la scène dans
-     Chrome et capture la fenêtre. Je n'ai pas pu vérifier les menus de LIVE Studio.
+3. **Capture de la scène** : voir la section suivante.
 4. Garde la **régie** ouverte (deuxième écran). Si le serveur plante, le lanceur le redémarre en 2 s et la file
    reprend où elle en était (rien n'est perdu).
 5. Pour arrêter : **Ctrl+C** dans la fenêtre noire. Un **bilan** du live (abonnés gagnés, portraits peints, objectifs
    atteints, pic de spectateurs ; des nombres seulement) est écrit dans `out/lives/`.
+
+## 4 bis. Mettre la scène dans ton live (cadre 9:16)
+La scène est toujours un cadre **vertical 9:16** (1080 × 1920). Dans une fenêtre d'une autre forme, elle est réduite et
+**centrée**, avec des bandes noires autour : ne capture que la zone centrale.
+
+**La fenêtre de capture** (le plus simple) : au démarrage, le lanceur ouvre une fenêtre **« La Grande Place — live »**
+sans onglets ni barre d'adresse, qui se règle seule au plus grand format 9:16 de ton écran (Chrome ou Edge, avec un profil
+à part : n'interfère pas avec ton navigateur). Le son y démarre sans clic, et elle continue d'être dessinée même cachée
+derrière une autre fenêtre. Si tu l'as fermée : bouton **« 🎬 Fenêtre de capture 9:16 »** de la régie.
+Touches dans la scène : **F** plein écran, **R** recadrer la fenêtre en 9:16. Le curseur disparaît tout seul.
+
+- **TikTok LIVE Studio** : mets ta scène LIVE Studio en **portrait**, puis **Ajouter une source → Capture de fenêtre →
+  « La Grande Place — live »**, et étire la source sur toute la hauteur. N'utilise pas la source « Lien » : d'après la
+  documentation d'un autre logiciel, LIVE Studio n'accepte que des adresses `https://`, et la scène est en `http://localhost`.
+  Capture noire ? Essaie une autre méthode de capture si LIVE Studio en propose, ou passe par OBS ci-dessous.
+- **OBS** : source **« Navigateur »**, URL `http://localhost:8787/`, largeur 1080, hauteur 1920 : qualité maximale, sans
+  fenêtre à garder ouverte. Pour l'envoyer dans LIVE Studio : **« Démarrer la caméra virtuelle »** dans OBS (canevas
+  1080 × 1920), puis dans LIVE Studio une source caméra **« OBS Virtual Camera »** (le son passe alors par le son de l'ordinateur).
+- **Enregistrement d'écran** (pour une vidéo) : enregistre la fenêtre de capture, ou passe en plein écran (**F**) et ne
+  garde que la bande centrale.
+
+Je n'ai pas pu ouvrir LIVE Studio ici : les noms de menus viennent de son aide en ligne. La fenêtre de capture elle-même
+est testée (vraie fenêtre Chrome, format 9:16, son actif sans clic).
 
 ## 5. La régie (http://localhost:8787/control)
 | Élément | Effet |
@@ -78,6 +101,7 @@ Pour forcer une qualité : ajoute `?qualite=haute` (ou `moyenne`, `basse`) à l'
 | Retirer | enlève quelqu'un (troll, pseudo déplacé) : il disparaît du mur, de la file et des vidéos |
 | Ajouter à la main | mode secours si TikTok coupe le connecteur : tu tapes le pseudo, le live continue |
 | Objectif du live −5 / +5 | ajuste l'objectif en direct (jamais en dessous du nombre déjà atteint) |
+| 🎬 Fenêtre de capture 9:16 | rouvre la scène dans une fenêtre verticale, prête à capturer |
 | 👀 spectateurs · Écran : N img/s | nombre de spectateurs annoncé par TikTok ; fluidité réelle de chaque scène ouverte |
 
 La régie affiche aussi l'état de chaque portrait (📷 photo / 🔤 monogramme, avec la raison : photo introuvable,
@@ -101,6 +125,8 @@ d'habitude : `npm run episode -- --numero N` (Mac/Linux, voir `README.md`). Gard
 ## 8. Dépannage
 | Problème | Solution |
 |---|---|
+| La scène est toute petite dans un coin | Version d'avant le 2026-11-29 (bug de mise à l'échelle) : prends le dernier zip. |
+| Capture noire dans LIVE Studio | Garde la fenêtre de capture ouverte (pas réduite) ; essaie une autre méthode de capture, ou OBS + caméra virtuelle (section 4 bis). |
 | Quelque chose ne va pas | Lanceur, choix **3** (ou `npm run live:check`) : il dit quoi et comment corriger. |
 | « Le port 8787 est déjà utilisé » | Un live tourne déjà dans une autre fenêtre : ferme-la. Sinon mets `"port": 8788` dans `live/reglages.json`. |
 | « connexion impossible » | Vérifie que tu es bien en live et que le pseudo est le bon. Mets à jour : `npm install tiktok-live-connector@latest`. |

@@ -37,8 +37,10 @@ Les anciens abonnés écrivent !moi dans le chat pour passer aussi.
 ------------------
   a. Lance ton live sur TikTok (LIVE Studio ou l'appli).
   b. Lanceur, choix 2 « Live TikTok ». La première fois, il demande ton pseudo TikTok.
-  c. Dans OBS ou TikTok LIVE Studio : ajoute une source « Navigateur »,
-     adresse http://localhost:8787/ , largeur 1080, hauteur 1920.
+  c. Une fenêtre verticale « La Grande Place — live » s'ouvre toute seule (format 9:16).
+     TikTok LIVE Studio (scène en portrait) : Ajouter une source > Capture de fenêtre >
+     « La Grande Place — live ». OBS : source « Navigateur », http://localhost:8787/ , 1080 x 1920.
+     Fenêtre fermée ? Bouton « Fenêtre de capture 9:16 » dans la régie.
   d. Garde la régie ouverte : http://localhost:8787/control
      (Pause, Passer, bouton panique « Effacer maintenant », ajout à la main, objectif du live.)
   e. Pour arrêter : Ctrl+C dans la fenêtre noire. Tout est enregistré, même en cas de plantage.
@@ -58,7 +60,7 @@ Les anciens abonnés écrivent !moi dans le chat pour passer aussi.
 
 5. CE QUI EST VÉRIFIÉ, CE QUI NE L'EST PAS
 -------------------------------------------
-  Vérifié automatiquement (88 tests, voir live/TESTS.md) : 1 000 abonnés d'affilée sans perte
+  Vérifié automatiquement (95 tests, voir live/TESTS.md) : 1 000 abonnés d'affilée sans perte
   ni doublon, plantage du PC sans perte, photos en panne, reconnexions, qualité d'image adaptée
   à la puissance du PC, installation à neuf depuis ce zip.
   À vérifier chez toi (impossible depuis l'atelier de fabrication) : la connexion réelle à TikTok

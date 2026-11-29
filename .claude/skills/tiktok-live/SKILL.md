@@ -19,7 +19,8 @@ npm test                                # 79 tests (~2 min) ; npm run test:compl
 npm run zip                             # out/La-Ville-des-10000.zip (sans node_modules ; refuse s'il voit une clé API)
 npm run live:review                     # captures de chaque phase (rythme « lent »)
 ```
-Scène `?qualite=auto|haute|moyenne|basse`, `?fps`, `?zones` (zones couvertes par l'interface TikTok),
+Scène `?fenetre` (fenêtre de capture : se règle au plus grand 9:16 de l'écran), `?demo=0` (sans invitation), touches **F**
+(plein écran) / **R** (recadrer), `?qualite=auto|haute|moyenne|basse`, `?fps`, `?zones` (zones couvertes par l'interface TikTok),
 `?cam=dist,hauteur,profondeur,elevation`, `?son=0`, `?debug`.
 Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, port, silenceMinutes, ouvrirNavigateur) et
 `live/cles.txt` (ANTHROPIC_API_KEY, EULER_API_KEY) — tous deux gitignorés, créés au premier lancement, **ignorés en mode test**.
@@ -37,6 +38,7 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 | `core/artist.mjs` | ne lève jamais : photo → portrait (pool) + Claude (si clé) ; sinon couleurs locales ; raison de secours précise |
 | `core/registry.mjs` | **journal en ajout seul** (synchrone) + instantané atomique regroupé ; rejeu au démarrage ; `Registry.load` en lecture seule |
 | `sources/tiktok.mjs` | `attachHandlers` (+ `roomUser` → spectateurs, `decodedData` → activité), `connectTikTok` (reconnexion 5→60 s, **chien de garde** : silence > `silenceMs` → relance, seuil ×2 jusqu'à ×5), `replaySource`, `isLive` (diagnostic) |
+| `core/fenetre.mjs` | fenêtre de capture : Chrome/Edge/Brave/Chromium en `--app`, profil dédié `out/fenetre-capture`, `--autoplay-policy=no-user-gesture-required`, `--disable-backgrounding-occluded-windows` ; repli navigateur par défaut |
 | `check.mjs` / `lancer.mjs` | diagnostic (verdicts ok/info/warn/err + solution en clair, essai à blanc réel) ; lanceur (vérif rapide, construction, menu, **supervision : redémarre le serveur planté**, `--reprise`) |
 | `server.mjs` | file de préparation FIFO ×3, portraits **en mémoire** servis seulement pour l'item en cours et les 2 suivants (`no-store`), `/health`, `/test/frame` (mode test uniquement), reprise de la file au démarrage, 127.0.0.1 par défaut |
 | `scene/` | Vite + r3f ; **qualité** haute/moyenne/basse (dpr 1/0,8/0,6, ombres 2048/1024/0, AA) recréée par `key` sur le Canvas, auto : < 20 img/s pendant 4 s → un cran plus bas (OBS en 25 img/s ne doit rien déclencher), jamais de remontée ; la scène envoie `{cmd:'ecran', fps, qualite}` toutes les 2 s ; HUD : barre « objectif du live » + bandeau de célébration ; `Mural.tsx` (mur de briques, shader de peinture en zigzag + brouillard de bombe + buff avec coulures, tag), robot sur nacelle ciseaux qui vise le front de peinture, file de fantômes, HUD |
@@ -56,6 +58,12 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
   `createBaseWebcastPushFrame` renvoie un `BinaryWriter` déjà encodé (`.finish()`). Le type interne `Text` (displayText)
   n'est pas exporté sous ce nom : écrire l'objet complet (`pieces: []`).
 
+- **Canvas r3f dans un parent mis à l'échelle en CSS** (`transform: scale`) : r3f mesure avec `getBoundingClientRect` (taille
+  APRÈS transformation) → rendu réduit deux fois dans un coin. Toujours `resize={{offsetSize: true}}`. Tester la scène dans
+  des fenêtres plus petites que 1080×1920 (les tests en taille exacte ne voient rien).
+- **Invitation (file vide)** : Paint synthétique côté écran (`n: 0`, aucun pseudo, jamais envoyé au serveur ni enregistré) ;
+  `t0` constant par boucle (sinon les sons se redéclenchent à chaque image) ; `__live.phase` reste `attente`, `__live.demo` décrit la boucle.
+- **LIVE Studio** : la source « Lien » n'accepte que `https://` (d'après une doc tierce) → capture de fenêtre ou OBS (navigateur + caméra virtuelle).
 - **Port occupé** : `ws` (WebSocketServer sur un serveur http) relaie l'erreur `listen` sur `wss` ; sans gestionnaire sur `wss`,
   l'exception part dans `uncaughtException` et le serveur reste vivant sans écouter. Brancher le gestionnaire sur `server` ET `wss`.
 - **Windows** : `.bat` en CRLF (`.gitattributes`), `call npm`, pas de parenthèses dans les `echo` d'un bloc, texte sans accents

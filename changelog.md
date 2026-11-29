@@ -249,3 +249,13 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   espaces et accents, Node 22 et Node 20. Pipeline vidéo rendu portable (navigateur Remotion téléchargé hors conteneur,
   `tools/` cherché dans le projet puis dans le dépôt).
 - Non testable ici : Windows/Mac réels, connexion TikTok réelle, clé Claude, GPU, capture OBS/LIVE Studio.
+
+## 2026-11-29 (3) — Live : scène cadrée 9:16 dans n'importe quelle fenêtre + fenêtre de capture
+- **Bug signalé par l'utilisateur** (capture d'écran) : dans une fenêtre plus petite que 1080×1920, le rendu 3D était
+  réduit deux fois et tombait dans un coin (r3f mesurait la taille après le `scale` CSS). Correction `resize.offsetSize`,
+  cadre 9:16 centré avec bandes noires, test sur trois tailles de fenêtre (les tests précédents tournaient en taille exacte).
+- **Fenêtre de capture** ouverte par le lanceur (Chrome/Edge en mode application, profil dédié) : 9:16 au plus grand,
+  sans barre d'adresse, son sans clic, rendu même cachée ; testée en vraie fenêtre sur écran virtuel. Bouton dans la régie.
+- **Invitation** quand la file est vide : le robot peint « TON PORTRAIT ICI ? » + « ABONNE-TOI ! », l'efface, recommence
+  (aucun faux habitant : rien n'est enregistré, un vrai abonné passe devant).
+- État technique (TikTok non connecté) retiré de l'écran diffusé (régie seulement). 95 tests.

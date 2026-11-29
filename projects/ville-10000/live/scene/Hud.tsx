@@ -16,8 +16,8 @@ const line = (top: number, children: React.ReactNode, style: React.CSSProperties
   <div style={{position: 'absolute', top, width: 1080, textAlign: 'center', textShadow: shadow, ...style}}>{children}</div>
 );
 
-export const Hud: React.FC<{frame: number; state: LiveState | null; paint: Paint | null; phase: string | null; online: boolean; fx?: Fx[]}> =
-  ({frame: f, state, paint, phase, online, fx = []}) => {
+export const Hud: React.FC<{frame: number; state: LiveState | null; paint: Paint | null; phase: string | null; online: boolean; fx?: Fx[]; demoVisible?: boolean}> =
+  ({frame: f, state, paint, phase, online, fx = [], demoVisible = false}) => {
     const [unlocked, setUnlocked] = useState(false);
     const total = state?.total ?? 0, goal = state?.goal ?? 10000;
     const it = paint?.item;
@@ -72,14 +72,15 @@ export const Hud: React.FC<{frame: number; state: LiveState | null; paint: Paint
         {queue.length > 0 && line(660, <span data-testid="next" style={{fontSize: 27, color: '#dfe4ff'}}>
           À SUIVRE : {queue.slice(0, 3).map((q) => q.pseudo).join(' · ')}{queue.length > 3 ? ` (+${queue.length - 3})` : ''}</span>)}
         {/* file vide : l'appel s'affiche sur le mur vide */}
-        {idle && line(850, <div data-testid="idle" style={{transform: `scale(${1 + 0.03 * Math.sin(f / 6)})`}}>
+        {/* pendant l'invitation peinte, c'est le mur qui parle : le texte s'efface */}
+        {idle && !demoVisible && line(850, <div data-testid="idle" style={{transform: `scale(${1 + 0.03 * Math.sin(f / 6)})`}}>
           <div style={{fontSize: 60, color: '#ffc24a'}}>TON PORTRAIT ICI ?</div>
           <div style={{fontSize: 44, marginTop: 8}}>ABONNE-TOI :</div>
           <div style={{fontSize: 44}}>TU PASSES TOUT DE SUITE !</div>
         </div>)}
         {toast && line(1150, <span style={{fontSize: 30, background: 'rgba(8,12,36,0.8)', padding: '10px 24px', borderRadius: 24, textShadow: 'none'}}>{toast.text}</span>)}
-        {!online && line(1210, <span data-testid="offline" style={{fontSize: 24, color: '#ff9d9d'}}>⚠ connexion au serveur perdue — reconnexion…</span>)}
-        {online && state && !state.connected && state.mode.startsWith('TikTok') && line(1210, <span style={{fontSize: 22, color: '#ff9d9d', opacity: 0.85}}>⚠ connexion TikTok en cours…</span>)}
+        {/* état technique : discret (les spectateurs le voient) ; l'état de TikTok n'est affiché que dans la régie */}
+        {!online && <div data-testid="offline" style={{position: 'absolute', left: 24, top: 1240, fontSize: 18, color: '#ff9d9d', opacity: 0.7, fontFamily: 'system-ui, sans-serif'}}>● reconnexion…</div>}
         {!unlocked && sound.blocked && (
           <div onClick={() => {sound.resume(); setUnlocked(true);}} style={{position: 'absolute', bottom: 40, left: 40, pointerEvents: 'auto', cursor: 'pointer',
             background: 'rgba(0,0,0,0.7)', padding: '14px 22px', borderRadius: 16, fontSize: 28}}>🔈 cliquer pour activer le son</div>

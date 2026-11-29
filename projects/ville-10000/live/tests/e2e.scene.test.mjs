@@ -18,8 +18,8 @@ before(async () => {
 after(async () => {await browser?.close(); await av?.close();});
 
 // qualité FIXÉE par défaut : en rendu logiciel (1-4 img/s), le mode auto baisserait la qualité pendant les mesures
-async function openScene(srv, q = '?qualite=haute') {
-  const page = await browser.newPage({viewport: {width: 1080, height: 1920}});
+async function openScene(srv, q = '?qualite=haute&demo=0', viewport = {width: 1080, height: 1920}) {
+  const page = await browser.newPage({viewport});
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {if (m.type() === 'error') errors.push(m.text());});
@@ -112,7 +112,7 @@ test('panne du serveur en plein live : l’écran l’indique, se reconnecte seu
   } finally {await page.close(); await srv.stop();}
 });
 
-test('pas de fuite : 3 × 8 portraits enchaînés — une fois le cache d’étiquettes plein, plus aucune croissance', {timeout: 600000}, async () => {
+test('pas de fuite : lots de 8 portraits enchaînés — une fois le cache d’étiquettes plein, plus aucune croissance', {timeout: 900000}, async () => {
   const srv = await startServer(['--rythme', 'rush']);
   const {page, live} = await openScene(srv);
   try {
@@ -126,11 +126,16 @@ test('pas de fuite : 3 × 8 portraits enchaînés — une fois le cache d’éti
       await sleep(2500); // > délai de libération différée (1,5 s)
       return live();
     };
-    const a = await batch(1), b = await batch(2), c = await batch(3);
-    console.log(`  textures : départ ${base.textures} · après 8 : ${a.textures} · 16 : ${b.textures} · 24 : ${c.textures} (étiquettes en cache : ${c.labels}, portraits en cache : ${c.portraitCache}) · tas JS ${(base.heap / 1e6).toFixed(0)} -> ${(c.heap / 1e6).toFixed(0)} Mo`);
+    // Le cache d'étiquettes (24) se remplit plus ou moins vite selon la vitesse de la machine (images sautées) :
+    // on enchaîne des lots jusqu'à ce qu'il soit plein, PUIS un lot de plus ne doit plus rien ajouter.
+    const runs = [await batch(1)];
+    while (runs.at(-1).labels < 24 && runs.length < 5) runs.push(await batch(runs.length + 1));
+    const b = runs.at(-1), c = await batch(runs.length + 1);
+    runs.push(c);
+    console.log(`  textures : départ ${base.textures} · ${runs.map((r, i) => `après ${8 * (i + 1)} : ${r.textures}`).join(' · ')} (étiquettes en cache : ${c.labels}, portraits en cache : ${c.portraitCache}) · tas JS ${(base.heap / 1e6).toFixed(0)} -> ${(c.heap / 1e6).toFixed(0)} Mo`);
     assert.equal(c.portraitCache, 0, 'aucun portrait gardé');
-    assert.ok(c.labels <= 24, 'cache d’étiquettes plafonné');
-    assert.ok(c.textures <= b.textures + 1, `les textures croissent encore : ${b.textures} -> ${c.textures}`);
+    assert.ok(b.labels >= 24 && c.labels <= 24, `cache d’étiquettes plein puis plafonné (${b.labels} -> ${c.labels})`);
+    assert.ok(c.textures <= b.textures + 1, `les textures croissent encore une fois le cache plein : ${b.textures} -> ${c.textures}`);
     assert.ok(c.textures <= base.textures + 24 + 3, `textures au-delà du plafond : ${c.textures}`);
     assert.ok(c.geometries <= b.geometries + 10, `géométries : ${b.geometries} -> ${c.geometries}`);
   } finally {await page.close(); await srv.stop();}
@@ -157,7 +162,7 @@ test('ville à 5 000 habitants : la scène se charge et affiche le bon compteur'
 
 test('qualité automatique : machine lente -> la scène baisse d’elle-même (haute -> moyenne -> basse) et le dit à la régie', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
-  const {page, errors, live} = await openScene(srv, '');
+  const {page, errors, live} = await openScene(srv, '?demo=0');
   try {
     assert.equal((await live()).qualiteAuto, true);
     const seen = new Set();
@@ -186,4 +191,83 @@ test('objectif du live : barre à l’écran, célébration visible quand il est
     assert.match(await page.getByTestId('objectif').innerText(), /2\s*\/\s*4/);
     assert.deepEqual(errors, []);
   } finally {await page.close(); await srv.stop();}
+});
+
+test('fenêtre plus petite que 1080×1920 : la 3D remplit tout le cadre 9:16, centré, avec des bandes noires autour', {timeout: 120000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  try {
+    for (const viewport of [{width: 723, height: 850}, {width: 1280, height: 720}, {width: 540, height: 960}]) {
+      const {page, errors} = await openScene(srv, '?qualite=haute&demo=0', viewport);
+      try {
+        await sleep(2500);
+        const m = await page.evaluate(() => {
+          const c = document.querySelector('canvas'), r = c.getBoundingClientRect();
+          return {buf: [c.width, c.height], rect: [r.x, r.y, r.width, r.height], stage: window.__stage()};
+        });
+        const k = Math.min(viewport.width / 1080, viewport.height / 1920);
+        assert.deepEqual(m.buf, [1080, 1920], `${viewport.width}×${viewport.height} : rendu 3D en pleine définition (bug : réduit deux fois)`);
+        assert.ok(Math.abs(m.rect[2] - 1080 * k) < 2 && Math.abs(m.rect[3] - 1920 * k) < 2, `taille affichée ${m.rect}`);
+        assert.ok(Math.abs(m.rect[0] - (viewport.width - 1080 * k) / 2) < 2, 'centré horizontalement');
+        assert.ok(Math.abs(m.rect[1] - (viewport.height - 1920 * k) / 2) < 2, 'centré verticalement');
+        // pixels : coin bas-droit DU CADRE = la place (bleu nuit), bandes = noir pur
+        const png = await page.screenshot();
+        const {data, info} = await (await import('sharp')).default(png).raw().toBuffer({resolveWithObject: true});
+        const px = (x, y) => {const i = (Math.round(y) * info.width + Math.round(x)) * info.channels; return [data[i], data[i + 1], data[i + 2]];};
+        const inside = px(m.rect[0] + m.rect[2] - 6, m.rect[1] + m.rect[3] * 0.8);
+        assert.ok(inside[2] > 40, `coin bas-droit du cadre dessiné par la 3D (${inside})`);
+        if (m.rect[0] > 10) assert.deepEqual(px(4, viewport.height / 2), [0, 0, 0], 'bande noire à gauche');
+        await page.screenshot({path: `${SHOTS}/fenetre-${viewport.width}x${viewport.height}.jpg`, type: 'jpeg', quality: 80});
+        assert.deepEqual(errors, []);
+      } finally {await page.close();}
+    }
+  } finally {await srv.stop();}
+});
+
+test('file vide : le robot peint l’invitation « TON PORTRAIT ICI ? », l’efface, recommence ; un vrai abonné passe aussitôt devant', {timeout: 150000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors, live} = await openScene(srv, '?qualite=haute');
+  try {
+    const seen = [];
+    await waitFor(async () => {
+      const l = await live();
+      assert.equal(l.phase, 'attente', 'l’invitation n’est jamais un vrai passage');
+      if (l.demo && seen.at(-1) !== l.demo.phase) seen.push(l.demo.phase);
+      return seen.includes('effacement');
+    }, {timeout: 60000, every: 100, what: 'boucle d’invitation complète'});
+    assert.deepEqual(seen.filter((p, i) => seen.indexOf(p) === i).filter((p) => p !== 'approche'), ['peinture', 'pose', 'effacement']);
+    assert.equal((await srv.health()).habitants, 0, 'rien n’est enregistré');
+    await waitFor(async () => (await live()).demo?.phase === 'peinture', {timeout: 30000, what: 'nouvelle boucle'});
+    await page.screenshot({path: `${SHOTS}/invitation.jpg`, type: 'jpeg', quality: 80});
+    await srv.frame(F.frame(F.follow(user(95, av.url('/ok/selfie.jpg')))));
+    await waitFor(async () => {const l = await live(); return l.n === 1 && l.demo === null;}, {timeout: 30000, what: 'le vrai abonné remplace l’invitation'});
+    assert.deepEqual(errors, []);
+  } finally {await page.close(); await srv.stop();}
+});
+
+// Vraie fenêtre d'application (arguments exacts du lanceur) sur un écran virtuel : seulement là où Xvfb existe (Linux)
+const xvfb = ['/usr/bin/Xvfb', '/usr/local/bin/Xvfb'].find((f) => fs.existsSync(f));
+test('fenêtre de capture du lanceur : vraie fenêtre Chrome sans barre d’adresse, 9:16, son actif sans clic', {timeout: 120000, skip: !xvfb && 'Xvfb absent (test Linux uniquement)'}, async () => {
+  const {spawn} = await import('node:child_process');
+  const {captureArgs} = await import('../core/fenetre.mjs');
+  const display = `:${90 + Math.floor(Math.random() * 9)}`;
+  const X = spawn(xvfb, [display, '-screen', '0', '1920x1080x24'], {stdio: 'ignore'});
+  const srv = await startServer(['--rythme', 'normal']);
+  const dbg = 19300 + Math.floor(Math.random() * 400);
+  const profile = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'fenetre-'));
+  const chrome = spawn(chromium.executablePath(), [...captureArgs(`${srv.url.replace('127.0.0.1', 'localhost')}/?fenetre&qualite=haute`, profile), `--remote-debugging-port=${dbg}`,
+    '--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], {env: {...process.env, DISPLAY: display}, stdio: 'ignore'});
+  let cdp;
+  try {
+    cdp = await waitFor(async () => {try {return await chromium.connectOverCDP(`http://127.0.0.1:${dbg}`);} catch {return null;}}, {timeout: 30000, what: 'fenêtre lancée'});
+    const page = await waitFor(() => cdp.contexts()[0]?.pages().find((p) => p.url().includes('fenetre')), {timeout: 20000, what: 'page de la scène'});
+    await waitFor(() => page.evaluate(() => window.__live?.online), {timeout: 30000, what: 'scène connectée'});
+    await sleep(2500);
+    const m = await page.evaluate(() => ({inner: [innerWidth, innerHeight], toolbar: outerHeight - innerHeight, sounds: window.__live.sounds,
+      canvas: (() => {const c = document.querySelector('canvas'); return [c.width, c.height];})()}));
+    assert.ok(Math.abs(m.inner[0] / m.inner[1] - 9 / 16) < 0.006, `format 9:16 (${m.inner})`);
+    assert.ok(m.inner[1] >= 900, `fenêtre haute (${m.inner})`);
+    assert.deepEqual(m.canvas, [1080, 1920]);
+    assert.equal(m.sounds.state, 'running', 'son actif sans clic (autoplay)');
+    await page.screenshot({path: `${SHOTS}/fenetre-capture-reelle.jpg`, type: 'jpeg', quality: 80});
+  } finally {await cdp?.close().catch(() => {}); chrome.kill(); X.kill(); await srv.stop(); fs.rmSync(profile, {recursive: true, force: true});}
 });

@@ -45,7 +45,7 @@
   <button id="pause">⏸ Pause</button>
   <button id="skip">⏭ Passer</button>
   <button id="erase" class="panic" title="Efface immédiatement le portrait affiché (photo inappropriée)">🧽 Effacer maintenant</button>
-  <a class="pill" href="/" target="_blank">Ouvrir la scène ↗</a>
+  <button id="fenetre" title="Ouvre la scène dans une fenêtre verticale 9:16, à capturer dans LIVE Studio (Capture de fenêtre) ou à enregistrer">🎬 Fenêtre de capture 9:16</button>
 </header>
 <main>
   <section>
@@ -122,6 +122,11 @@
   $('pause').onclick = () => cmd({cmd: 'pause'});
   $('skip').onclick = () => cmd({cmd: 'skip'});
   $('erase').onclick = () => cmd({cmd: 'erase'});
+  // fenêtre surgissante 9:16 (le lanceur en ouvre une encore plus propre, sans barre d'adresse) ; elle se règle seule
+  $('fenetre').onclick = () => {
+    const h = Math.min(screen.availHeight - 80, 1920), w = Math.round(h * 9 / 16);
+    window.open('/?fenetre', 'grande-place-scene', `popup,width=${w},height=${h},left=${Math.round((screen.availWidth - w) / 2)},top=0`);
+  };
   $('goalplus').onclick = () => last?.session && cmd({cmd: 'objectif', value: last.session.objectif + 5});
   $('goalminus').onclick = () => last?.session && cmd({cmd: 'objectif', value: Math.max(1, last.session.objectif - 5)});
   $('add').onsubmit = (e) => { e.preventDefault(); cmd({cmd: 'add', pseudo: $('pseudo').value, texte: $('texte').value}); $('pseudo').value = ''; $('texte').value = ''; };

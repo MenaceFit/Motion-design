@@ -47,8 +47,8 @@ export function monogram(pseudo: string, colors: string[] = ['#ff4f8b', '#5fd3ff
   return t;
 }
 
-/** Tag du pseudo (lettrage graffiti) + numéro d'habitant. */
-export function tagTexture(pseudo: string, n: number) {
+/** Tag du pseudo (lettrage graffiti) + numéro d'habitant (ou une pastille libre : badge). */
+export function tagTexture(pseudo: string, n: number, badge?: string) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 192;
   const g = c.getContext('2d')!;
   let size = 120;
@@ -65,13 +65,52 @@ export function tagTexture(pseudo: string, n: number) {
   g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.strokeText(pseudo, -3, -4);
   g.restore();
   // pastille numéro
-  const bx = x0 + w + 40, label = `N°${n}`;
+  const bx = x0 + w + 40, label = badge ?? `N°${n}`;
   g.font = '56px "Archivo Black", sans-serif';
   const bw = g.measureText(label).width + 44;
   g.fillStyle = '#16122a'; g.beginPath(); g.roundRect(bx, 62, bw, 76, 38); g.fill();
   g.fillStyle = '#5fd3ff'; g.fillText(label, bx + 22, 102);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/**
+ * Invitation peinte quand la file est vide (boucle de démonstration) : silhouette « ? » + « TON PORTRAIT ICI ».
+ * Ce n'est PAS un habitant : aucun pseudo, aucun numéro, rien n'est enregistré.
+ */
+let invite: {tex: THREE.CanvasTexture; tag: THREE.CanvasTexture} | null = null;
+export function inviteTextures() {
+  if (invite) return invite;
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const grd = g.createLinearGradient(0, 0, 512, 512);
+  grd.addColorStop(0, '#ffc24a'); grd.addColorStop(0.55, '#ff7a6b'); grd.addColorStop(1, '#ff4f8b');
+  g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 90; i++) { // brouillard de bombe
+    g.fillStyle = `rgba(255,255,255,${0.05 + rnd() * 0.18})`;
+    g.beginPath(); g.arc(rnd() * 512, rnd() * 512, 2 + rnd() * 16, 0, Math.PI * 2); g.fill();
+  }
+  // silhouette (tête + épaules) au pochoir
+  g.fillStyle = '#16122a'; g.strokeStyle = '#ffffff'; g.lineWidth = 9;
+  g.beginPath(); g.ellipse(256, 560, 210, 190, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.arc(256, 205, 104, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.font = '170px "Archivo Black", sans-serif';
+  g.lineWidth = 10; g.strokeStyle = '#ff4f8b'; g.strokeText('?', 258, 214);
+  g.fillStyle = '#ffc24a'; g.fillText('?', 258, 214);
+  // lettrage
+  const word = (txt: string, y: number, size: number, fill: string) => {
+    g.font = `${size}px "Archivo Black", sans-serif`;
+    g.lineWidth = Math.round(size * 0.28); g.strokeStyle = '#16122a'; g.strokeText(txt, 256, y);
+    g.fillStyle = fill; g.fillText(txt, 256, y);
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.strokeText(txt, 253, y - 3);
+  };
+  word('TON PORTRAIT', 392, 58, '#ffffff');
+  word('ICI ?', 458, 66, '#ffc24a');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  invite = {tex, tag: tagTexture('ABONNE-TOI !', 0, 'N°?')};
+  return invite;
 }
 
 // ------------------------------------------------------------------ shader de peinture à la bombe

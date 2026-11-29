@@ -1,15 +1,15 @@
 # Rapport de tests — live « La Grande Place »
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **88 tests, 88 réussis** : 79 dans `npm test` et
-9 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
+Dernière exécution complète : 2026-11-29, sur le code livré. **95 tests, 95 réussis** : 83 dans `npm test` et
+12 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces et des accents, installé de zéro par le lanceur, puis testé : diagnostic ✓, 79/79, endurance et navigateur
 9/9 avec Node 22 ; diagnostic ✓ et 79/79 avec Node 20. npm a aussi résolu et téléchargé les modules compilés pour
 Windows x64 (DLL Windows de sharp), Mac Apple Silicon et Mac Intel (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats TikTok et Claude, intégration serveur, lanceur (79 tests)
-npm run test:complet   # ~8 min : + endurance 1 000 abonnés + navigateur réel (Chromium/WebGL) : 88 tests
+npm test               # ~2 min : unitaires, contrats TikTok et Claude, intégration serveur, lanceur (83 tests)
+npm run test:complet   # ~10 min : + endurance 1 000 abonnés + navigateur réel (Chromium/WebGL) : 95 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -28,8 +28,9 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
 | `claude-contract.test.mjs` | 9 | Faux serveur de l'API Claude : requête exacte, photo refusée, refus, sorties invalides, 500, 429, lenteur → graffeur local |
 | `server.integration.test.mjs` | 13 | Vrai serveur + trames rejouées : parcours nominal, portraits servis seulement pendant la peinture, modération, photos en panne, régie, écran qui se reconnecte, **kill -9 → reprise sans perte**, sécurité, garde-fou registre réel, aucune photo sur disque, **objectif du live** (célébration, réglage régie), **fluidité des écrans** remontée à la régie, **port déjà utilisé** → message clair, arrêt |
 | `lanceur.test.mjs` | 6 | **Diagnostic** sur cette machine (essai à blanc réel, rien laissé derrière) ; port pris / live déjà lancé / réglages cassés ; clé Claude refusée (401) / TikTok injoignable / compte en live ; **lanceur** sans aucune question ; live déjà ouvert → ouvre sa régie ; **serveur tué en pleine répétition → redémarré seul en 2 s** |
+| `fenetre.test.mjs` | 4 | Fenêtre de capture : Chrome sinon Edge sous Windows, applications Mac, commandes Linux, navigateur imposé ; arguments (fenêtre d'application, profil dédié, son sans clic, rendu même caché) ; repli sur le navigateur par défaut |
 | `soak.test.mjs` | 1 | **1 000 abonnés** en rafales de 100, flot de likes, 3 écrans dont un qui se reconnecte toutes les 2,5 s |
-| `e2e.scene.test.mjs` | 8 | Chromium réel : phases dans l'ordre, peinture et effacement sans retour en arrière, photo bien peinte, monogramme, pause, panique, serveur tué en plein live, pas de fuite GPU, ville à 5 000 habitants, **qualité automatique** (haute → moyenne → basse sur machine lente, annoncée à la régie, sans erreur), **bandeau « OBJECTIF ATTEINT »** |
+| `e2e.scene.test.mjs` | 11 | Chromium réel : **fenêtres 723×850, 1280×720, 540×960 : la 3D remplit tout le cadre 9:16, centré, bandes noires** (pixels vérifiés) ; **invitation peinte quand la file est vide** (jamais enregistrée, interrompue par un vrai abonné) ; **vraie fenêtre de capture** Chrome lancée avec les arguments du lanceur sur un écran virtuel 1920×1080 (9:16, sans barre d'adresse, son actif sans clic) ; phases dans l'ordre, peinture et effacement sans retour en arrière, photo bien peinte, monogramme, pause, panique, serveur tué en plein live, pas de fuite GPU, ville à 5 000 habitants, **qualité automatique** (haute → moyenne → basse sur machine lente, annoncée à la régie, sans erreur), **bandeau « OBJECTIF ATTEINT »** |
 
 ## Mesures (conteneur cloud, 4 CPU, sans carte graphique)
 | Mesure | Valeur |
@@ -66,6 +67,15 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
 17. **Seuil de qualité automatique** : 26 img/s aurait dégradé l'image à tort avec OBS réglé en 25 img/s → 20 img/s
     pendant 4 s (revue de code).
 
+18. **Scène réduite dans un coin** dès que la fenêtre fait moins de 1080×1920 (vu par l'utilisateur dans son navigateur) :
+    le rendu 3D mesurait sa taille APRÈS la réduction CSS, il était donc réduit deux fois (478×850 au lieu de 1080×1920).
+    Les tests navigateur tournaient tous en 1080×1920 pile et ne pouvaient pas le voir → mesure de la taille de mise en
+    page (`resize.offsetSize`), cadre centré, et test sur trois tailles de fenêtre.
+
+19. **Test de fuite mémoire instable** : il supposait le cache d'étiquettes plein après 16 portraits, ce qui dépend de la
+    vitesse de la machine (une fois 22 -> 28 sous charge, sans fuite) → lots enchaînés jusqu'au cache plein, puis un lot
+    de plus ne doit rien ajouter (2 passages : 29 -> 29 et 28 -> 27).
+
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Windows et Mac** : tout a tourné sous Linux. Le code ne dépend d'aucune commande propre à Linux, les modules
   compilés pour Windows/Mac sont bien référencés (sharp, esbuild, rollup), le lanceur `.bat` est en fins de ligne
@@ -75,4 +85,5 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
   Le format des messages est validé avec le vrai décodeur de la bibliothèque, mais pas la connexion elle-même.
   → Fais un live de test de 10 minutes avec un deuxième compte qui s'abonne.
 - **Appels réels à Claude** : aucune clé dans le conteneur (contrat validé avec un faux serveur). → Choix 3 du lanceur.
-- **Fluidité sur ta machine** : « Écran : … img/s » dans la régie. **Capture OBS / LIVE Studio** et **son dans OBS**.
+- **Fluidité sur ta machine** : « Écran : … img/s » dans la régie. **Capture dans LIVE Studio / OBS** et **son** : la
+  fenêtre de capture est testée sous Linux ; sa capture par LIVE Studio (Windows/Mac) ne l'est pas.

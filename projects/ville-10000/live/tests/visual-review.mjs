@@ -14,7 +14,7 @@ const browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swi
 const page = await browser.newPage({viewport: {width: 1080, height: 1920}});
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`${srv.url}/?qualite=haute${process.argv[3] ? `&cam=${process.argv[3]}` : ''}`);
+await page.goto(`${srv.url}/?qualite=haute&demo=0${process.argv[3] ? `&cam=${process.argv[3]}` : ''}`);
 await waitFor(() => page.evaluate(() => window.__live?.online), {what: 'scène connectée'});
 await page.waitForTimeout(1500);
 await page.screenshot({path: `${out}/0-attente.jpg`, quality: 85, type: 'jpeg'});

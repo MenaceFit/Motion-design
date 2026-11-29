@@ -11,6 +11,7 @@ import {fork, spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {runChecks, printReport} from './check.mjs';
 import {loadConfig, saveSettings, normalizeTikTok, KEY_TEMPLATE} from './core/config.mjs';
+import {openCaptureWindow} from './core/fenetre.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIVE = path.join(ROOT, 'live');
@@ -124,11 +125,18 @@ async function main() {
     const base = `http://localhost:${port}`;
     if (!first) return;
     say(c(32, `\n  ✓ C'est parti !`));
-    say(`    Régie (tes boutons)   : ${c(1, `${base}/control`)}`);
-    say(`    Scène (à capturer)    : ${c(1, `${base}/`)}`);
-    say(`    OBS / LIVE Studio     : source « Navigateur », adresse ${base}/ , 1080 × 1920`);
+    say(`    Régie (tes boutons)          : ${c(1, `${base}/control`)}`);
+    say(`    Fenêtre de capture 9:16      : s'ouvre toute seule (« La Grande Place — live »)`);
+    say(`      → TikTok LIVE Studio : Ajouter une source > Capture de fenêtre > « La Grande Place — live »`);
+    say(`    OBS : source « Navigateur », ${base}/ , 1080 × 1920`);
     say(c(90, `    Pour arrêter : Ctrl+C dans cette fenêtre (tout est enregistré).\n`));
-    if (open) {openUrl(`${base}/control`); if (mode === 'sim') setTimeout(() => openUrl(`${base}/`), 800);}
+    if (open) {
+      openUrl(`${base}/control`);
+      setTimeout(() => {
+        const r = openCaptureWindow(`${base}/?fenetre`, {profileDir: path.join(ROOT, 'out/fenetre-capture'), fallback: openUrl});
+        if (!r.ok) say(c(33, `  ⚠ Fenêtre de capture : ${r.reason} ; la scène s'ouvre dans ton navigateur (cadre 9:16 centré).`));
+      }, 800);
+    }
   }});
   return code;
 }

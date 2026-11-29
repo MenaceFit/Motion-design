@@ -3,10 +3,53 @@ import {createRoot} from 'react-dom/client';
 import '@fontsource/archivo-black/400.css';
 import {LiveApp} from './LiveApp';
 
-// Le canvas fait toujours 1080×1920 (format live vertical) ; on l'adapte à la fenêtre si elle est plus petite (aperçu).
+// La scène fait toujours 1080×1920 (format live vertical 9:16). Dans une fenêtre d'une autre taille, elle est réduite
+// et CENTRÉE, avec des bandes noires autour : le cadre 9:16 est toujours entier et facile à capturer.
+//   ?fenetre  fenêtre de capture (ouverte par le lanceur) : se règle seule au plus grand 9:16 qui tient à l'écran
+//   F : plein écran   R : recadrer la fenêtre en 9:16   (le curseur disparaît après 2 s d'immobilité)
+const W = 1080, H = 1920;
+const q = new URLSearchParams(location.search);
 const root = document.getElementById('root')!;
-const fit = () => {const k = Math.min(innerWidth / 1080, innerHeight / 1920); root.style.transform = `scale(${k})`;};
+const hint = document.getElementById('hint');
+let stage = {x: 0, y: 0, k: 1};
+const fit = () => {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  stage = {k, x: Math.round((innerWidth - W * k) / 2), y: Math.round((innerHeight - H * k) / 2)};
+  root.style.transform = `translate(${stage.x}px, ${stage.y}px) scale(${k})`;
+  // l'astuce ne s'affiche que s'il y a des bandes noires (donc hors du cadre capturé)
+  if (hint) hint.style.display = stage.x > 150 ? 'block' : 'none';
+};
 addEventListener('resize', fit); fit();
+(window as unknown as {__stage: () => typeof stage}).__stage = () => stage;
+
+/** Fenêtre de capture : redimensionne la fenêtre au plus grand 9:16 qui tient à l'écran (sans effet dans un onglet). */
+const deco = {w: outerWidth - innerWidth, h: outerHeight - innerHeight}; // barre de titre et bords, mesurés au chargement
+function snap() {
+  const h = Math.floor(Math.min(screen.availHeight - deco.h - 8, H));
+  const w = Math.round((h * 9) / 16);
+  try {
+    resizeTo(w + deco.w, h + deco.h);
+    moveTo(Math.max(0, Math.round((screen.availWidth - w - deco.w) / 2)), 0);
+  } catch {/* navigateur qui refuse : la scène reste centrée avec des bandes */}
+  // correction : garantir le 9:16 même si le système n'a pas accordé toute la hauteur demandée
+  setTimeout(() => {
+    const want = Math.round((innerHeight * 9) / 16);
+    if (Math.abs(want - innerWidth) > 1) try {resizeBy(want - innerWidth, 0);} catch {}
+  }, 600);
+}
+if (q.has('fenetre')) setTimeout(snap, 150);
+
+addEventListener('keydown', (e) => {
+  if (e.key === 'f' || e.key === 'F') {
+    if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  if (e.key === 'r' || e.key === 'R') snap();
+});
+
+// curseur masqué quand la souris ne bouge pas (capture d'écran propre)
+let idle = 0;
+const wake = () => {document.body.style.cursor = 'default'; clearTimeout(idle); idle = window.setTimeout(() => {document.body.style.cursor = 'none';}, 2000);};
+addEventListener('mousemove', wake); wake();
 
 Promise.all([
   document.fonts.load('100px "Archivo Black"', 'AÉ0'),

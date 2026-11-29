@@ -14,7 +14,7 @@ import {EASE, clamp, lerp} from '../../src/lib/anim';
 import type {City} from '../../src/scene/types';
 import {Hud} from './Hud';
 import {sound} from './sound';
-import {Mural, WALL, monogram, sprayPoint, tagTexture} from './Mural';
+import {Mural, WALL, monogram, sprayPoint, tagTexture, inviteTextures} from './Mural';
 import {setLabelCacheLimit, labelCacheSize} from '../../src/scene/Label';
 import {setMaterialCacheLimit} from '../../src/scene/Character';
 
@@ -183,6 +183,24 @@ function usePortraits(paint: Paint | null, state: LiveState | null) {
 }
 let portraitCacheSize = 0;
 
+// ------------------------------------------------------------------ invitation quand la file est vide
+// Le robot peint « TON PORTRAIT ICI ? » puis l'efface, en boucle, tant que personne n'attend : les nouveaux spectateurs
+// comprennent tout de suite le principe. Ce n'est pas un habitant (aucun pseudo, rien d'enregistré). ?demo=0 : désactivé.
+export const DEMO = new URLSearchParams(location.search).get('demo') !== '0';
+const DEMO_ITEM: Item = {n: 0, pseudo: '', look: null, portrait: null, secours: null};
+const DEMO_T: Timings = {approche: 0.001, peinture: 7, pose: 5, effacement: 2.2};
+const DEMO_GAP = 2.5; // secondes de mur vide avant chaque boucle
+function useDemo(enabled: boolean, nowMs: number): Paint | null {
+  const since = useRef<number | null>(null);
+  if (!DEMO || !enabled) {since.current = null; return null;}
+  since.current ??= nowMs;
+  const period = (DEMO_T.approche + DEMO_T.peinture + DEMO_T.pose + DEMO_T.effacement + DEMO_GAP) * 1000;
+  const loop = Math.floor((nowMs - since.current) / period);
+  const t0 = since.current + loop * period + DEMO_GAP * 1000; // constant pendant toute une boucle (sons déclenchés une fois)
+  if (nowMs < t0) return null;
+  return {item: DEMO_ITEM, timings: DEMO_T, rythme: 'demo', t0, frozenEl: null};
+}
+
 // ------------------------------------------------------------------ disposition (coordonnées locales à la place)
 const QUEUE_SLOTS = 6;
 const queuePos = (i: number): [number, number, number] => [-2.35 - (i % 2) * 0.3, 0.12, -0.1 - i * 1.15];
@@ -339,11 +357,18 @@ export const LiveApp: React.FC = () => {
   const glRef = useRef<THREE.WebGLRenderer | null>(null);
   useEffect(() => sound.init(), []);
 
-  const ph = phaseOf(paint);
-  const active = !!paint && !!ph && ph.phase !== 'fini';
-  const it = paint?.item;
-  const portrait = usePortraits(active ? paint : null, state);
-  const colors = it?.look ? [it.look.tenue, it.look.accent, '#ffffff'] : ['#ffc24a', '#ff4f8b'];
+  const realPh = phaseOf(paint);
+  const realActive = !!paint && !!realPh && realPh.phase !== 'fini';
+  const nowMs = performance.now();
+  const demoPaint = useDemo(!realActive && online && !!state && !state.paused && (state.queue?.length ?? 0) === 0, nowMs);
+  const isDemo = !realActive && !!demoPaint;
+  const shown = realActive ? paint : demoPaint;
+  const ph = realActive ? realPh : phaseOf(demoPaint, nowMs);
+  const active = !!shown && !!ph && ph.phase !== 'fini';
+  const it = shown?.item;
+  const portrait = usePortraits(realActive ? paint : null, state);
+  const wallArt = isDemo ? inviteTextures() : portrait;
+  const colors = isDemo ? ['#ffc24a', '#ff4f8b', '#ffffff'] : it?.look ? [it.look.tenue, it.look.accent, '#ffffff'] : ['#ffc24a', '#ff4f8b'];
 
   // progression du mur
   let reveal = 0, tagReveal = 0, erase = 0;
@@ -355,14 +380,20 @@ export const LiveApp: React.FC = () => {
   // sons calés sur les phases
   const lastPhase = useRef('');
   useEffect(() => {
-    if (!active || !ph || !paint) {lastPhase.current = ''; return;}
-    const key = `${paint.item.n}:${ph.phase}`;
+    if (!active || !ph || !shown) {lastPhase.current = ''; return;}
+    const key = `${shown.item.n}:${Math.round(shown.t0)}:${ph.phase}`;
     if (key === lastPhase.current) return;
     lastPhase.current = key;
+    if (isDemo) { // invitation : plus discrète
+      if (ph.phase === 'peinture') sound.spray(shown.timings.peinture * 1000 * (1 - ph.k), 0.05);
+      if (ph.phase === 'pose') sound.play('chime', 0.45);
+      if (ph.phase === 'effacement') sound.spray(shown.timings.effacement * 1000 * (1 - ph.k), 0.03);
+      return;
+    }
     if (ph.phase === 'approche') sound.play('whoosh_long', 0.45);
-    if (ph.phase === 'peinture') sound.spray(paint.timings.peinture * 1000 * (1 - ph.k));
+    if (ph.phase === 'peinture') sound.spray(shown.timings.peinture * 1000 * (1 - ph.k));
     if (ph.phase === 'pose') {sound.play('pop', 1); setTimeout(() => sound.play('boing', 0.6), 120); setTimeout(() => sound.play('tick', 0.8), 260);}
-    if (ph.phase === 'effacement') sound.spray(paint.timings.effacement * 1000 * (1 - ph.k), 0.06);
+    if (ph.phase === 'effacement') sound.spray(shown.timings.effacement * 1000 * (1 - ph.k), 0.06);
   });
 
   // cible du bras : front de peinture (peinture), ligne d'effacement (effacement), repos sinon
@@ -375,7 +406,7 @@ export const LiveApp: React.FC = () => {
 
   // personnage de la personne peinte : arrive (fantôme), regarde, devient son personnage à la révélation, repart à l'effacement
   let pos: [number, number, number] = STAGE, pose: 'idle' | 'wave' | 'jump' | 'walk' = 'idle', ghost = true;
-  if (active && ph) {
+  if (active && ph && !isDemo) {
     const q0 = queuePos(0);
     if (ph.phase === 'approche') {const k = EASE.cubicOut(ph.k); pos = [lerp(q0[0], STAGE[0], k), 0.12 + 0.25 * Math.sin(k * Math.PI), lerp(q0[2], STAGE[2], k)]; pose = 'walk';}
     if (ph.phase === 'pose') {ghost = false; pose = it!.n % 2 ? 'jump' : 'wave';}
@@ -388,7 +419,9 @@ export const LiveApp: React.FC = () => {
   const recent = (state?.recent ?? []).filter((r) => !active || r.n !== it?.n).slice(-4);
 
   // point d'observation pour les tests automatiques (lecture seule)
-  window.__live = {online, phase: active ? ph?.phase : 'attente', k: ph?.k ?? 0, n: active ? it?.n : null, reveal, erase, tagReveal,
+  window.__live = {online, phase: realActive ? ph?.phase : 'attente', k: realActive ? ph?.k ?? 0 : 0, n: realActive ? it?.n : null,
+    reveal: realActive ? reveal : 0, erase: realActive ? erase : 0, tagReveal: realActive ? tagReveal : 0,
+    demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: !!portrait && !!it?.portrait && !portrait.failed, queue: state?.queue?.length ?? 0, total,
     qualite, qualiteAuto: QUALITE_AUTO, textures: glRef.current?.info.memory.textures ?? null, geometries: glRef.current?.info.memory.geometries ?? null, sounds: sound.loaded(), fps: currentFps(), labels: labelCacheSize(), portraitCache: portraitCacheSize,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
@@ -396,7 +429,9 @@ export const LiveApp: React.FC = () => {
   return (
     <>
       {/* changer de qualité recrée le rendu 3D (l'anticrénelage se choisit à la création du contexte WebGL) */}
-      <Canvas key={qualite} style={{position: 'absolute', inset: 0, width: 1080, height: 1920}} dpr={Q.dpr} shadows={Q.shadow > 0}
+      {/* resize.offsetSize : mesurer la taille de MISE EN PAGE (1080×1920) et non la taille affichée après le scale CSS de
+          main.tsx, sinon le rendu 3D était réduit deux fois et tombait dans un coin (fenêtre plus petite que 1080×1920) */}
+      <Canvas key={qualite} resize={{offsetSize: true, scroll: false}} style={{position: 'absolute', inset: 0, width: 1080, height: 1920}} dpr={Q.dpr} shadows={Q.shadow > 0}
         gl={{antialias: Q.aa, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05}}
         camera={{fov: 30, near: 0.1, far: 900, position: [0, 10, 20]}}
         onCreated={({scene, gl}) => {scene.fog = new THREE.FogExp2(PALETTE.fog, 0.011); glRef.current = gl; if (location.search.includes('debug')) (window as unknown as {__three: unknown}).__three = {gl, scene, THREE};}}>
@@ -409,7 +444,7 @@ export const LiveApp: React.FC = () => {
         }} />
         <group position={P}>
           <Plaza frame={f} />
-          <Mural tex={active ? portrait?.tex ?? null : null} tag={active ? portrait?.tag ?? null : null} reveal={reveal} tagReveal={tagReveal} erase={erase} time={f / FPS} />
+          <Mural tex={active ? wallArt?.tex ?? null : null} tag={active ? wallArt?.tag ?? null : null} reveal={reveal} tagReveal={tagReveal} erase={erase} time={f / FPS} />
           <Graffeur frame={f} target={target} spraying={!!active && ph?.phase === 'peinture'} buffing={!!active && ph?.phase === 'effacement'} color={colors[0]} />
           {toPoint && <Spray frame={f} from={nozzle} to={toPoint} colors={ph?.phase === 'effacement' ? ['#d9d4c7', '#bdb6a6'] : colors} k={1} />}
           {/* file d'attente : fantômes ; seul le premier porte son pseudo (les autres sont listés dans le bandeau) */}
@@ -417,12 +452,12 @@ export const LiveApp: React.FC = () => {
             <Character key={q.n} seedKey={q.pseudo} frame={f} position={queuePos(i)} ghost label={i === 0 ? q.pseudo : undefined} labelPx={32} rotY={0.5} pose="idle" />
           ))}
           {/* la personne en cours */}
-          {active && it && (ghost
+          {active && it && !isDemo && (ghost
             ? <Character key={`g${it.n}`} seedKey={it.pseudo} frame={f} position={pos} ghost pose={pose} poseAt={0} rotY={0} />
             : <Character key={`c${it.n}`} seedKey={it.pseudo} frame={f} position={pos} apparence={it.look} metier={it.metier} couleur={it.couleur}
                 popAt={popF} accessoryAt={popF + 5} pose={pose} poseAt={popF + 8} jumpH={0.4} rotY={ph?.phase === 'effacement' ? Math.PI * 0.8 : 0}
                 label={ph?.phase === 'pose' ? it.pseudo : undefined} labelPx={40} labelAt={popF + 3} />)}
-          {active && ph?.phase === 'pose' && <Burst x={STAGE[0]} y={1} z={STAGE[2]} at={popF} frame={f} n={16} color={colors[0]} radius={1.1} />}
+          {active && !isDemo && ph?.phase === 'pose' && <Burst x={STAGE[0]} y={1} z={STAGE[2]} at={popF} frame={f} n={16} color={colors[0]} radius={1.1} />}
           {/* les derniers peints flânent sur la place */}
           {recent.map((r, i) => (
             <Character key={r.n} seedKey={r.pseudo} frame={f} position={recentPos(i)} apparence={r.look} metier={r.metier} couleur={r.couleur}
@@ -431,7 +466,8 @@ export const LiveApp: React.FC = () => {
           <CrowdFx frame={f} fx={fx} />
         </group>
       </Canvas>
-      <Hud frame={f} state={state} paint={active ? paint : null} phase={active ? ph?.phase ?? null : null} online={online} fx={fx} />
+      <Hud frame={f} state={state} paint={realActive ? paint : null} phase={realActive ? ph?.phase ?? null : null} online={online} fx={fx}
+        demoVisible={isDemo && (ph?.phase !== 'peinture' || reveal > 0.15)} />
     </>
   );
 };
