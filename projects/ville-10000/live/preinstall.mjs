@@ -24,8 +24,54 @@ export function diskCheck(dir = ROOT, {statfs = fs.statfsSync, neededMb = NEEDED
   ].join('\n')};
 }
 
+/**
+ * Les modules installés sont-ils complets ET à la bonne version (celle de package-lock.json) ?
+ * Vérifie chaque dépendance du live, pas seulement deux : un node_modules d'une ancienne version du zip, à moitié
+ * installé ou copié d'un autre ordinateur est détecté et le lanceur réinstalle tout seul.
+ * @returns {{ok: boolean, problemes: string[]}}
+ */
+export function modulesCheck(root = ROOT) {
+  const problemes = [];
+  let pkg, lock;
+  try {pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));} catch {return {ok: false, problemes: ['package.json illisible']};}
+  try {lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));} catch {lock = null;}
+  for (const dep of Object.keys(pkg.dependencies ?? {})) {
+    let v = null;
+    try {v = JSON.parse(fs.readFileSync(path.join(root, 'node_modules', dep, 'package.json'), 'utf8')).version;} catch {}
+    const attendu = lock?.packages?.[`node_modules/${dep}`]?.version;
+    if (!v) problemes.push(`${dep} manquant`);
+    else if (attendu && v !== attendu) problemes.push(`${dep} ${v} au lieu de ${attendu}`);
+  }
+  // sharp : la partie compilée doit correspondre à CET ordinateur (Windows / Mac / Linux)
+  const img = path.join(root, 'node_modules', '@img');
+  if (!problemes.length && fs.existsSync(img)) {
+    const bins = fs.readdirSync(img).filter((d) => d.startsWith('sharp-') && !d.startsWith('sharp-libvips'));
+    if (bins.length && !bins.some((d) => d.startsWith(`sharp-${process.platform}`) || (process.platform === 'linux' && d.startsWith('sharp-linuxmusl'))))
+      problemes.push(`sharp installé pour un autre ordinateur (${bins.join(', ')})`);
+  }
+  return {ok: problemes.length === 0, problemes};
+}
+
+/** Supprime node_modules et le cache npm du dossier (réessaie : sous Windows un antivirus peut bloquer un instant). */
+export function nettoyer(root = ROOT) {
+  for (const d of ['node_modules', '.npm-cache']) {
+    try {fs.rmSync(path.join(root, d), {recursive: true, force: true, maxRetries: 8, retryDelay: 400});}
+    catch (e) {console.log(`  ⚠ impossible de supprimer ${d} : ${e.code ?? e.message} (ferme les autres fenêtres du live et relance)`); return false;}
+  }
+  return true;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const r = diskCheck(process.argv[2] ? path.resolve(process.argv[2]) : ROOT);
+  const mode = process.argv[2];
+  if (mode === '--etat') {
+    // 0 = modules OK ; 3 = (ré)installation nécessaire (raison affichée)
+    const r = modulesCheck(ROOT);
+    if (r.ok) process.exit(0);
+    if (fs.existsSync(path.join(ROOT, 'node_modules'))) console.log(`\n  Modules incomplets ou d'une ancienne version (${r.problemes.slice(0, 3).join(' ; ')}) : réinstallation automatique.`);
+    process.exit(3);
+  }
+  if (mode === '--nettoyer') process.exit(nettoyer(ROOT) ? 0 : 1);
+  const r = diskCheck(mode ? path.resolve(mode) : ROOT);
   if (r.ok) {console.log(`  ${r.message}`); process.exit(0);}
   console.log(`\n  ✗ ${r.message}\n`);
   process.exit(1);

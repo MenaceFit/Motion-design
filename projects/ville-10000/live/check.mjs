@@ -61,7 +61,7 @@ export async function runChecks({root = ROOT, configDir, env = process.env, essa
   } catch (e) {missing.push(`sharp (${String(e?.message ?? e).split('\n')[0].slice(0, 120)})`);}
   if (missing.length) add('modules', 'err', `Modules manquants : ${missing.join(', ')}`,
     'l’installation n’est pas allée au bout (disque plein, coupure internet) ou les modules viennent d’un autre ordinateur',
-    'Supprime le dossier « node_modules » puis relance LANCER-LE-LIVE (ou « npm ci --omit=dev »). Ne copie jamais node_modules d’un ordinateur à un autre.');
+    'Double-clique sur REPARER-L-INSTALLATION (supprime et réinstalle tout), ou relance simplement LANCER-LE-LIVE qui réinstalle désormais tout seul. Ne copie jamais node_modules d’un ordinateur à un autre.');
   else add('modules', 'ok', 'Modules installés (traitement d’image sharp opérationnel)');
 
   // 4. Scène 3D construite

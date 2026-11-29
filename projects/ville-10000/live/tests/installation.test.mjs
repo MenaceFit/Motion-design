@@ -53,7 +53,11 @@ test('lanceur Windows (.bat) : fins de ligne Windows, codes d’erreur négatifs
   const npm = lines.findIndex((l) => /^call npm ci /.test(l));
   assert.ok(npm > 0, 'call npm (sans call, le .bat s’arrête après npm)');
   assert.match(lines[npm], /--omit=dev/); assert.match(lines[npm], /--cache "%~dp0\.npm-cache"/);
-  assert.match(lines[npm + 1], /^if %errorlevel% neq 0 goto echec$/);
+  assert.match(lines[npm + 1], /^if %errorlevel% neq 0 goto (echec|reessai)$/);
+  assert.ok(lines.slice(npm - 2, npm).some((l) => /preinstall\.mjs" --nettoyer/.test(l)), 'ancien node_modules supprimé AVANT npm ci');
+  const avant = lines.slice(0, lines.findIndex((l) => l === ':installer'));
+  assert.ok(avant.some((l) => /preinstall\.mjs" --etat/.test(l)), 'TOUS les modules vérifiés avant de lancer (pas seulement sharp et tiktok)');
+  assert.equal(lines.filter((l) => /^call npm ci /.test(l)).length, 2, 'un deuxième essai après nettoyage complet');
   assert.ok(lines.slice(0, npm).some((l) => /node "live\\preinstall\.mjs"/.test(l)), 'place vérifiée AVANT de télécharger');
   assert.ok(!lines.some((l) => /\($/.test(l.trim()) || /^\)/.test(l.trim())), 'pas de bloc entre parenthèses (pièges de cmd)');
   for (const m of bat.matchAll(/goto\s+(\w+)/gi)) assert.ok(new RegExp(`^:${m[1]}\\b`, 'mi').test(bat), `étiquette :${m[1]} présente`);
@@ -99,4 +103,26 @@ test('diagnostic : disque presque plein signalé (bloquant sous 100 Mo, avertiss
   assert.equal((await place(40)).niveau, 'err');
   assert.equal((await place(180)).niveau, 'warn');
   assert.equal((await place(5000)).niveau, 'ok');
+});
+
+test('modules : détection d’un node_modules incomplet, d’une ancienne version ou d’un autre ordinateur ; nettoyage', async () => {
+  const {modulesCheck, nettoyer} = await import('../preinstall.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'modules é '));
+  const w = (f, o) => {fs.mkdirSync(path.dirname(path.join(d, f)), {recursive: true}); fs.writeFileSync(path.join(d, f), JSON.stringify(o));};
+  w('package.json', {dependencies: {'@anthropic-ai/sdk': '^1', sharp: '^0.34', ws: '^8'}});
+  w('package-lock.json', {packages: {'node_modules/@anthropic-ai/sdk': {version: '1.2.0'}, 'node_modules/sharp': {version: '0.34.1'}, 'node_modules/ws': {version: '8.18.0'}}});
+  assert.equal(modulesCheck(d).ok, false, 'rien d’installé');
+  w('node_modules/sharp/package.json', {version: '0.34.1'}); w('node_modules/ws/package.json', {version: '8.18.0'});
+  assert.deepEqual(modulesCheck(d).problemes, ['@anthropic-ai/sdk manquant'], 'le cas réel signalé (zip mis à jour par-dessus un ancien dossier)');
+  w('node_modules/@anthropic-ai/sdk/package.json', {version: '1.0.0'});
+  assert.deepEqual(modulesCheck(d).problemes, ['@anthropic-ai/sdk 1.0.0 au lieu de 1.2.0'], 'ancienne version');
+  w('node_modules/@anthropic-ai/sdk/package.json', {version: '1.2.0'});
+  assert.equal(modulesCheck(d).ok, true);
+  const autre = process.platform === 'win32' ? 'sharp-darwin-arm64' : 'sharp-win32-x64';
+  fs.mkdirSync(path.join(d, 'node_modules/@img', autre), {recursive: true});
+  assert.match(modulesCheck(d).problemes[0], /autre ordinateur/, 'node_modules copié d’un autre système');
+  fs.mkdirSync(path.join(d, '.npm-cache'));
+  assert.equal(nettoyer(d), true);
+  assert.ok(!fs.existsSync(path.join(d, 'node_modules')) && !fs.existsSync(path.join(d, '.npm-cache')));
+  assert.equal(modulesCheck(ROOT).ok, true, 'l’installation de ce dossier est complète');
 });

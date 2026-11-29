@@ -6,8 +6,9 @@ cd /d "%~dp0"
 title La Grande Place - live TikTok
 where node >nul 2>nul
 if %errorlevel% neq 0 goto pasdenode
-if not exist "node_modules\sharp\package.json" goto installer
-if not exist "node_modules\tiktok-live-connector\package.json" goto installer
+rem verifie TOUS les modules et leur version (un ancien node_modules ou une installation coupee -> reinstallation)
+node "live\preinstall.mjs" --etat
+if %errorlevel% neq 0 goto installer
 
 :lancer
 node "live\lancer.mjs" %*
@@ -25,10 +26,26 @@ if %errorlevel% neq 0 goto findisque
 rem journal d'erreurs dans CE dossier (le disque C: est peut-etre celui qui est plein)
 set "NPMLOG=%~dp0installation-erreurs.txt"
 rem npm renvoie parfois un code NEGATIF (ex. -4055 disque plein) : "if errorlevel 1" ne le voit pas, d'ou "neq 0"
+rem on repart TOUJOURS de zero : ancien node_modules supprime avant l'installation
+node "live\preinstall.mjs" --nettoyer
+call npm ci --omit=dev --no-audit --no-fund --loglevel=error --cache "%~dp0.npm-cache" 2> "%NPMLOG%"
+if %errorlevel% neq 0 goto reessai
+node "live\preinstall.mjs" --etat
+if %errorlevel% neq 0 goto reessai
+goto installok
+
+:reessai
+findstr /c:"ENOSPC" "%NPMLOG%" >nul 2>nul
+if %errorlevel% equ 0 goto pleinpendant
+echo  Premier essai rate : nettoyage complet et deuxieme essai...
+node "live\preinstall.mjs" --nettoyer
+call npm cache clean --force --cache "%~dp0.npm-cache" >nul 2>nul
 call npm ci --omit=dev --no-audit --no-fund --loglevel=error --cache "%~dp0.npm-cache" 2> "%NPMLOG%"
 if %errorlevel% neq 0 goto echec
-if not exist "node_modules\sharp\package.json" goto echec
-if not exist "node_modules\tiktok-live-connector\package.json" goto echec
+node "live\preinstall.mjs" --etat
+if %errorlevel% neq 0 goto echec
+
+:installok
 rmdir /s /q "%~dp0.npm-cache" >nul 2>nul
 del "%NPMLOG%" >nul 2>nul
 echo  Installation terminee.

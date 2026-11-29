@@ -307,3 +307,10 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Principe gardé : inviter et remercier, jamais échanger un portrait contre un abonnement/like/partage/cadeau.
 - 14 répliques de plus dans le manifeste ; servi « vivant » (audio présent ou non) : sans fichier, la phrase s'affiche
   seulement — évite des 404 et permet d'ajouter les MP3 plus tard sans toucher au code. 122 tests.
+
+## 2026-11-29 (9) — Live : installation qui se répare toute seule (incident utilisateur)
+- Incident : zip mis à jour dézippé par-dessus un ancien dossier -> node_modules sans @anthropic-ai/sdk ; le lanceur ne
+  vérifiait que sharp et tiktok-live-connector, donc il sautait l'installation puis le diagnostic bloquait.
+- Correction : `preinstall.mjs --etat` vérifie TOUTES les dépendances et leur version (package-lock) et la partie
+  compilée de sharp ; sinon suppression de node_modules et réinstallation, avec un 2e essai après nettoyage du cache.
+  Fichier REPARER-L-INSTALLATION (.bat / .command). Cas réel rejoué de bout en bout : réparé sans intervention.

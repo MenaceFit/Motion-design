@@ -66,3 +66,7 @@ croquis, encre, couleurs, puis son portrait part dans la galerie. Likes -> feu d
   https (avec un faux outil Cloudflare), installation à neuf depuis ce zip.
   À vérifier chez toi : la connexion réelle à TikTok, le vrai lien Cloudflare dans LIVE Studio,
   la clé Claude, la fluidité. Fais une répétition puis un live test avec un deuxième compte.
+
+SI LE LIVE NE SE LANCE PAS ("Modules manquants") : double-clique sur REPARER-L-INSTALLATION
+(Windows : .bat, Mac : .command). Il supprime les modules et reinstalle tout proprement (internet requis).
+Le lanceur normal le fait aussi tout seul desormais des qu'un module manque ou est d'une ancienne version.
