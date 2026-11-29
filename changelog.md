@@ -297,3 +297,7 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Nouveau format court (29,5 s) : 4 pièces réelles, prix payé → roulette (22 crans, décélération quadratique) → vrai prix de revente, bénéfice croissant (+65 → +155 €), récap 105 € → 540 €, CTA commentaire puis groupe.
 - Rétention : pièce + « DEVINE LA REVENTE » visibles dès la frame 0, compteur 1/4, pièce 4 « personne ne trouve », pauses de suspense (0,55–0,75 s) insérées dans la voix avant chaque prix.
 - SFX : tick marimba doux par cran de roulette (timings recalculés à l'identique dans sfx_plan.py), cloche + impact à la révélation, heartbeat sur la pièce 4.
+
+## 2026-11-29 — « Comment je les touche à ce prix » (Suppliers.tsx)
+- 24,4 s, hook frame 0 (2 photos + « COMMENT JE LES TOUCHE À CE PRIX ? »), étiquettes 12 € / 10 € qui tombent, globe → maison + cartons « vente en lot », jauges « valeur perçue », Phenom grisée « chez eux » vs dorée « chez nous », punchline « les babies de ta classe » (cœurs), cadenas « fournisseurs : pas ici », CTA groupe.
+- Prix et modèle d'approvisionnement = déclarations de l'utilisateur ; aucune mention « neuf »/« authentique » à l'écran.

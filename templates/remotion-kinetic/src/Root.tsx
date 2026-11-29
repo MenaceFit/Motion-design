@@ -17,6 +17,7 @@ import {LuxeFinds2} from './nrd/LuxeFinds2';
 import {SetsPromo} from './nrd/SetsPromo';
 import {GroupPromo} from './nrd/GroupPromo';
 import {GuessResale} from './nrd/GuessResale';
+import {Suppliers} from './nrd/Suppliers';
 import {nrdCfg, phenomCfg, techfleeceCfg, divisionCfg, underarmourCfg, underarmourHowtoCfg, thermavestCfg, thermamintCfg, aeroswiftCfg, trailCfg, phenomtokyoCfg, phenomgrisCfg, uawhiteCfg, aviateurCfg, techhoodieCfg, nrdstormCfg, uahybridpantCfg} from './nrd/configs';
 
 export const RemotionRoot: React.FC = () => (
@@ -93,6 +94,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="LegitCheckTechHoodie" component={LegitCheck} width={1080} height={1920} fps={30} durationInFrames={Math.ceil(techhoodieCfg.duration * 30)} defaultProps={{cfg: techhoodieCfg}} />
     <Composition id="LegitCheckNrdStorm" component={LegitCheck} width={1080} height={1920} fps={30} durationInFrames={Math.ceil(nrdstormCfg.duration * 30)} defaultProps={{cfg: nrdstormCfg}} />
     <Composition id="LegitCheckUAHybridPant" component={LegitCheck} width={1080} height={1920} fps={30} durationInFrames={Math.ceil(uahybridpantCfg.duration * 30)} defaultProps={{cfg: uahybridpantCfg}} />
+    <Composition id="Suppliers" component={Suppliers} width={1080} height={1920} fps={30} durationInFrames={730} />
     <Composition id="GuessResale" component={GuessResale} width={1080} height={1920} fps={30} durationInFrames={882} />
     <Composition id="GroupPromo" component={GroupPromo} width={1080} height={1920} fps={30} durationInFrames={1116} />
     <Composition id="SetsPromo" component={SetsPromo} width={1080} height={1920} fps={30} durationInFrames={813} />
