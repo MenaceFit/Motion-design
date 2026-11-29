@@ -34,3 +34,4 @@ Notes :
    → conclusion/punchline (+ CTA chez ref03).
 6. **Musique de fond discrète sous la voix** (nappes tonales/drone visibles au spectrogramme),
    SFX brefs et discrets, voix dominante.
+| ref11 | Live portraits peints en direct (enregistrement d'écran) | [analyse](analyses/ref11/analyse.md) | touches de pinceau, signature, file à gauche |

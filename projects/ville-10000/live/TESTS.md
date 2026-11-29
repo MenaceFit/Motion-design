@@ -1,6 +1,6 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **124 tests, 124 réussis** : 106 dans `npm test` et
+Dernière exécution complète : 2026-11-29, sur le code livré. **125 tests, 125 réussis** : 107 dans `npm test` et
 18 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
@@ -10,8 +10,8 @@ npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows 
 (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (106 tests ; installation légère suffisante)
-npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 124 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (107 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 125 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```

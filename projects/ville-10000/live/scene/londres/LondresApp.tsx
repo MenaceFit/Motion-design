@@ -7,7 +7,8 @@ import {monogram, inviteTextures} from '../Mural';
 import {sound} from '../sound';
 import {Decor} from './Decor';
 import {Peintre, pinceauMonde, type PeintreEtat} from './Peintre';
-import {Toile, brushUV} from './Toile';
+import {Peinture, pinceauUV, posees, PAPIER} from './Peinture';
+import '@fontsource/caveat/700.css';
 import {Enseigne, BarreLikes, PanneauFile, Galerie, Plaque, Bulle, ZONE} from './Panneaux';
 import {Feux, lancerFeux, feuxActifs} from './Feux';
 import {voix} from './voix';
@@ -16,6 +17,8 @@ import './londres.css';
 
 const BULLES = ['Brilliant !', 'Magnifique !', 'Quel style !', 'Chef-d’œuvre !', 'Lovely !', 'Superbe !'];
 const T = ZONE.toile;
+const NOM = ZONE.nom.h;
+const backOut = (x: number) => {const c = 1.70158; const y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y;};
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const sineIO = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(x));
 
@@ -26,12 +29,12 @@ function usePortraitImages(it: Item | null, next: Item | null) {
   const [, bump] = useState(0);
   const ensure = (x: Item | null) => {
     if (!x) return;
-    const url = x.portrait;
+    const url = x.peinture ?? null;   // le tableau : la photo entière (sinon monogramme)
     const old = cache.current.get(x.n);
     if (old && (old.url === url || old.failed)) return;
     const colors = x.look ? [x.look.tenue, x.look.accent] : undefined;
     if (!url) {cache.current.set(x.n, {url, src: monogram(x.pseudo, colors).image as HTMLCanvasElement, atlas: false, loaded: true, failed: false}); return;}
-    const e: Img & {url: string | null} = {url, src: null, atlas: true, loaded: false, failed: false};
+    const e: Img & {url: string | null} = {url, src: null, atlas: false, loaded: false, failed: false};
     cache.current.set(x.n, e);
     const im = new Image();
     im.onload = () => {if (cache.current.get(x.n) === e) {e.src = im; e.loaded = true; bump((v) => v + 1);}};
@@ -76,11 +79,12 @@ export const LondresApp: React.FC = () => {
   const portrait = usePortraitImages(realActive ? paint!.item : null, next);
   const invite = useMemo(() => inviteTextures().tex.image as HTMLCanvasElement, []);
   const src: TexImageSource | null = isDemo ? invite : portrait?.loaded ? portrait.src : null;
-  const atlas = !isDemo && !!portrait?.atlas && !!portrait.loaded;
+  const atlas = false;
+  const photo = !isDemo && !!it?.peinture && !!portrait?.loaded && !portrait.failed;
 
   let reveal = 0, erase = 0, glow = 0, tagReveal = 0;
   if (active && ph) {
-    if (ph.phase === 'peinture') reveal = atlas ? ph.k : sineIO(ph.k);
+    if (ph.phase === 'peinture') reveal = ph.k;
     if (ph.phase === 'pose') {reveal = 1; glow = clamp(ph.k * 3); tagReveal = 1;}
     if (ph.phase === 'effacement') {reveal = 1; tagReveal = 1; erase = sineIO(ph.k); glow = 1 - clamp(ph.k * 2);}
   }
@@ -110,7 +114,7 @@ export const LondresApp: React.FC = () => {
   // passage aux couleurs (portrait en étapes) : 1 fois sur 3
   const couleurDite = useRef(0);
   useEffect(() => {
-    if (realActive && ph?.phase === 'peinture' && atlas && reveal > 0.56 && couleurDite.current !== shown!.item.n) {couleurDite.current = shown!.item.n; voix.dire('couleur', {proba: 0.33});}
+    if (realActive && ph?.phase === 'peinture' && photo && reveal > 0.4 && couleurDite.current !== shown!.item.n) {couleurDite.current = shown!.item.n; voix.dire('couleur', {proba: 0.33});}
   });
   // calme : rien de vrai à l'écran et personne n'a parlé depuis 14 s
   useEffect(() => {
@@ -157,7 +161,7 @@ export const LondresApp: React.FC = () => {
   const albumVisible = albumTotal > 0 && albumAge < ALBUM_S;
   // réactions aux commentaires (3 s chacune, 5 au plus)
   const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
-  const reactions: Annonce[] = fx.filter((x) => ['comment', 'place', 'abonne'].includes(x.kind) && nowFrame() - x.at < 96).slice(-5).map((x, j) => {
+  const reactions: Annonce[] = fx.filter((x) => ['comment', 'abonne'].includes(x.kind) && nowFrame() - x.at < 96).slice(-5).map((x, j) => {
     const base = {age: (nowFrame() - x.at) / FPS, i: x.at * 10 + j};
     if (x.kind === 'place') return {...base, testid: 'place', texte: `🎨 ${court(x.pseudo)} : ${x.rang === 1 ? 'c’est ton tour !' : `${x.rang}e · ~${Math.max(5, Math.round((x.attenteS ?? 0) / 5) * 5)} s`}`, fond: '#fff4d1', bord: '#c8323a', encre: '#1d1832'};
     if (x.kind === 'abonne') return {...base, testid: 'abonne', texte: `❤️ ${court(x.pseudo)} rejoint l’atelier`, fond: '#ff4f8b', bord: '#fff', encre: '#fff'};
@@ -168,14 +172,21 @@ export const LondresApp: React.FC = () => {
   const ambiance = state?.ambiance?.couleur ?? null;
   const hoche = reactions.length ? Math.max(0, 1 - reactions[reactions.length - 1].age / 0.8) : 0;
   const recentGift = fx.filter((x) => x.kind === 'gift' && nowFrame() - x.at < 75).slice(-1)[0];
+  const couleurPinceau = useRef('');
 
   // ---------------------------------------------------------------- le peintre
   let etat: PeintreEtat = 'repos', ek = 0;
   if (party && nowFrame() - party.at < 75) {etat = 'fete'; ek = (nowFrame() - party.at) / 75;}
   else if (active && ph) {etat = ({approche: 'accueil', peinture: 'peinture', pose: 'admire', effacement: 'salut'} as Record<string, PeintreEtat>)[ph.phase] ?? 'repos'; ek = ph.k;}
-  const uv = etat === 'peinture' ? brushUV(reveal, atlas) : null;
-  const cible: [number, number] | null = uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
-  const couleur = atlas && reveal < 0.55 ? '#1d1832' : it?.look?.tenue ?? '#ff4f8b';
+  // signature : au début de la pose, il ÉCRIT le pseudo sous le tableau (le pinceau suit la plume)
+  const ecrit = active && ph?.phase === 'pose' && !isDemo ? clamp(ph.k / 0.42) : active && (ph?.phase === 'effacement') && !isDemo ? 1 : 0;
+  const signe = active && ph?.phase === 'pose' && !isDemo && ph.k < 0.45;
+  if (signe) {etat = 'peinture'; ek = 0.5;}
+  const seed = (it?.n ?? 1) * 13 + (isDemo ? 7 : 0);
+  const uv = etat === 'peinture' && !signe ? pinceauUV(reveal, seed) : null;
+  const plume: [number, number] = [T.x + 30 + ecrit * (T.size - 60), T.y + T.size + 36 + 8 * Math.sin(t * 30)];
+  const cible: [number, number] | null = signe ? plume : uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
+  const couleur = signe ? '#1d1832' : couleurPinceau.current || (it?.look?.tenue ?? '#ff4f8b');
   const peintreProps = {t, etat, k: ek, cible, couleur, parle: sound.level() || (voix.parle && sound.ctxState !== 'running' ? 0.35 + 0.35 * Math.sin(t * 22) : 0), hoche};
   const tip = pinceauMonde(peintreProps);
 
@@ -200,9 +211,9 @@ export const LondresApp: React.FC = () => {
 
   // point d'observation pour les tests automatiques (même contrat que la scène 3D)
   window.__live = {decor: 'londres', online, phase: realActive ? ph?.phase : 'attente', k: realActive ? ph?.k ?? 0 : 0, n: realActive ? it?.n : null,
-    reveal: realActive ? reveal : 0, erase: realActive ? erase : 0, tagReveal: realActive ? tagReveal : 0, glow, atlas,
+    reveal: realActive ? reveal : 0, erase: realActive ? erase : 0, tagReveal: realActive ? tagReveal : 0, glow, atlas, photo, ecrit, touches: active ? posees(reveal) : 0,
     demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
-    portraitLoaded: !!portrait?.loaded, portraitIsPhoto: !!portrait && !!it?.portrait && !portrait.failed && portrait.atlas,
+    portraitLoaded: !!portrait?.loaded, portraitIsPhoto: photo,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
     peintre: {etat, pinceau: tip, parle: peintreProps.parle}, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
@@ -216,13 +227,23 @@ export const LondresApp: React.FC = () => {
         <line x1={T.x + 40} y1={T.y + T.size} x2={T.x - 20} y2={1760} stroke="#7a4a22" strokeWidth={18} strokeLinecap="round" />
         <line x1={T.x + T.size - 40} y1={T.y + T.size} x2={T.x + T.size + 30} y2={1760} stroke="#7a4a22" strokeWidth={18} strokeLinecap="round" />
         <line x1={T.x + T.size / 2} y1={T.y - 40} x2={T.x + T.size / 2 + 40} y2={1780} stroke="#6a3f1c" strokeWidth={16} strokeLinecap="round" />
-        <rect x={T.x - 22} y={T.y + T.size + 8} width={T.size + 44} height={16} rx={5} fill="#8b5a2b" />
-        {ambiance && <rect data-testid="ambiance" x={T.x - 60} y={T.y - 58} width={T.size + 120} height={T.size + 116} rx={40} fill={ambiance} opacity={0.28 + 0.08 * Math.sin(t * 2)} style={{filter: 'blur(18px)'}} />}
-        <rect x={T.x - 16} y={T.y - 14} width={T.size + 32} height={T.size + 28} rx={4} fill="#fbf6e9" stroke={ambiance ?? '#8b5a2b'} strokeWidth={ambiance ? 12 : 8} />
+        <rect x={T.x - 22} y={T.y + T.size + NOM + 10} width={T.size + 44} height={16} rx={5} fill="#8b5a2b" />
+        {ambiance && <rect data-testid="ambiance" x={T.x - 60} y={T.y - 58} width={T.size + 120} height={T.size + NOM + 116} rx={40} fill={ambiance} opacity={0.28 + 0.08 * Math.sin(t * 2)} style={{filter: 'blur(18px)'}} />}
+        <rect x={T.x - 16} y={T.y - 14} width={T.size + 32} height={T.size + NOM + 22} rx={4} fill="#fbf6e9" stroke={ambiance ?? '#8b5a2b'} strokeWidth={ambiance ? 12 : 8} />
       </svg>
       <div style={{position: 'absolute', left: T.x, top: T.y, width: T.size, height: T.size}}>
-        <Toile source={active ? src : null} atlas={atlas} reveal={reveal} glow={glow} erase={erase} time={f / FPS} size={T.size} />
+        <Peinture source={active ? src as CanvasImageSource : null} cle={active && it ? `${it.n}:${isDemo ? 'd' + Math.round(shown!.t0) : 'r'}:${src ? 1 : 0}` : 'vide'}
+          seed={seed} reveal={reveal} erase={erase} size={T.size} onCouleur={(c) => {couleurPinceau.current = c;}} />
       </div>
+      {/* pseudo écrit à la main sous le tableau, puis cadre doré quand il est fini */}
+      <Signature texte={active && it && !isDemo ? it.pseudo : ''} k={ecrit} x={T.x} y={T.y + T.size} w={T.size} h={NOM} />
+      {active && !isDemo && ph && (ph.phase === 'pose' || ph.phase === 'effacement') && (() => {
+        const g = ph.phase === 'pose' ? clamp((ph.k - 0.42) / 0.12) : 1 - clamp(ph.k * 3);
+        return g > 0 ? <div data-testid="cadre-dore" style={{position: 'absolute', left: T.x - 26, top: T.y - 24, width: T.size + 52, height: T.size + NOM + 42, boxSizing: 'border-box',
+          border: '14px solid #e2b13c', borderRadius: 6, boxShadow: `0 0 ${20 + 30 * g}px rgba(255,200,61,${0.7 * g}), inset 0 0 0 3px #8a6416`, opacity: g,
+          transform: `scale(${1.25 - 0.25 * backOut(g)})`, pointerEvents: 'none', zIndex: 4}} /> : null;
+      })()}
+      <Eclaboussures tip={etat === 'peinture' && !signe ? pinceauMonde(peintreProps) : null} couleur={couleur} t={t} />
       {idle && <div data-testid="idle" style={{position: 'absolute', left: T.x, top: T.y + 90, width: T.size, textAlign: 'center', fontFamily: '"Archivo Black", sans-serif', color: '#3a2b6b',
         transform: `scale(${1 + 0.03 * Math.sin(t * 3)})`}}>
         <div style={{fontSize: 46, lineHeight: 1.1}}>TON PORTRAIT<br />ICI ?</div>
@@ -247,7 +268,8 @@ export const LondresApp: React.FC = () => {
         background: '#3a2b6b', color: '#fff', borderRadius: 18, padding: '4px 16px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 22,
         transform: `rotate(-3deg) scale(${1 + 0.04 * Math.sin(t * 2.4)})`}}>📚 {albumTotal} croquis</div>}
       {albumVisible && <Album items={state!.album!.items} total={albumTotal} age={albumAge} duree={ALBUM_S} />}
-      <Bulle texte={bulle} x={px + 60} y={852} age={bulleAge} />
+      <Bulle texte={bulle} x={40} y={900} age={bulleAge} />
+      <FileGauche fx={fx} t={t} />
       {hearts.map((h) => Array.from({length: Math.min(4, Math.ceil((h.count ?? 1) / 8))}, (_, i) => (
         <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 960 + i * 16, top: 1500, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>
       )))}
@@ -282,5 +304,77 @@ const Ticker: React.FC<{t: number; album: number; vote: boolean; appel: string}>
       <span style={{display: 'inline-block', transform: `translateY(${y}px)`, opacity: op, background: 'rgba(18,14,44,0.82)', color: '#fff', borderRadius: 22,
         padding: '6px 22px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 25, border: '3px solid rgba(255,200,61,0.8)'}}>{msgs[i]}</span>
     </div>
+  );
+};
+
+// Le pseudo écrit à la main (police manuscrite), révélé de gauche à droite comme une plume qui écrit.
+const Signature: React.FC<{texte: string; k: number; x: number; y: number; w: number; h: number}> = ({texte, k, x, y, w, h}) => {
+  if (!texte || k <= 0) return null;
+  const court = [...texte].slice(0, 16).join('');
+  const fs = Math.min(50, (w - 40) / Math.max(4, court.length) * 1.9);
+  return (
+    <div data-testid="signature" style={{position: 'absolute', left: x, top: y + 4, width: w, height: h, overflow: 'hidden', zIndex: 3,
+      clipPath: `inset(0 ${(1 - k) * 100}% 0 0)`}}>
+      <div style={{fontFamily: '"Caveat", "Segoe Script", "Brush Script MT", cursive', fontWeight: 700, fontSize: fs, color: '#1d1832', textAlign: 'center',
+        lineHeight: `${h - 6}px`, transform: 'rotate(-2deg)', whiteSpace: 'nowrap'}}>{court}</div>
+    </div>
+  );
+};
+
+// Éclaboussures de peinture qui partent du pinceau (le geste se voit, l'écran bouge tout le temps)
+type Goutte = {x: number; y: number; vx: number; vy: number; c: string; r: number; t0: number};
+const gouttes: Goutte[] = [];
+const Eclaboussures: React.FC<{tip: [number, number] | null; couleur: string; t: number}> = ({tip, couleur, t}) => {
+  if (tip && Math.random() < 0.55) for (let i = 0; i < 2; i++) gouttes.push({x: tip[0], y: tip[1], vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 160, c: couleur, r: 3 + Math.random() * 5, t0: t});
+  while (gouttes.length && t - gouttes[0].t0 > 0.9) gouttes.shift();
+  if (gouttes.length > 90) gouttes.splice(0, gouttes.length - 90);
+  return (
+    <svg width={1080} height={1920} style={{position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 5}}>
+      {gouttes.map((g, i) => {const a = t - g.t0; return <circle key={i} cx={g.x + g.vx * a} cy={g.y + g.vy * a + 420 * a * a} r={g.r * (1 - a * 0.6)} fill={g.c} opacity={1 - a / 0.9} />;})}
+    </svg>
+  );
+};
+
+// À gauche (référence ref11) : bandeau « pseudo rejoint la file · n°X » qui traverse l'écran, puis le pseudo se range
+// dans la pile des derniers arrivés (le plus récent en haut, les autres descendent).
+const AVC = ['#ff4b4b', '#3d8bff', '#36c96b', '#ffc83d', '#ff6fb5', '#9b6bff', '#2ec4b6', '#f08a2c'];
+const FileGauche: React.FC<{fx: import('../LiveApp').Fx[]; t: number}> = ({fx, t}) => {
+  const arr = fx.filter((x) => x.kind === 'place');
+  const now = nowFrame();
+  const ban = arr.filter((x) => now - x.at < 105).slice(-1)[0];
+  const pile = arr.slice(-4).reverse();
+  const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
+  const rond = (p: string, n: number, d: number) => (
+    <span style={{width: d, height: d, borderRadius: '50%', background: AVC[n % AVC.length], color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      fontWeight: 900, fontSize: d * 0.5, flex: 'none', border: '2px solid #fff'}}>{[...p][0]?.toUpperCase() ?? '?'}</span>);
+  return (
+    <>
+      {ban && (() => {
+        const a = (now - ban.at) / FPS;
+        const inK = backOut(clamp(a / 0.45)), outK = clamp((a - 3.0) / 0.45);
+        return (
+          <div data-testid="rejoint" style={{position: 'absolute', left: -760 + 790 * inK - 900 * outK * outK, top: 650, width: 740, height: 58, zIndex: 22,
+            background: 'linear-gradient(90deg, #5a0f16, #8e1b25 70%, rgba(142,27,37,0))', borderRadius: '0 30px 30px 0', border: '3px solid #e2b13c', borderLeft: 0,
+            display: 'flex', alignItems: 'center', gap: 14, paddingLeft: 40, boxSizing: 'border-box', fontFamily: 'Georgia, serif', color: '#fff', boxShadow: '0 8px 20px rgba(0,0,0,0.45)'}}>
+            {rond(ban.pseudo ?? '', ban.n ?? 0, 42)}
+            <b style={{fontSize: 30}}>{court(ban.pseudo)}</b>
+            <span style={{fontSize: 26, fontStyle: 'italic', opacity: 0.92}}>rejoint la file · n°{ban.rang}</span>
+            <span style={{position: 'absolute', right: 120, fontSize: 30, transform: `rotate(${20 * Math.sin(t * 8)}deg)`}}>✨</span>
+          </div>
+        );
+      })()}
+      <div data-testid="pile" style={{position: 'absolute', left: 14, top: 724, width: 270, zIndex: 8}}>
+        {pile.map((x, i) => {
+          const a = (now - x.at) / FPS, pop = i === 0 ? backOut(clamp((a - 0.5) / 0.35)) : 1;
+          return (
+            <div key={x.at} style={{display: 'flex', alignItems: 'center', gap: 8, height: 36, marginBottom: 6, padding: '0 14px 0 4px', width: 'fit-content', maxWidth: 260,
+              background: 'rgba(30,12,20,0.82)', borderRadius: 20, border: '2px solid rgba(226,177,60,0.8)', color: '#fff', fontFamily: 'system-ui, sans-serif', fontWeight: 800,
+              fontSize: 20, opacity: (1 - i * 0.13) * pop, transform: `scale(${pop}) translateX(${(1 - pop) * -60}px)`, transformOrigin: 'left center', whiteSpace: 'nowrap', overflow: 'hidden'}}>
+              {rond(x.pseudo ?? '', x.n ?? 0, 28)}{court(x.pseudo)}
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 };

@@ -320,3 +320,9 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   rend floue. Solution vérifiée (guide d'overlays TikTok) : « Résolution personnalisée » 1080 × 1920 dans la source.
 - La scène détecte une source paysage et affiche le mode d'emploi dans les bandes noires (jamais sur la scène) ; il
   disparaît en 9:16 (1 pixel = 1 pixel, aucun agrandissement). Lanceur, régie, mode d'emploi mis à jour. 124 tests.
+
+## 2026-11-29 (11) — Live : tableau peint coup de pinceau (référence ref11)
+- Analyse ref11 (live de portraits peints) : principes repris, aucun asset. Photo entière repeinte en 5 couches de
+  touches orientées le long des contours ; pseudo écrit à la main ; « Portrait n°N » ; cadre doré ; bandeau « rejoint
+  la file » + pile à gauche ; éclaboussures depuis le pinceau. « moi » détecté n'importe où, toutes variantes.
+- Serveur : version « tableau » (JPEG 384 px, photo entière) en mémoire, servie seulement pendant la peinture. 125 tests.

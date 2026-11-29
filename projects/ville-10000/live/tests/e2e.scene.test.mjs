@@ -278,9 +278,9 @@ test('fenêtre de capture du lanceur : vraie fenêtre Chrome sans barre d’adre
   }
 });
 
-test('portrait peint en étapes (croquis, encre, couleurs) puis accroché sur la corde ; effacé par la panique : jamais accroché', {timeout: 240000}, async () => {
+test('ville 3D : portrait peint en étapes (croquis, encre, couleurs) puis accroché sur la corde ; effacé par la panique : jamais accroché', {timeout: 240000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
-  const {page, errors, live} = await openScene(srv);
+  const {page, errors, live} = await openScene(srv, '?qualite=haute&demo=0&decor=ville');
   const regie = await wsClient(srv.url);
   try {
     await srv.frame(F.frame(F.follow(user(120, av.url('/ok/cafe.jpg'))), F.follow(user(121, av.url('/ok/chat.webp')))));
@@ -400,8 +400,7 @@ test('Londres : engagement — vote du chat à l’écran, partage (avions + ban
     await srv.frame(F.frame(F.follow(user(401, av.url('/ok/selfie.jpg'))), F.share(user(402)), F.chat(user(403), 'moi')));
     await waitFor(() => page.getByTestId('partage').isVisible(), {timeout: 8000, what: 'bandeau partage'});
     assert.match(await page.getByTestId('partage').innerText(), /MERCI E2E_402 POUR LE PARTAGE/);
-    await waitFor(async () => (await page.getByTestId('abonne').count()) > 0 && (await page.getByTestId('place').count()) > 0, {timeout: 8000, what: 'merci abonné + place'});
-    assert.match(await page.getByTestId('place').last().innerText(), /e2e_403 : 2e/);
+    await waitFor(async () => (await page.getByTestId('abonne').count()) > 0 && (await page.getByTestId('pile').innerText()).includes('e2e_403'), {timeout: 8000, what: 'merci abonné + file à gauche'});
     assert.match(await page.getByTestId('partages').innerText(), /1/);
     regie.send({cmd: 'vote'});
     await waitFor(() => page.getByTestId('vote').isVisible(), {timeout: 8000, what: 'panneau de vote'});
@@ -432,6 +431,31 @@ test('source « Lien » de LIVE Studio laissée en paysage : mode d’emploi « 
     await waitFor(async () => !(await box.isVisible()), {what: 'mode d’emploi masqué en 9:16'});
     const st2 = await page.evaluate(() => window.__stage());
     assert.deepEqual([st2.x, st2.y, st2.k], [0, 0, 1], 'scène à taille réelle : 1 pixel = 1 pixel, aucun agrandissement');
+    assert.deepEqual(errors, []);
+  } finally {await page.close(); await srv.stop();}
+});
+
+test('Londres, tableau peint à la main (référence ref11) : touches de plus en plus fines, pseudo écrit sous le tableau, « Portrait n° », cadre doré, bandeau « rejoint la file » et pile à gauche', {timeout: 240000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors, live} = await openScene(srv);
+  try {
+    await srv.frame(F.frame(F.chat(user(501, av.url('/ok/selfie.jpg')), "Moi, s'il te plaît"), F.chat(user(502, av.url('/ok/chat.webp')), 'mi')));
+    await waitFor(() => page.getByTestId('rejoint').isVisible(), {timeout: 8000, what: 'bandeau « rejoint la file »'});
+    assert.match(await page.getByTestId('rejoint').innerText(), /e2e_50[12]\s*rejoint la file · n°[12]/);
+    await waitFor(async () => (await page.getByTestId('pile').innerText()).includes('e2e_502'), {what: 'pile à gauche'});
+    await waitFor(async () => (await live()).phase === 'peinture' && (await live()).photo, {timeout: 30000, what: 'peinture de la photo'});
+    const vus = [];
+    for (let i = 0; i < 30; i++) {const l = await live(); if (l.phase === 'peinture') vus.push(l.touches); await sleep(200);}
+    assert.ok(vus.length > 5 && vus.at(-1) > vus[0] + 200, `touches posées progressivement : ${vus[0]} -> ${vus.at(-1)}`);
+    // pixels du tableau : plus de papier uni, de vraies couleurs variées
+    const variete = await page.evaluate(() => {const c = document.querySelector('[data-testid=peinture]'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      const set = new Set(); for (let i = 0; i < d.length; i += 4 * 97) set.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return set.size;});
+    assert.ok(variete > 60, `couleurs du tableau : ${variete}`);
+    assert.match(await page.getByTestId('status').innerText(), /Portrait n°1/);
+    await waitFor(async () => (await live()).phase === 'pose' && (await live()).ecrit >= 1, {timeout: 60000, what: 'pseudo écrit'});
+    assert.equal((await page.getByTestId('signature').innerText()).trim(), 'e2e_501');
+    await waitFor(() => page.getByTestId('cadre-dore').isVisible(), {timeout: 15000, what: 'cadre doré'});
+    await page.screenshot({path: `${SHOTS}/londres-tableau.jpg`, type: 'jpeg', quality: 85});
     assert.deepEqual(errors, []);
   } finally {await page.close(); await srv.stop();}
 });

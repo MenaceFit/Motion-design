@@ -40,6 +40,10 @@ export function giftCompleted(d) {
  */
 export function parseChatCommand(text) {
   const t = String(text ?? '').normalize('NFKC').trim();
-  const m = t.match(/^!?\s*(?:m+o+i+|m+e+)(?![\p{L}\p{N}])[\s!.?,]*(.*)$/iu);
-  return m ? {cmd: 'moi', texte: m[1].trim().slice(0, 80)} : null;
+  // « moi », « moi stp », « Moi, s'il te plaît », « mi », « me », « moaaa », « mwa », « trop bien moi »… : le mot
+  // n'importe où dans le message (mot entier : « moins », « mime », « ami » ne comptent pas)
+  const m = t.match(/(?:^|[^\p{L}\p{N}])!?(?:m+o+i+|m+o+a+|m+w+a+|m+i+|m+e+)(?![\p{L}\p{N}])[\s!.?,]*(.*)$/iu);
+  if (!m) return null;
+  const texte = m[1].replace(/\b(s'?il\s+(te|vous)\s+pla[iî]t|stp|svp|please|pls|plz)\b/giu, '').replace(/^[\s!.?,]+|[\s!.?,]+$/g, '').trim();
+  return {cmd: 'moi', texte: texte.slice(0, 80)};
 }

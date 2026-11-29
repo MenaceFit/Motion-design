@@ -9,8 +9,9 @@ export const ZONE = {
   likes: {x: 316, y: 350, w: 732, h: 42},
   file: {x: 300, y: 400, w: 760, h: 264},
   galerie: {x: 318, y: 676, w: 740, h: 168},
-  plaque: {x: 584, y: 852, w: 432, h: 40},
-  toile: {x: 600, y: 900, size: 400},
+  plaque: {x: 610, y: 846, w: 380, h: 36},
+  toile: {x: 620, y: 892, size: 360},
+  nom: {h: 62},           // bande sous le tableau : le pseudo écrit à la main
 };
 const SERIF = 'Georgia, "Times New Roman", "DejaVu Serif", serif';
 const FONT = '"Archivo Black", "Noto Color Emoji", sans-serif';
@@ -171,13 +172,12 @@ export const Galerie: React.FC<{t: number; recent: Item[]; envol: {item: Item; k
 export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number}> = ({it, phase, k}) => {
   const Z = ZONE.plaque;
   if (!it || !phase) return null;
-  const texte = phase === 'approche' ? 'À toi !' : phase === 'peinture' ? 'en peinture…' : phase === 'pose' ? 'bienvenue dans la galerie !' : 'au suivant !';
+
   return (
     <div data-testid="status" className="ldn-pop" key={`${it.n}-${phase}`} style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, borderRadius: 8,
       background: 'linear-gradient(#f3d27e, #c39234)', border: '2px solid #6d4c17', boxShadow: '0 4px 10px rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center',
       gap: 10, fontFamily: SERIF, color: '#2d1f08', whiteSpace: 'nowrap', overflow: 'hidden'}}>
-      <b style={{fontSize: 22, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis'}}>{it.pseudo}</b>
-      <span style={{fontSize: 18, fontStyle: 'italic'}}>· n°{fmt(it.n)} · {texte}</span>
+      <b style={{fontSize: 22, letterSpacing: 0.5}}>Portrait n°{fmt(it.n)}</b>
       {phase === 'peinture' && <span style={{position: 'absolute', left: 0, bottom: 0, height: 4, width: `${k * 100}%`, background: '#c8323a'}} />}
     </div>
   );
@@ -186,7 +186,7 @@ export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number}
 // ------------------------------------------------------------------ bulle du peintre
 export const Bulle: React.FC<{texte: string | null; x: number; y: number; age: number}> = ({texte, x, y, age}) => !texte ? null : (
   <div data-testid="bulle" style={{position: 'absolute', left: x, top: y, zIndex: 20, transform: `scale(${backOut(age * 4)})`, transformOrigin: '10% 100%', background: '#fffdf6', color: '#1d1832',
-    fontFamily: FONT, fontSize: 26, padding: '10px 18px', borderRadius: 22, border: '3px solid #1d1832', boxShadow: '0 6px 0 rgba(4,6,22,0.4)', width: 'max-content', maxWidth: 620, lineHeight: 1.2}}>
+    fontFamily: FONT, fontSize: 26, padding: '10px 18px', borderRadius: 22, border: '3px solid #1d1832', boxShadow: '0 6px 0 rgba(4,6,22,0.4)', width: 'max-content', maxWidth: 540, lineHeight: 1.2}}>
     {texte}
     <div style={{position: 'absolute', left: 26, bottom: -18, width: 0, height: 0, borderLeft: '12px solid transparent', borderRight: '12px solid transparent', borderTop: '18px solid #1d1832'}} />
   </div>

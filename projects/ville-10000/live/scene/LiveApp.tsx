@@ -24,7 +24,7 @@ setMaterialCacheLimit(240);
 
 export const FPS = 30;
 export type Look = {tenue: string; accent: string; cheveux: string; accessoires: string[]; metier: string | null; compagnon: string};
-export type Item = {n: number; pseudo: string; look: Look | null; metier?: string | null; couleur?: string | null; portrait: string | null; secours: string | null; status?: string; retire?: boolean};
+export type Item = {n: number; pseudo: string; look: Look | null; metier?: string | null; couleur?: string | null; portrait: string | null; peinture?: string | null; secours: string | null; status?: string; retire?: boolean};
 export type Timings = {approche: number; peinture: number; pose: number; effacement: number};
 export type Session = {abonnes: number; objectif: number; base: number; atteints: number; peints: number; spectateurs: number | null;
   likes?: number; likesObjectif?: number; likesBase?: number; likesAtteints?: number};

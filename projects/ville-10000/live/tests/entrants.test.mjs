@@ -30,11 +30,14 @@ test('commande de chat !moi', () => {
   assert.deepEqual(parseChatCommand('! moi pompier'), {cmd: 'moi', texte: 'pompier'});
   assert.deepEqual(parseChatCommand('！moi'), {cmd: 'moi', texte: ''}, 'point d’exclamation pleine chasse (claviers asiatiques)');
   assert.equal(parseChatCommand('!moins cher'), null);
-  assert.equal(parseChatCommand('salut !moi'), null);
+  assert.equal(parseChatCommand('salut !moi')?.cmd, 'moi', 'le mot n’importe où dans le message (demande de l’utilisateur)');
   assert.equal(parseChatCommand(undefined), null);
   // commentaire simple (comme dans les lives « commente et je peins ton portrait ») : moi, me, moiii, Mee, « Moi ! »
   for (const ok of ['moi', 'Moi !', 'me', 'Mee', 'MOIII', 'moi.', 'me 🙋']) assert.equal(parseChatCommand(ok)?.cmd, 'moi', ok);
   assert.deepEqual(parseChatCommand('moi DJ violet'), {cmd: 'moi', texte: 'DJ violet'});
-  for (const no of ['merci', 'meme', 'mes amis', 'moins', 'trop bien moi', 'hello me', 'mm', 'oui']) assert.equal(parseChatCommand(no), null, no);
+  for (const no of ['merci', 'meme', 'mes amis', 'moins', 'ami', 'mime', 'mm', 'oui', 'commentaire', 'emoji']) assert.equal(parseChatCommand(no), null, no);
+  // variantes demandées : « moi stp », « Moi, s'il te plaît », « mi », n'importe où dans le message
+  for (const ok of ['Moi stp', "Moi, s'il te plaît", 'mi', 'MIII', 'trop bien moi', 'moaaa', 'mwa', 'je veux moi aussi', 'svp moi']) assert.equal(parseChatCommand(ok)?.cmd, 'moi', ok);
+  assert.deepEqual(parseChatCommand("moi s'il te plaît DJ violet"), {cmd: 'moi', texte: 'DJ violet'}, 'la politesse ne devient pas un métier');
   assert.equal(parseChatCommand('!moi ' + 'x'.repeat(500)).texte.length, 80);
 });

@@ -11,7 +11,7 @@ import {localLook, sanitizeLook} from '../../shared/looks.mjs';
 /**
  * @param {{pseudo, avatarUrl?, avatarBuffer?}} who
  * @param {{claude?: object|null, model?: string, fetchTimeoutMs?: number, claudeTimeoutMs?: number, log?: Function}} opts
- * @returns {Promise<{png: Buffer|null, secours: string|null, look: object, photoOk: boolean, source: string, ms: number, erreurs: string[]}>}
+ * @returns {Promise<{png: Buffer|null, peinture: Buffer|null, secours: string|null, look: object, photoOk: boolean, source: string, ms: number, erreurs: string[]}>}
  */
 export async function prepare(who, {claude = null, model, fetchTimeoutMs = 5000, claudeTimeoutMs = 9000, inline = false} = {}) {
   const t0 = Date.now();
@@ -40,5 +40,12 @@ export async function prepare(who, {claude = null, model, fetchTimeoutMs = 5000,
       erreurs.push(`Claude indisponible : ${e?.status ?? ''} ${e?.message ?? e}`.trim());
     }
   }
-  return {png: photoOk ? portrait.png : null, secours, look, photoOk, source, ms: Date.now() - t0, erreurs};
+  // version « tableau » : la photo ENTIÈRE, carrée, couleurs ravivées et lissées (le peintre la repeint coup de
+  // pinceau par coup de pinceau dans la scène). En mémoire seulement, comme le portrait.
+  let peinture = null;
+  if (photoOk && portrait.png && buf) {
+    peinture = await sharp(buf, {limitInputPixels: 40_000_000, animated: false}).rotate().resize(384, 384, {fit: 'cover', position: 'attention'})
+      .flatten({background: '#f3ead6'}).modulate({saturation: 1.3, brightness: 1.03}).median(3).jpeg({quality: 82}).toBuffer().catch(() => null);
+  }
+  return {png: photoOk ? portrait.png : null, peinture, secours, look, photoOk, source, ms: Date.now() - t0, erreurs};
 }

@@ -71,6 +71,7 @@ for (const w of CFG.warnings) log(`⚠ réglages : ${w}`);
 
 // ------------------------------------------------------------------ état
 const registry = new Registry(REGISTRY, {onWarn: (m) => log(m)});
+const peintures = new Map();          // n -> JPEG « tableau » (photo entière), en mémoire seulement
 const portraits = new Map();          // n -> PNG en mémoire (jamais sur disque), supprimé après l'effacement
 // la corde : les 10 derniers portraits peints restent affichés (EN MÉMOIRE seulement) ; jamais ceux effacés par la panique
 const GALLERY_MAX = 10;
@@ -121,7 +122,7 @@ const broadcast = (m, only = null) => {const s = JSON.stringify(m); for (const c
 
 const queue = new LiveQueue({rythme: RYTHME, onEvent: (type, d) => onQueue(type, d)});
 const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseudo, look: it.look ?? null, metier: it.metier ?? null, couleur: it.couleur ?? null,
-  portrait: (galerie ? gallery.has(it.n) : it.hasPortrait) ? `/portrait/${it.n}.png` : null, secours: it.secours ?? null, via: it.via, retire: !!it.retire});
+  portrait: (galerie ? gallery.has(it.n) : it.hasPortrait) ? `/portrait/${it.n}.png` : null, peinture: !galerie && peintures.has(it.n) ? `/portrait/${it.n}-p.jpg` : null, secours: it.secours ?? null, via: it.via, retire: !!it.retire});
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
@@ -144,8 +145,8 @@ function onQueue(type, d) {
     session.peints++;
     registry.set(d.item.n, {peint: true}, ['_avatarUrl']);
     const png = portraits.get(d.item.n);
-    if (png && !d.item.retire) {gallery.delete(d.item.n); gallery.set(d.item.n, png); while (gallery.size > GALLERY_MAX) gallery.delete(gallery.keys().next().value); addToAlbum(d.item.n, d.item.pseudo, png);}
-    portraits.delete(d.item.n);
+    if (png && !d.item.retire) {gallery.delete(d.item.n); gallery.set(d.item.n, png); while (gallery.size > GALLERY_MAX) gallery.delete(gallery.keys().next().value); addToAlbum(d.item.n, d.item.pseudo, peintures.get(d.item.n) ?? png);}
+    portraits.delete(d.item.n); peintures.delete(d.item.n);
   }
   pushState();
 }
@@ -180,6 +181,7 @@ function runPreparation(r, who) {
   return prepare({pseudo: r.pseudo, avatarUrl: who.avatarUrl, avatarBuffer: who.avatarBuffer}, {claude, model: MODEL}).then((p) => {
     if (registry.find((x) => x.n === r.n)?.banni) return;
     if (p.png) portraits.set(r.n, p.png);
+    if (p.peinture) peintures.set(r.n, p.peinture);
     const look = {...p.look, metier: r.metier ?? p.look.metier};
     registry.set(r.n, {look, ...(p.photoOk ? {} : {photoRefusee: true})});
     queue.markReady(r.n, {look, secours: p.secours, hasPortrait: !!p.png, photoOk: p.photoOk});
@@ -208,7 +210,7 @@ function enter(who) {
   queue.enqueue({n: r.n, pseudo: display, metier, couleur, via: who.via});
   log(`+ N°${r.n} ${display} (${who.via})`);
   {const rang = queue.waiting.length + (queue.current ? 1 : 0); const t = queue.current?.timings; const per = t ? t.approche + t.peinture + t.pose + t.effacement : 10;
-    broadcast({type: 'place', pseudo: display, rang, attenteS: Math.round(Math.max(0, rang - 1) * per)});}
+    broadcast({type: 'place', pseudo: display, n: r.n, via: who.via, rang, attenteS: Math.round(Math.max(0, rang - 1) * per)});}
   startPreparation(r, who);
   return {ok: true, n: r.n};
 }
@@ -297,7 +299,7 @@ function command(m) {
     case 'objectifLikes': if (session.setObjectifLikes(m.value)) log(`❤️ objectif de likes : ${session.likesObjectif}`); break;
     case 'ban': {
       const r = registry.find((x) => x.n === Number(m.n));
-      if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); gallery.delete(r.n); album.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
+      if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); peintures.delete(r.n); gallery.delete(r.n); album.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
       break;
     }
   }
@@ -326,6 +328,14 @@ const server = http.createServer(async (req, res) => {
       phase: q.current?.phase ?? null, habitants: registry.size, portraitsEnMemoire: portraits.size, clients: clients.size, liveFollows: session.abonnes,
       session: session.snapshot(), ecrans: ecrans(), port: PORT, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null,
       galerie: gallery.size, album: album.size, voix: voixOn, commentaires: S.comments, partages: S.shares, votes: S.votes, ambiance: ambiance?.mot ?? null, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
+  }
+  const pj = url.match(/^\/portrait\/(\d+)-p\.jpg$/);
+  if (pj) {
+    const n = Number(pj[1]);
+    const jpg = queue.current?.item.n === n || queue.waiting.slice(0, 60).some((w) => w.n === n) ? peintures.get(n) : null;
+    if (!jpg) {res.writeHead(404, {'cache-control': 'no-store'}); return res.end();}
+    res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'no-store'});
+    return res.end(jpg);
   }
   const pm = url.match(/^\/portrait\/(\d+)\.png$/);
   if (pm) {

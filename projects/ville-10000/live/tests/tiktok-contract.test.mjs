@@ -26,12 +26,12 @@ test('abonnement : pseudo, identifiant, photo de profil extraits du protocole v3
   assert.deepEqual(ev.filter((e) => e[0] !== 'activity'), [['follow', {tiktokId: '7123', uniqueId: 'lea_92', nickname: 'Léa 🌸', avatarUrl: 'https://p16-sign.tiktokcdn.com/lea.webp'}]]);
 });
 
-test('chat : seule la commande !moi fait entrer dans la file', async () => {
+test('chat : un message qui contient « moi » fait entrer dans la file, les autres non', async () => {
   const {ev, h} = recorder();
   await replaySource(h).feed(F.frame(F.chat(lea, 'salut tout le monde'), F.chat(lea, '!moi DJ violet'), F.chat(lea, 'trop bien !moi')));
   assert.deepEqual(ev.filter((e) => e[0] === 'comment').map((e) => e[2]), ['salut tout le monde', '!moi DJ violet', 'trop bien !moi'], 'tous les commentaires (réactions, vote)');
   const moi = ev.filter((e) => e[0] !== 'activity' && e[0] !== 'comment');
-  assert.equal(moi.length, 1);
+  assert.equal(moi.length, 2);
   assert.equal(ev.filter((e) => e[0] === 'activity').length, 3, 'chaque message compte comme activité (chien de garde)');
   ev.splice(0, ev.length, ...moi);
   assert.equal(ev[0][0], 'moi'); assert.deepEqual(ev[0][2], {cmd: 'moi', texte: 'DJ violet'});

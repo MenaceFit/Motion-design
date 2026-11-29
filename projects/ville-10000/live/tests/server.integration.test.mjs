@@ -421,4 +421,22 @@ test('abonnements et partages : remerciements publics, place dans la file annonc
   } finally {c.close(); scene.close(); await srv.stop();}
 });
 
+test('tableau : la photo ENTIÈRE en JPEG carré servie pendant la peinture (et la file), jamais après ; place dans la file avec numéro', async () => {
+  const srv = await srv0(['--rythme', 'normal']);
+  const c = await wsClient(srv.url, {cle: null});
+  try {
+    await srv.frame(F.frame(F.chat(user(120, {avatar: av.url('/ok/selfie.jpg')}), 'Moi stp'), F.chat(user(121, {avatar: av.url('/ok/chat.webp')}), 'mi')));
+    await waitFor(() => c.of('place').length === 2, {what: '2 entrées'});
+    assert.deepEqual(c.of('place').map((m) => [m.pseudo, m.n, m.rang]), [['fan_120', 1, 1], ['fan_121', 2, 2]]);
+    await waitFor(() => c.last('state')?.current?.item?.peinture === '/portrait/1-p.jpg', {timeout: 15000, what: 'tableau du n°1'});
+    const r = await fetch(`${srv.url}/portrait/1-p.jpg`);
+    assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.equal(r.headers.get('cache-control'), 'no-store');
+    const m = await sharp(Buffer.from(await r.arrayBuffer())).metadata();
+    assert.deepEqual([m.format, m.width, m.height], ['jpeg', 384, 384]);
+    await waitFor(async () => (await srv.health()).enCours === 2, {timeout: 40000, what: 'n°1 terminé'});
+    assert.equal((await fetch(`${srv.url}/portrait/1-p.jpg`)).status, 404, 'plus servi une fois peint');
+    assert.equal((await fetch(`${srv.url}/portrait/99-p.jpg`)).status, 404);
+  } finally {c.close(); await srv.stop();}
+});
+
 async function srv0(args, opts) {return startServer(args, opts);}

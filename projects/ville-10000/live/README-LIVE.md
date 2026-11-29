@@ -6,6 +6,12 @@ la toile du chevalet, **en étapes** : croquis à l'encre, aplats noir et blanc,
 et un halo néon. Il l'admire (« Magnifique ! »), le portrait **s'envole dans un cadre doré de la galerie**, et il passe
 au suivant. Pour choisir l'apparence de son petit personnage : `moi DJ violet`.
 
+**Nouveau (référence ref11)** : la photo **entière** est repeinte **coup de pinceau par coup de pinceau** (grosses touches,
+puis de plus en plus fines, rendu « peinture à l'huile »), le peintre **écrit le pseudo à la main** sous le tableau, la
+plaque indique **« Portrait n°N »**, un **cadre doré** apparaît à la fin. À gauche : bandeau **« pseudo rejoint la file ·
+n°X »** puis la **pile des derniers arrivés**. « moi » est reconnu **n'importe où dans le message** et sous toutes ses
+formes : « moi », « Moi stp », « Moi, s'il te plaît », « mi », « me », « moaaa »…
+
 À l'écran (tout est animé) :
 - **Big Ben donne l'heure réelle**, la grande roue tourne, bus et taxi passent sur le pont, la Tamise scintille,
   étoiles, nuages, oiseaux, guirlande lumineuse ;
