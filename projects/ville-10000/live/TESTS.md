@@ -1,7 +1,7 @@
 # Rapport de tests — live « La Grande Place »
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **101 tests, 101 réussis** : 89 dans `npm test` et
-12 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
+Dernière exécution complète : 2026-11-29, sur le code livré. **103 tests, 103 réussis** : 90 dans `npm test` et
+13 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
 **léger** (le live seul : 102 Mo sous Linux, ~89 Mo sous Windows, sans Remotion ni outil de construction) : diagnostic ✓
@@ -10,8 +10,8 @@ npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows 
 (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation (89 tests ; installation légère suffisante)
-npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 101 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation (90 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 103 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -22,18 +22,18 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
 | `config.test.mjs` | 7 | Fichier de clés tel qu'un humain l'écrit (BOM du Bloc-notes, CRLF, guillemets, `export`, `:`, clé collée seule, valeurs d'exemple ignorées, `cles.txt.txt`) ; pseudo TikTok (`@`, adresse complète) ; `reglages.json` cassé → ligne indiquée, valeurs par défaut ; priorités arguments > environnement > fichiers ; **un test n'utilise jamais la clé de l'utilisateur** |
 | `session.test.mjs` | 4 | Objectif du live : abonné unique (désabonnement/réabonnement compté une fois), une célébration par palier (20 → 40 → 60), objectif réglable sans fausse fête, spectateurs, bilan sans donnée personnelle |
 | `entrants.test.mjs` | 5 | Utilisateurs TikTok v1 et v3, photo de profil, URL non http refusées, séries de cadeaux, `!moi` |
-| `queue.test.mjs` | 8 | Cycle complet aux durées exactes, ordre strict, secours compté depuis la tête de file, rythme, pause, panique, retrait, doublons, **40 graines × 2 000 opérations aléatoires** |
+| `queue.test.mjs` | 8 | Cycle complet aux durées exactes, panique = portrait « retiré » (jamais sur la corde), ordre strict, secours compté depuis la tête de file, rythme, pause, panique, retrait, doublons, **40 graines × 2 000 opérations aléatoires** |
 | `registry.test.mjs` | 6 | Plantage avant écriture : rien de perdu (journal), ligne coupée, rejeu idempotent, fichier corrompu mis de côté, JSON toujours valide, **fichier verrouillé sous Windows** (antivirus/OneDrive : réessais, copie, sinon journal gardé et rejoué) |
-| `portrait.test.mjs` | 9 | Vraies photos → pochoir 512 px, déterminisme, entrées invalides, bombe de décompression, avatar gris, PNG transparent, GIF, 6 000², toutes les pannes de téléchargement |
+| `portrait.test.mjs` | 10 | Vraies photos → **atlas 1024×512** (portrait 12 couleurs + couches croquis / encre / forme du médaillon) ; **couches vérifiées au pixel** (médaillon rond, 2–35 % de traits, zones d'encre, ≥ 25 % de pixels saturés : pas un portrait terne), déterminisme, entrées invalides, bombe de décompression, avatar gris, PNG transparent, GIF, 6 000², toutes les pannes de téléchargement |
 | `portrait-pool.test.mjs` | 3 | Threads : résultat identique, fil principal jamais bloqué > 60 ms, thread qui ne démarre pas → repli |
 | `tiktok-contract.test.mjs` | 9 | **Vraies trames binaires TikTok** dans le **vrai décodeur** : abonnement, chat, partage, likes, cadeaux, 200 événements, trames corrompues, **nombre de spectateurs** ; reconnexion 5→60 s ; **chien de garde** : connexion figée 3 min → relance, seuil doublé si le live reste calme, remis à 3 min dès que ça reparle |
 | `claude-contract.test.mjs` | 9 | Faux serveur de l'API Claude : requête exacte, photo refusée, refus, sorties invalides, 500, 429, lenteur → graffeur local |
-| `server.integration.test.mjs` | 13 | Vrai serveur + trames rejouées : parcours nominal, portraits servis seulement pendant la peinture, modération, photos en panne, régie, écran qui se reconnecte, **kill -9 → reprise sans perte**, sécurité, garde-fou registre réel, aucune photo sur disque, **objectif du live** (célébration, réglage régie), **fluidité des écrans** remontée à la régie, **port déjà utilisé** → message clair, arrêt |
+| `server.integration.test.mjs` | 13 | Vrai serveur + trames rejouées : parcours nominal, portraits servis seulement pendant la peinture, modération, photos en panne, régie, écran qui se reconnecte, **kill -9 → reprise sans perte**, sécurité, garde-fou registre réel, aucune photo sur disque, **objectif du live** (célébration, réglage régie), **fluidité des écrans** remontée à la régie, **port déjà utilisé** → message clair, arrêt, **corde** (portrait peint servi depuis la mémoire ; panique → jamais accroché ni servi), **taille réelle du cadre capturé** remontée à la régie |
 | `lanceur.test.mjs` | 6 | **Diagnostic** sur cette machine (essai à blanc réel, rien laissé derrière) ; port pris / live déjà lancé / réglages cassés ; clé Claude refusée (401) / TikTok injoignable / compte en live ; **lanceur** sans aucune question ; live déjà ouvert → ouvre sa régie ; **serveur tué en pleine répétition → redémarré seul en 2 s** |
 | `fenetre.test.mjs` | 4 | Fenêtre de capture : Chrome sinon Edge sous Windows, applications Mac, commandes Linux, navigateur imposé ; arguments (fenêtre d'application, profil dédié, son sans clic, rendu même caché) ; repli sur le navigateur par défaut |
 | `installation.test.mjs` | 6 | **Né d'un vrai incident chez l'utilisateur** (« ENOSPC », puis lanceur qui continuait) : place sur le disque (message, lecteur, mesure impossible), diagnostic disque presque plein, installation légère (tout ce que le live importe est installé sans les modules de développement ; binaires sharp Windows/Mac), **lanceur .bat vérifié ligne à ligne** (CRLF, ASCII, `%errorlevel% neq 0` et jamais `if errorlevel 1`, `call npm`, place vérifiée avant, pas de blocs entre parenthèses, toutes les étiquettes existent), **lanceur Mac/Linux exécuté avec un faux npm** : disque plein (nettoyage + arrêt), internet coupé, installation incomplète |
 | `soak.test.mjs` | 1 | **1 000 abonnés** en rafales de 100, flot de likes, 3 écrans dont un qui se reconnecte toutes les 2,5 s |
-| `e2e.scene.test.mjs` | 11 | Chromium réel : **fenêtres 723×850, 1280×720, 540×960 : la 3D remplit tout le cadre 9:16, centré, bandes noires** (pixels vérifiés) ; **invitation peinte quand la file est vide** (jamais enregistrée, interrompue par un vrai abonné) ; **vraie fenêtre de capture** Chrome lancée avec les arguments du lanceur sur un écran virtuel 1920×1080 (9:16, sans barre d'adresse, son actif sans clic) ; phases dans l'ordre, peinture et effacement sans retour en arrière, photo bien peinte, monogramme, pause, panique, serveur tué en plein live, pas de fuite GPU, ville à 5 000 habitants, **qualité automatique** (haute → moyenne → basse sur machine lente, annoncée à la régie, sans erreur), **bandeau « OBJECTIF ATTEINT »** |
+| `e2e.scene.test.mjs` | 12 | Chromium réel : **fenêtres 723×850, 1280×720, 540×960 : la 3D remplit tout le cadre 9:16, centré, bandes noires** (pixels vérifiés) ; **invitation peinte quand la file est vide** (jamais enregistrée, interrompue par un vrai abonné) ; **vraie fenêtre de capture** Chrome lancée avec les arguments du lanceur sur un écran virtuel 1920×1080 (9:16, sans barre d'adresse, son actif sans clic) ; phases dans l'ordre, peinture et effacement sans retour en arrière, photo bien peinte, monogramme, pause, panique, serveur tué en plein live, pas de fuite GPU, ville à 5 000 habitants, **qualité automatique** (haute → moyenne → basse sur machine lente, annoncée à la régie, sans erreur), **bandeau « OBJECTIF ATTEINT »**, **portrait peint en étapes** (croquis, encre, couleurs vus par l'écran) **puis accroché sur la corde** (la carte montre le portrait ; panique → jamais accroché) |
 
 ## Mesures (conteneur cloud, 4 CPU, sans carte graphique)
 | Mesure | Valeur |
@@ -84,6 +84,13 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
     après installation, nettoyage et message clair en cas de disque plein.
 21. **Installation trop lourde pour le live** (~470 Mo de modules + cache npm sur C:) : le live n'a besoin que de 5 modules
     → installation légère `--omit=dev` (~110 Mo, cache dans le dossier puis supprimé), place vérifiée avant de télécharger.
+
+22. **Portrait terne et peu détaillé** (retour de l'utilisateur après un vrai live) : 7 teintes, flou et lissage forts sur
+    une photo de profil déjà petite → 12 teintes, lissage léger, couleurs plus vives, peinture en étapes (croquis, encre,
+    couleurs) ; un test mesure désormais la part de couleurs vives.
+
+23. **Régression introduite par la réécriture de l'habillage**, attrapée par les tests navigateur : espaces insécables
+    perdus dans le format des nombres (« 5 000 » avec un autre caractère) et texte de célébration raccourci.
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Windows et Mac** : tout a tourné sous Linux. Le code ne dépend d'aucune commande propre à Linux, les modules

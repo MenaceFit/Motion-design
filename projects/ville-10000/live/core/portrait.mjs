@@ -1,4 +1,5 @@
-// Photo de profil -> portrait « graffiti » (pochoir : 6 couleurs + contours sombres), 512×512 PNG, EN MÉMOIRE uniquement.
+// Photo de profil -> portrait peint en couches (croquis, encre, couleurs vives) dans un médaillon rond : atlas PNG
+// 1024×512, EN MÉMOIRE uniquement.
 // Robuste : toute entrée invalide (404, lenteur, image corrompue, énorme, HTML…) donne {png: null, secours: raison}
 // et la scène dessine un monogramme à la place. Testé dans tests/portrait.test.mjs.
 import sharp from 'sharp';
@@ -77,10 +78,19 @@ function kmeans(px, k, iters = 12) {
 }
 
 /**
- * Construit le portrait graffiti.
+ * Construit le portrait peint, en COUCHES, pour une peinture en étapes à l'écran (croquis -> encre -> couleurs) :
+ * un ATLAS PNG 1024×512 en mémoire :
+ *   - moitié gauche : portrait en couleurs vives (12 teintes, traits d'encre), alpha = médaillon rond au bord irrégulier ;
+ *   - moitié droite : R = traits d'encre (croquis), G = zones sombres (étape noir et blanc), B = forme du médaillon
+ *     (distance au bord : 0,5 sur le bord, plus clair à l'intérieur) pour le liseré blanc et le halo lumineux.
  * @returns {Promise<{png: Buffer|null, palette: string[], secours: string|null, ms: number}>}
  */
-export async function makePortrait(buf, {colors = 7} = {}) {
+export const ATLAS = {w: SIZE * 2, h: SIZE};
+export const BLOB_R = 0.44; // rayon du médaillon (fraction du côté)
+/** Rayon du médaillon dans la direction a (bord « dessiné à la main », légèrement ondulé, identique pour tous). */
+export const blobRadius = (a) => BLOB_R * SIZE * (1 + 0.014 * Math.sin(3 * a + 1.3) + 0.008 * Math.sin(7 * a + 0.4) + 0.005 * Math.sin(12 * a + 2.1));
+
+export async function makePortrait(buf, {colors = 12} = {}) {
   const t0 = Date.now();
   const fail = (secours) => ({png: null, palette: [], secours, ms: Date.now() - t0});
   if (!buf?.length) return fail('pas de photo');
@@ -92,12 +102,11 @@ export async function makePortrait(buf, {colors = 7} = {}) {
     if (meta.width < 16 || meta.height < 16) return fail('image trop petite');
     raw = await img
       .rotate()                                                   // orientation EXIF
-      .resize(SIZE, SIZE, {fit: 'cover', position: 'attention'})  // cadre sur la zone d'intérêt (visage)
-      .flatten({background: '#d9d4c7'})                           // transparence -> enduit du mur
-      .normalise({lower: 2, upper: 98})
-      .modulate({saturation: 1.35})
-      .median(5)                                                  // aplats nets, bruit supprimé
-      .blur(0.8)
+      .resize(SIZE, SIZE, {fit: 'cover', position: 'attention', kernel: 'lanczos3'}) // cadre sur la zone d'intérêt (visage)
+      .flatten({background: '#ece7dc'})                           // transparence -> papier
+      .normalise({lower: 1, upper: 99})
+      .modulate({saturation: 1.45, brightness: 1.03})             // couleurs franches, lisibles sur un téléphone
+      .median(3)                                                  // aplats nets, détails du visage gardés
       .removeAlpha()
       .raw()
       .toBuffer();
@@ -106,59 +115,71 @@ export async function makePortrait(buf, {colors = 7} = {}) {
   }
   if (raw.length !== SIZE * SIZE * 3) return fail('image illisible');
 
-  // --- palette (échantillon 64×64)
+  // --- palette : échantillon 128×128 ; le centre (visage d'une photo de profil) compte double
   const sample = [];
-  for (let y = 0; y < SIZE; y += 8) for (let x = 0; x < SIZE; x += 8) {const i = (y * SIZE + x) * 3; sample.push([raw[i], raw[i + 1], raw[i + 2]]);}
-  // le centre (où est le visage sur une photo de profil) compte 3 fois plus
+  for (let y = 0; y < SIZE; y += 4) for (let x = 0; x < SIZE; x += 4) {const i = (y * SIZE + x) * 3; sample.push([raw[i], raw[i + 1], raw[i + 2]]);}
   const center = [];
   for (let y = SIZE / 4; y < (3 * SIZE) / 4; y += 4) for (let x = SIZE / 4; x < (3 * SIZE) / 4; x += 4) {const i = (y * SIZE + x) * 3; center.push([raw[i], raw[i + 1], raw[i + 2]]);}
-  const {centers, labCenters, counts} = kmeans([...sample, ...center], colors);
+  const {centers: rawCenters, labCenters, counts} = kmeans([...sample, ...center], colors);
   // avatar par défaut TikTok (silhouette grise) : quasi sans couleur et 2 teintes dominantes -> monogramme, plus joli
   const meanSat = sample.reduce((a, p) => a + sat(...p), 0) / sample.length;
   const top2 = [...counts].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0) / counts.reduce((a, b) => a + b, 0);
   if (meanSat < 0.06 && top2 > 0.9) return fail('avatar par défaut');
+  // couleurs un peu plus vives (comme un feutre) sans toucher à la luminosité
+  const centers = rawCenters.map(([r, g, b]) => {const l = lum(r, g, b); return [r, g, b].map((v) => Math.max(0, Math.min(255, l + (v - l) * 1.18)));});
 
-  // --- postérisation + contours (Sobel sur la luminance des aplats)
+  // --- postérisation (Lab) + filtre majoritaire 3×3, 2 passes (supprime les confettis, garde les yeux et la bouche)
   const N = SIZE * SIZE;
-  const idx = new Uint8Array(N);
-  const L = new Float32Array(N);
+  let idx = new Uint8Array(N);
   for (let p = 0; p < N; p++) {
     const [l, a, b2] = toLab(raw[p * 3], raw[p * 3 + 1], raw[p * 3 + 2]);
     let best = 0, bd = Infinity;
     for (let j = 0; j < colors; j++) {const c = labCenters[j]; const d = (l - c[0]) ** 2 + (a - c[1]) ** 2 + (b2 - c[2]) ** 2; if (d < bd) {bd = d; best = j;}}
     idx[p] = best;
-    L[p] = lum(...centers[best]);
   }
-  // lissage des zones : filtre majoritaire 5×5 (2 passes) -> supprime les confettis de couleur (pelage, grain, JPEG)
-  for (let pass = 0; pass < 1; pass++) {
-    const src = idx.slice();
+  for (let pass = 0; pass < 2; pass++) {
+    const src = idx; idx = src.slice();
     const cnt = new Uint16Array(colors);
-    for (let y = 2; y < SIZE - 2; y++) for (let x = 2; x < SIZE - 2; x++) {
+    for (let y = 1; y < SIZE - 1; y++) for (let x = 1; x < SIZE - 1; x++) {
       cnt.fill(0);
-      for (let dy = -2; dy <= 2; dy++) {const row = (y + dy) * SIZE + x; for (let dx = -2; dx <= 2; dx++) cnt[src[row + dx]]++;}
+      for (let dy = -1; dy <= 1; dy++) {const row = (y + dy) * SIZE + x; for (let dx = -1; dx <= 1; dx++) cnt[src[row + dx]]++;}
       let best = src[y * SIZE + x], bc = 0;
       for (let j = 0; j < colors; j++) if (cnt[j] > bc) {bc = cnt[j]; best = j;}
       idx[y * SIZE + x] = best;
     }
   }
-  for (let p = 0; p < N; p++) L[p] = lum(...centers[idx[p]]);
-  // contours : magnitude de Sobel, puis épaississement (dilatation 1 px) pour un trait de marqueur
+
+  // --- traits d'encre : frontières entre zones de couleurs vraiment différentes (pas les dégradés doux)
+  const distLab = labCenters.map((a) => labCenters.map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])));
   const E = new Uint8Array(N);
-  for (let y = 1; y < SIZE - 1; y++) for (let x = 1; x < SIZE - 1; x++) {
+  for (let y = 0; y < SIZE - 1; y++) for (let x = 0; x < SIZE - 1; x++) {
     const p = y * SIZE + x;
-    const gx = L[p - SIZE + 1] + 2 * L[p + 1] + L[p + SIZE + 1] - L[p - SIZE - 1] - 2 * L[p - 1] - L[p + SIZE - 1];
-    const gy = L[p + SIZE - 1] + 2 * L[p + SIZE] + L[p + SIZE + 1] - L[p - SIZE - 1] - 2 * L[p - SIZE] - L[p - SIZE + 1];
-    if (gx * gx + gy * gy > 150 * 150) E[p] = 1;
+    if (distLab[idx[p]][idx[p + 1]] > 18 || distLab[idx[p]][idx[p + SIZE]] > 18) E[p] = 1;
   }
-  const out = Buffer.alloc(N * 4);
-  const INK = [22, 18, 42];
+  // zones sombres (étape noir et blanc) : seuil adaptatif sur la clarté L* des teintes
+  const Ls = labCenters.map((c) => c[0]);
+  const sortedL = [...idx].map((j) => Ls[j]).sort((a, b) => a - b);
+  const darkT = Math.max(22, Math.min(52, sortedL[Math.floor(N * 0.32)]));
+
+  // --- médaillon : distance au bord ondulé (positive à l'intérieur)
+  const out = Buffer.alloc(ATLAS.w * ATLAS.h * 4);
+  const INK = [20, 16, 36];
+  const c0 = SIZE / 2;
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const p = y * SIZE + x;
-    const edge = E[p] || (x > 0 && E[p - 1]) || (y > 0 && E[p - SIZE]) || (x < SIZE - 1 && E[p + 1]) || (y < SIZE - 1 && E[p + SIZE]);
-    const c = edge ? INK : centers[idx[p]];
-    out[p * 4] = c[0]; out[p * 4 + 1] = c[1]; out[p * 4 + 2] = c[2]; out[p * 4 + 3] = 255;
+    const dx = x + 0.5 - c0, dy = y + 0.5 - c0;
+    const d = blobRadius(Math.atan2(dy, dx)) - Math.hypot(dx, dy);           // px, > 0 dedans
+    const alpha = Math.max(0, Math.min(255, Math.round(128 + d * 128)));      // bord anticrénelé (~1 px)
+    const edge = E[p] || (x > 0 && E[p - 1]) || (y > 0 && E[p - SIZE]);      // trait de ~2 px
+    const col = edge ? INK : centers[idx[p]];
+    const L = (y * ATLAS.w + x) * 4, R = (y * ATLAS.w + SIZE + x) * 4;
+    out[L] = col[0]; out[L + 1] = col[1]; out[L + 2] = col[2]; out[L + 3] = alpha;
+    out[R] = alpha > 0 && edge ? 255 : 0;                                      // R : croquis
+    out[R + 1] = alpha > 0 && Ls[idx[p]] <= darkT ? 255 : 0;                   // G : encre (noir et blanc)
+    out[R + 2] = Math.max(0, Math.min(255, Math.round(128 + d * 2)));          // B : forme (0,5 = bord, ±64 px)
+    out[R + 3] = 255;
   }
-  const png = await sharp(out, {raw: {width: SIZE, height: SIZE, channels: 4}}).png({compressionLevel: 6, palette: true, colors: colors + 2, dither: 0}).toBuffer();
+  const png = await sharp(out, {raw: {width: ATLAS.w, height: ATLAS.h, channels: 4}}).png({compressionLevel: 7}).toBuffer();
   const order = centers.map((c, j) => [c, counts[j]]).sort((a, b) => b[1] - a[1]).map(([c]) => hex(c));
   return {png, palette: order, secours: null, ms: Date.now() - t0};
 }

@@ -2,7 +2,7 @@
 // la laisse admirer, l'efface, puis passe au suivant. Même moteur 3D que les vidéos de la série.
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import * as THREE from 'three';
-import {Canvas} from '@react-three/fiber';
+import {Canvas, useFrame, useThree} from '@react-three/fiber';
 // @ts-ignore
 import {generateCity, ringsFor} from '../../shared/city.mjs';
 import {CameraRig, NightLights, Sky, Burst} from '../../src/scene/Stage';
@@ -14,7 +14,7 @@ import {EASE, clamp, lerp} from '../../src/lib/anim';
 import type {City} from '../../src/scene/types';
 import {Hud} from './Hud';
 import {sound} from './sound';
-import {Mural, WALL, monogram, sprayPoint, tagTexture, inviteTextures} from './Mural';
+import {Mural, WALL, monogram, sprayPoint, tagTexture, inviteTextures, brushPoint} from './Mural';
 import {setLabelCacheLimit, labelCacheSize} from '../../src/scene/Label';
 import {setMaterialCacheLimit} from '../../src/scene/Character';
 
@@ -24,7 +24,7 @@ setMaterialCacheLimit(240);
 
 export const FPS = 30;
 export type Look = {tenue: string; accent: string; cheveux: string; accessoires: string[]; metier: string | null; compagnon: string};
-export type Item = {n: number; pseudo: string; look: Look | null; metier?: string | null; couleur?: string | null; portrait: string | null; secours: string | null; status?: string};
+export type Item = {n: number; pseudo: string; look: Look | null; metier?: string | null; couleur?: string | null; portrait: string | null; secours: string | null; status?: string; retire?: boolean};
 export type Timings = {approche: number; peinture: number; pose: number; effacement: number};
 export type Session = {abonnes: number; objectif: number; base: number; atteints: number; peints: number; spectateurs: number | null};
 export type LiveState = {mode: string; connected: boolean; paused: boolean; graffeur: string; total: number; goal: number; liveFollows: number;
@@ -128,7 +128,7 @@ function useLive() {
             const frozenEl = m.paused ? m.current.elapsed : null;
             const resumed = p.frozenEl !== null && frozenEl === null;
             const t0 = m.paused ? p.t0 : resumed ? candidate : Math.min(p.t0, candidate);
-            const changed = frozenEl !== p.frozenEl || Math.abs(t0 - p.t0) > 1 || m.current.item.portrait !== p.item.portrait
+            const changed = frozenEl !== p.frozenEl || Math.abs(t0 - p.t0) > 1 || m.current.item.portrait !== p.item.portrait || !!m.current.item.retire !== !!p.item.retire
               || JSON.stringify(m.current.timings) !== JSON.stringify(p.timings);
             if (changed) setP({...p, item: m.current.item, timings: m.current.timings, t0, frozenEl});
           }
@@ -150,7 +150,7 @@ function useLive() {
 
 // ------------------------------------------------------------------ textures de portrait (préchargées, libérées après effacement)
 function usePortraits(paint: Paint | null, state: LiveState | null) {
-  type Entry = {mode: 'photo' | 'mono'; tex: THREE.Texture | null; tag: THREE.Texture; loaded: boolean; failed: boolean};
+  type Entry = {mode: 'photo' | 'mono'; tex: THREE.Texture | null; tag: THREE.Texture; loaded: boolean; failed: boolean; atlas: boolean};
   const cache = useRef(new Map<number, Entry>());
   const [, bump] = useState(0);
   const ensure = (it: Item | undefined | null) => {
@@ -159,13 +159,14 @@ function usePortraits(paint: Paint | null, state: LiveState | null) {
     const old = cache.current.get(it.n);
     if (old && (old.mode === mode || old.failed)) return;
     if (old) setTimeout(() => {old.tex?.dispose(); old.tag.dispose();}, 1500); // le portrait est arrivé après un monogramme provisoire
-    const entry: Entry = {mode, tex: null, tag: tagTexture(it.pseudo, it.n), loaded: false, failed: false};
+    const entry: Entry = {mode, tex: null, tag: tagTexture(it.pseudo, it.n), loaded: false, failed: false, atlas: false};
     cache.current.set(it.n, entry);
     const colors = it.look ? [it.look.tenue, it.look.accent] : undefined;
     if (it.portrait) {
       new THREE.TextureLoader().load(`${it.portrait}?v=${it.n}`, (t) => {
         if (cache.current.get(it.n) !== entry) {t.dispose(); return;}
-        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; entry.tex = t; entry.loaded = true; bump((x) => x + 1);
+        // atlas du serveur (couleurs + couches) : valeurs brutes, le shader décode lui-même la moitié couleur (sRGB)
+        t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; entry.tex = t; entry.atlas = true; entry.loaded = true; bump((x) => x + 1);
       }, undefined, () => {entry.tex = monogram(it.pseudo, colors); entry.loaded = true; entry.failed = true; bump((x) => x + 1);});
     } else {entry.tex = monogram(it.pseudo, colors); entry.loaded = true;}
   };
@@ -200,6 +201,23 @@ function useDemo(enabled: boolean, nowMs: number): Paint | null {
   if (nowMs < t0) return null;
   return {item: DEMO_ITEM, timings: DEMO_T, rythme: 'demo', t0, frozenEl: null};
 }
+
+// ------------------------------------------------------------------ position du médaillon à l'écran (pour l'habillage 2D)
+/** Centre et rayon du médaillon peint, en pixels du cadre 1080×1920 (mis à jour à chaque image par la scène 3D). */
+export const panelScreen = {x: 542, y: 924, r: 214};
+const PanelProbe: React.FC = () => {
+  const {camera, size} = useThree();
+  const v = useMemo(() => new THREE.Vector3(), []);
+  const ref = useRef<THREE.Object3D>(null);
+  useFrame(() => {
+    if (!ref.current) return;
+    ref.current.getWorldPosition(v); v.project(camera);
+    const x = ((v.x + 1) / 2) * size.width * (1080 / size.width), y = ((1 - v.y) / 2) * 1920;
+    ref.current.localToWorld(v.set(0.44 * WALL.panel, 0, 0)); v.project(camera);
+    panelScreen.x = x; panelScreen.y = y; panelScreen.r = Math.abs(((v.x + 1) / 2) * 1080 - x);
+  });
+  return <object3D ref={ref} position={[0, WALL.panelY, WALL.z + WALL.d / 2]} />;
+};
 
 // ------------------------------------------------------------------ disposition (coordonnées locales à la place)
 const QUEUE_SLOTS = 6;
@@ -347,7 +365,10 @@ export const LiveApp: React.FC = () => {
   const sendRef = useRef(send); sendRef.current = send;
   const qualiteRef = useRef(qualite); qualiteRef.current = qualite;
   useEffect(() => {
-    const id = setInterval(() => sendRef.current({cmd: 'ecran', fps: currentFps(), qualite: qualiteRef.current, auto: QUALITE_AUTO}), 2000);
+    // cadre : taille RÉELLE du 9:16 à l'écran, en pixels physiques (ce qu'une capture de fenêtre récupère)
+    const cadre = () => {const k = (window as unknown as {__stage?: () => {k: number}}).__stage?.().k ?? 1; const d = devicePixelRatio || 1;
+      return [Math.round(1080 * k * d), Math.round(1920 * k * d)];};
+    const id = setInterval(() => sendRef.current({cmd: 'ecran', fps: currentFps(), qualite: qualiteRef.current, auto: QUALITE_AUTO, cadre: cadre()}), 2000);
     return () => clearInterval(id);
   }, []);
   const total = state?.total ?? 0;
@@ -368,15 +389,18 @@ export const LiveApp: React.FC = () => {
   const it = shown?.item;
   const portrait = usePortraits(realActive ? paint : null, state);
   const wallArt = isDemo ? inviteTextures() : portrait;
-  const colors = isDemo ? ['#ffc24a', '#ff4f8b', '#ffffff'] : it?.look ? [it.look.tenue, it.look.accent, '#ffffff'] : ['#ffc24a', '#ff4f8b'];
+  const atlas = !isDemo && !!portrait?.atlas && !portrait.failed;
+  const baseColors = isDemo ? ['#ffc24a', '#ff4f8b', '#ffffff'] : it?.look ? [it.look.tenue, it.look.accent, '#ffffff'] : ['#ffc24a', '#ff4f8b'];
 
   // progression du mur
-  let reveal = 0, tagReveal = 0, erase = 0;
+  let reveal = 0, tagReveal = 0, erase = 0, glow = 0;
   if (active && ph) {
-    if (ph.phase === 'peinture') reveal = EASE.sine(ph.k);
-    if (ph.phase === 'pose') {reveal = 1; tagReveal = EASE.cubicOut(clamp(ph.k * 2.5));}
-    if (ph.phase === 'effacement') {reveal = 1; tagReveal = 1; erase = EASE.sine(ph.k);}
+    if (ph.phase === 'peinture') reveal = atlas ? ph.k : EASE.sine(ph.k);
+    if (ph.phase === 'pose') {reveal = 1; tagReveal = EASE.cubicOut(clamp(ph.k * 2.5)); glow = EASE.cubicOut(clamp(ph.k * 3));}
+    if (ph.phase === 'effacement') {reveal = 1; tagReveal = 1; erase = EASE.sine(ph.k); glow = 1 - clamp(ph.k * 2);}
   }
+  // croquis et encre : bombe noire ; couleurs : teintes du portrait
+  const colors = atlas && ph?.phase === 'peinture' && reveal < 0.55 ? ['#16122a', '#2a2440', '#3a3456'] : baseColors;
   // sons calés sur les phases
   const lastPhase = useRef('');
   useEffect(() => {
@@ -398,7 +422,7 @@ export const LiveApp: React.FC = () => {
 
   // cible du bras : front de peinture (peinture), ligne d'effacement (effacement), repos sinon
   let target: [number, number] | null = null;
-  if (active && ph?.phase === 'peinture') target = sprayPoint(reveal);
+  if (active && ph?.phase === 'peinture') target = atlas ? brushPoint(reveal) : sprayPoint(reveal);
   if (active && ph?.phase === 'effacement') target = [Math.sin(f / 4) * WALL.panel * 0.4, WALL.panelY + WALL.panel / 2 - erase * 1.2 * WALL.panel];
   const nozzle = new THREE.Vector3(LIFT_X - 0.36 + (target ? -0.5 : 0), 0, LIFT_Z + 0.3);
   if (target) nozzle.y = clamp(target[1] - 1.15, 0.15, 2.6) + 0.35 + 1.0;
@@ -421,7 +445,7 @@ export const LiveApp: React.FC = () => {
   // point d'observation pour les tests automatiques (lecture seule)
   window.__live = {online, phase: realActive ? ph?.phase : 'attente', k: realActive ? ph?.k ?? 0 : 0, n: realActive ? it?.n : null,
     reveal: realActive ? reveal : 0, erase: realActive ? erase : 0, tagReveal: realActive ? tagReveal : 0,
-    demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
+    demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null, atlas, glow, panel: {...panelScreen},
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: !!portrait && !!it?.portrait && !portrait.failed, queue: state?.queue?.length ?? 0, total,
     qualite, qualiteAuto: QUALITE_AUTO, textures: glRef.current?.info.memory.textures ?? null, geometries: glRef.current?.info.memory.geometries ?? null, sounds: sound.loaded(), fps: currentFps(), labels: labelCacheSize(), portraitCache: portraitCacheSize,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
@@ -444,7 +468,9 @@ export const LiveApp: React.FC = () => {
         }} />
         <group position={P}>
           <Plaza frame={f} />
-          <Mural tex={active ? wallArt?.tex ?? null : null} tag={active ? wallArt?.tag ?? null : null} reveal={reveal} tagReveal={tagReveal} erase={erase} time={f / FPS} />
+          <Mural tex={active ? wallArt?.tex ?? null : null} tag={active ? wallArt?.tag ?? null : null} reveal={reveal} tagReveal={tagReveal} erase={erase} time={f / FPS}
+            atlas={atlas} glow={glow} />
+          <PanelProbe />
           <Graffeur frame={f} target={target} spraying={!!active && ph?.phase === 'peinture'} buffing={!!active && ph?.phase === 'effacement'} color={colors[0]} />
           {toPoint && <Spray frame={f} from={nozzle} to={toPoint} colors={ph?.phase === 'effacement' ? ['#d9d4c7', '#bdb6a6'] : colors} k={1} />}
           {/* file d'attente : fantômes ; seul le premier porte son pseudo (les autres sont listés dans le bandeau) */}
@@ -466,7 +492,7 @@ export const LiveApp: React.FC = () => {
           <CrowdFx frame={f} fx={fx} />
         </group>
       </Canvas>
-      <Hud frame={f} state={state} paint={realActive ? paint : null} phase={realActive ? ph?.phase ?? null : null} online={online} fx={fx}
+      <Hud frame={f} state={state} paint={realActive ? paint : null} phase={realActive ? ph?.phase ?? null : null} k={realActive ? ph?.k ?? 0 : 0} online={online} fx={fx}
         demoVisible={isDemo && (ph?.phase !== 'peinture' || reveal > 0.15)} />
     </>
   );

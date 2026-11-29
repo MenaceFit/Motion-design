@@ -58,21 +58,24 @@ for (const w of CFG.warnings) log(`⚠ réglages : ${w}`);
 // ------------------------------------------------------------------ état
 const registry = new Registry(REGISTRY, {onWarn: (m) => log(m)});
 const portraits = new Map();          // n -> PNG en mémoire (jamais sur disque), supprimé après l'effacement
+// la corde : les 10 derniers portraits peints restent affichés (EN MÉMOIRE seulement) ; jamais ceux effacés par la panique
+const GALLERY_MAX = 10;
+const gallery = new Map();            // n -> PNG, du plus ancien au plus récent
 const lag = monitorEventLoopDelay({resolution: 20}); lag.enable();
 const clients = new Set();
 const send = (ws, m) => {if (ws.readyState === 1) ws.send(JSON.stringify(m));};
 const broadcast = (m) => {const s = JSON.stringify(m); for (const c of clients) if (c.readyState === 1) c.send(s);};
 
 const queue = new LiveQueue({rythme: RYTHME, onEvent: (type, d) => onQueue(type, d)});
-const itemOut = (it) => it && ({n: it.n, pseudo: it.pseudo, look: it.look ?? null, metier: it.metier ?? null, couleur: it.couleur ?? null,
-  portrait: it.hasPortrait ? `/portrait/${it.n}.png` : null, secours: it.secours ?? null, via: it.via});
+const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseudo, look: it.look ?? null, metier: it.metier ?? null, couleur: it.couleur ?? null,
+  portrait: (galerie ? gallery.has(it.n) : it.hasPortrait) ? `/portrait/${it.n}.png` : null, secours: it.secours ?? null, via: it.via, retire: !!it.retire});
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
     total: registry.size, goal: GOAL, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(),
     queue: q.waiting.map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})),
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
-    recent: q.recent.map(itemOut)};
+    recent: q.recent.map((r) => itemOut(r, {galerie: true}))};
 }
 let stateTimer = null;
 const pushState = () => {if (!stateTimer) stateTimer = setTimeout(() => {stateTimer = null; broadcast(publicState());}, 30);};
@@ -86,6 +89,8 @@ function onQueue(type, d) {
   if (type === 'done') {
     session.peints++;
     registry.set(d.item.n, {peint: true}, ['_avatarUrl']);
+    const png = portraits.get(d.item.n);
+    if (png && !d.item.retire) {gallery.delete(d.item.n); gallery.set(d.item.n, png); while (gallery.size > GALLERY_MAX) gallery.delete(gallery.keys().next().value);}
     portraits.delete(d.item.n);
   }
   pushState();
@@ -196,11 +201,11 @@ function command(m) {
     case 'add': if (m.pseudo) return enter({nickname: String(m.pseudo).slice(0, 60), texte: String(m.texte ?? '').slice(0, 80), via: 'manuel'}); break;
     case 'pause': queue.paused ? queue.resume() : queue.pause(); log(queue.paused ? '⏸ pause' : '▶ reprise'); break;
     case 'skip': queue.skip(); break;
-    case 'erase': if (queue.eraseNow()) log('🧽 effacement immédiat demandé par la régie'); break;
+    case 'erase': if (queue.eraseNow()) {if (queue.current) gallery.delete(queue.current.item.n); log('🧽 effacement immédiat demandé par la régie (pas sur la corde)');} break;
     case 'objectif': if (session.setObjectif(m.value)) log(`🎯 objectif du live : ${session.objectif} abonnés`); break;
     case 'ban': {
       const r = registry.find((x) => x.n === Number(m.n));
-      if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
+      if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); gallery.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
       break;
     }
   }
@@ -226,14 +231,14 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, {ok: true, pid: process.pid, mode: S.mode, connected: S.connected, graffeur: graffeurMode, enFile: q.waiting.length, enCours: q.current?.item.n ?? null,
       phase: q.current?.phase ?? null, habitants: registry.size, portraitsEnMemoire: portraits.size, clients: clients.size, liveFollows: session.abonnes,
       session: session.snapshot(), ecrans: ecrans(), port: PORT, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null,
-      lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
+      galerie: gallery.size, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
   }
   const pm = url.match(/^\/portrait\/(\d+)\.png$/);
   if (pm) {
-    // seuls le portrait en cours et les 2 suivants (préchargement) sont servis ; jamais d'archive
+    // servis : le portrait en cours, les 2 suivants (préchargement) et les 10 de la corde ; rien d'autre, rien sur disque
     const n = Number(pm[1]);
     const allowed = queue.current?.item.n === n || queue.waiting.slice(0, 2).some((w) => w.n === n);
-    const png = allowed ? portraits.get(n) : null;
+    const png = allowed ? portraits.get(n) : gallery.get(n);
     if (!png) {res.writeHead(404, {'cache-control': 'no-store'}); return res.end();}
     res.writeHead(200, {'content-type': 'image/png', 'cache-control': 'no-store'});
     return res.end(png);
@@ -283,10 +288,12 @@ wss.on('connection', (ws) => {
 const QUALITES = ['haute', 'moyenne', 'basse'];
 function ecranReport(m) {
   const fps = Math.round(Number(m.fps));
+  const cadre = Array.isArray(m.cadre) && m.cadre.length === 2 && m.cadre.every((v) => Number.isFinite(Number(v)))
+    ? m.cadre.map((v) => Math.max(0, Math.min(8000, Math.round(Number(v))))) : null;
   return {fps: Number.isFinite(fps) ? Math.max(0, Math.min(240, fps)) : null, qualite: QUALITES.includes(m.qualite) ? m.qualite : null,
-    auto: m.auto === true, at: Date.now()};
+    auto: m.auto === true, cadre, at: Date.now()};
 }
-const ecrans = () => [...clients].filter((c) => c.ecran && Date.now() - c.ecran.at < 10000).map(({ecran: {fps, qualite, auto}}) => ({fps, qualite, auto}));
+const ecrans = () => [...clients].filter((c) => c.ecran && Date.now() - c.ecran.at < 10000).map(({ecran: {fps, qualite, auto, cadre}}) => ({fps, qualite, auto, cadre}));
 let lastSlowWarn = 0;
 setInterval(() => {
   const e = ecrans();

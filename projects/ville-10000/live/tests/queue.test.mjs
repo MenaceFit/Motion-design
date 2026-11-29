@@ -65,6 +65,7 @@ test('effacement immédiat (bouton panique) depuis la peinture, y compris en pau
   const {q, events, advance} = setup();
   q.enqueue({n: 1, pseudo: 'a'}); q.markReady(1); q.tick(); advance(N.approche + 1);
   q.eraseNow(); assert.equal(q.phaseOf().phase, 'effacement'); assert.ok(q.phaseOf().progress < 0.01);
+  assert.equal(q.current.item.retire, true, 'effacé par la régie : ne va pas sur la corde');
   assert.ok(events.some((e) => e.type === 'phase' && e.phase === 'effacement'));
   advance(N.effacement + 0.05); assert.equal(q.current, null);
   q.enqueue({n: 2, pseudo: 'b'}); q.markReady(2); q.tick(); advance(N.approche + 0.5);

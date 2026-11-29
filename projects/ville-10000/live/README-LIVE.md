@@ -1,9 +1,10 @@
 # Live « La Grande Place » — mode d'emploi
 
 **Le principe** : chaque personne qui **s'abonne pendant ton live** rejoint une file d'attente. Quand vient son tour,
-le graffeur (un robot sur sa nacelle) **peint sa photo de profil** sur le grand mur, passe par passe, à la bombe,
-en style pochoir. Il ajoute son pseudo en tag avec son numéro d'habitant, laisse le portrait quelques secondes,
-puis **l'efface** et passe à la personne suivante. Les anciens abonnés écrivent **`!moi`** dans le chat pour entrer
+le graffeur (un robot sur sa nacelle) **peint sa photo de profil** dans un médaillon rond sur le grand mur, **en étapes** :
+croquis à l'encre, puis aplats noir et blanc, puis **couleurs vives** à la bombe, puis un liseré blanc et un halo néon.
+Il ajoute son pseudo en tag avec son numéro d'habitant (« TROP STYLÉ ! »), puis le portrait **s'envole et s'accroche
+sur la corde en haut de l'écran**, avec les 10 derniers peints, et le robot passe à la personne suivante. Les anciens abonnés écrivent **`!moi`** dans le chat pour entrer
 dans la file. Ils peuvent ajouter un métier ou une couleur pour leur petit personnage : `!moi DJ violet`.
 
 À l'écran, sous le compteur d'habitants, une barre **« objectif du live »** compte les abonnés gagnés pendant ce
@@ -72,7 +73,27 @@ Pour forcer une qualité : ajoute `?qualite=haute` (ou `moyenne`, `basse`) à l'
 5. Pour arrêter : **Ctrl+C** dans la fenêtre noire. Un **bilan** du live (abonnés gagnés, portraits peints, objectifs
    atteints, pic de spectateurs ; des nombres seulement) est écrit dans `out/lives/`.
 
-## 4 bis. Mettre la scène dans ton live (cadre 9:16)
+## 4 bis. Mettre la scène dans ton live (cadre 9:16) — et garder la QUALITÉ
+
+**Pourquoi l'image perd en qualité** : une capture de fenêtre récupère la scène **à la taille où elle est affichée**.
+Sur un écran 1920×1080, une fenêtre verticale fait au mieux ~600×1080 pixels : TikTok l'agrandit ensuite en 1080×1920,
+d'où le flou. La régie l'affiche : « Écran : … 607×1080 ⚠ capture floue ». Ensuite TikTok compresse encore la vidéo,
+et un enregistrement d'écran du téléphone la compresse une 3ᵉ fois.
+
+**Les solutions, de la meilleure à la plus simple** :
+1. **OBS (gratuit) + source Navigateur** : OBS dessine la scène en **1080×1920 natif**, sans fenêtre, sans perte.
+   Paramètres OBS → Vidéo : résolution de base **et** de sortie **1080×1920**, 30 img/s. Source « Navigateur »
+   `http://localhost:8787/`, 1080 × 1920. Puis :
+   - si TikTok t'a donné une **clé de diffusion** (Server URL + Stream Key) : OBS → Paramètres → Stream → Service
+     personnalisé, colle-les, débit vidéo **6 000 kb/s** environ : c'est la meilleure qualité possible ;
+   - sinon : bouton **« Démarrer la caméra virtuelle »** d'OBS, et dans TikTok LIVE Studio une source **caméra** → « OBS
+     Virtual Camera » (le son passe par le son de l'ordinateur).
+2. **Un écran tourné en portrait** (Windows : Paramètres → Affichage → Orientation : Portrait) : la fenêtre de capture en
+   plein écran (**F**) fait alors 1080×1920 pixels réels.
+3. **La fenêtre de capture** sur un écran normal : pratique, mais ~600×1080 : moins net.
+
+Dans LIVE Studio, règle aussi la qualité de diffusion au maximum proposé (1080p, débit le plus haut). Pour juger la
+qualité, regarde le live sur un autre appareil plutôt qu'un enregistrement d'écran du téléphone (qui recompresse).
 La scène est toujours un cadre **vertical 9:16** (1080 × 1920). Dans une fenêtre d'une autre forme, elle est réduite et
 **centrée**, avec des bandes noires autour : ne capture que la zone centrale.
 
@@ -105,6 +126,7 @@ est testée (vraie fenêtre Chrome, format 9:16, son actif sans clic).
 | Ajouter à la main | mode secours si TikTok coupe le connecteur : tu tapes le pseudo, le live continue |
 | Objectif du live −5 / +5 | ajuste l'objectif en direct (jamais en dessous du nombre déjà atteint) |
 | 🎬 Fenêtre de capture 9:16 | rouvre la scène dans une fenêtre verticale, prête à capturer |
+| Écran : … 1080×1920 / ⚠ capture floue | taille réelle de la scène capturée : en dessous de ~1000 px de large, l'image sera agrandie (voir 4 bis) |
 | 👀 spectateurs · Écran : N img/s | nombre de spectateurs annoncé par TikTok ; fluidité réelle de chaque scène ouverte |
 
 La régie affiche aussi l'état de chaque portrait (📷 photo / 🔤 monogramme, avec la raison : photo introuvable,
@@ -115,7 +137,8 @@ trop lente, avatar par défaut…), le journal et la santé du serveur.
 - **Aucun abonné perdu si le PC plante** : un journal est écrit avant tout. Au redémarrage, la file reprend.
   Sous Windows, si un antivirus ou OneDrive verrouille le registre, le serveur réessaie, puis copie ; au pire le
   journal est gardé et rejoué.
-- **Les photos ne sont jamais écrites sur le disque** : elles restent en mémoire le temps du portrait.
+- **Les photos ne sont jamais écrites sur le disque** : elles restent en mémoire le temps du portrait ; les 10 de la
+  corde restent en mémoire tant qu'ils sont affichés. Un portrait effacé par le bouton panique n'est **jamais** accroché.
 - Une photo en panne (introuvable, lente, énorme, corrompue) donne un monogramme, et le live ne s'arrête jamais.
 - Si l'écran perd le serveur, il l'affiche, se reconnecte seul et reprend.
 - Le zip s'installe et passe tous ses tests sur une machine neuve (Node 22 et Node 20), même dans un dossier dont

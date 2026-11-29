@@ -90,6 +90,7 @@ export class LiveQueue {
     const now = this.now();
     this.current.startedAt = now - this.current.pausedFor - (this.paused ? now - this.pausedAt : 0) - before * 1000;
     this.current.erasedEarly = true;
+    this.current.item.retire = true;   // effacé par la régie (photo inappropriée) : ne va pas sur la corde
     this.onEvent('phase', {phase: 'effacement', item: this.current.item});
     return true;
   }

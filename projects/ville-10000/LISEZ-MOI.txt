@@ -48,6 +48,12 @@ Les anciens abonnés écrivent !moi dans le chat pour passer aussi.
      (Pause, Passer, bouton panique « Effacer maintenant », ajout à la main, objectif du live.)
   e. Pour arrêter : Ctrl+C dans la fenêtre noire. Tout est enregistré, même en cas de plantage.
 
+  QUALITÉ D'IMAGE : la capture d'une fenêtre est limitée par la taille de ton écran (souvent
+  ~600x1080, que TikTok agrandit = flou ; la régie affiche « capture floue »). Pour une image
+  nette : OBS (gratuit), source « Navigateur » http://localhost:8787/ en 1080 x 1920, puis
+  ta clé de diffusion TikTok si tu en as une, sinon « Caméra virtuelle » d'OBS dans LIVE Studio.
+  Détails : live/README-LIVE.md, section 4 bis.
+
 
 4. RÉGLAGES (facultatif)
 ------------------------

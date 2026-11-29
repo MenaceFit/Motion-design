@@ -55,11 +55,15 @@ test('portrait servi uniquement pendant sa peinture (et pour les 2 suivants), ja
     const r1 = await fetch(`${srv.url}/portrait/1.png`);
     assert.equal(r1.status, 200); assert.equal(r1.headers.get('cache-control'), 'no-store');
     const m = await sharp(Buffer.from(await r1.arrayBuffer())).metadata();
-    assert.deepEqual([m.format, m.width, m.height], ['png', 512, 512]);
+    assert.deepEqual([m.format, m.width, m.height], ['png', 1024, 512], 'atlas : couleurs + couches');
     assert.equal((await fetch(`${srv.url}/portrait/4.png`)).status, 404, 'le 4e de la file n’est pas exposé');
     assert.equal((await fetch(`${srv.url}/portrait/99.png`)).status, 404);
-    const c = await wsClient(srv.url); c.send({cmd: 'skip'}); await sleep(300); c.close();
-    await waitFor(async () => (await fetch(`${srv.url}/portrait/1.png`)).status === 404, {what: 'portrait n°1 supprimé'});
+    // une fois peint, il est accroché sur la corde : toujours servi (en mémoire), avec l'adresse dans « recent »
+    const c = await wsClient(srv.url); c.send({cmd: 'skip'}); await sleep(300);
+    await waitFor(() => c.last('state')?.recent?.some((r) => r.n === 1 && r.portrait === '/portrait/1.png'), {what: 'n°1 sur la corde'});
+    assert.equal((await fetch(`${srv.url}/portrait/1.png`)).status, 200, 'portrait de la corde servi');
+    assert.equal((await srv.health()).galerie, 1);
+    c.close();
   } finally {await srv.stop();}
 });
 
@@ -113,6 +117,11 @@ test('régie : pause, effacement immédiat, retrait (bannissement), ajout manuel
     c.send({cmd: 'erase'});
     await waitFor(async () => (await srv.health()).phase === 'effacement', {what: 'effacement immédiat'});
     await waitFor(async () => (await srv.health()).enCours === 2, {timeout: 8000, what: 'au suivant'});
+    // panique = photo jugée inappropriée : jamais accrochée sur la corde, jamais servie
+    const r1 = await waitFor(() => c.last('state')?.recent?.find((r) => r.n === 1), {what: 'n°1 dans les derniers peints'});
+    assert.equal(r1.retire, true); assert.equal(r1.portrait, null);
+    assert.equal((await fetch(`${srv.url}/portrait/1.png`)).status, 404);
+    assert.equal((await srv.health()).galerie, 0);
     c.send({cmd: 'ban', n: 2});
     await waitFor(async () => (await srv.health()).enCours === null, {timeout: 8000, what: 'n°2 retiré'});
     c.send({cmd: 'add', pseudo: 'regie_test', texte: 'boulanger bleu'});
@@ -233,12 +242,12 @@ test('fluidité des écrans : la scène annonce ses images/s, la régie et /heal
   const srv = await srv0(['--rythme', 'test']);
   const scene = await wsClient(srv.url), scene2 = await wsClient(srv.url), regie = await wsClient(srv.url);
   try {
-    scene.send({cmd: 'ecran', fps: 58.6, qualite: 'haute', auto: true});
-    scene2.send({cmd: 'ecran', fps: 1e9, qualite: '<script>', auto: 'oui'});
+    scene.send({cmd: 'ecran', fps: 58.6, qualite: 'haute', auto: true, cadre: [607.4, 1080]});
+    scene2.send({cmd: 'ecran', fps: 1e9, qualite: '<script>', auto: 'oui', cadre: ['x', 3]});
     await waitFor(async () => (await srv.health()).ecrans.length === 2, {what: '2 écrans'});
     const e = (await srv.health()).ecrans;
-    assert.deepEqual(e[0], {fps: 59, qualite: 'haute', auto: true});
-    assert.deepEqual(e[1], {fps: 240, qualite: null, auto: false});
+    assert.deepEqual(e[0], {fps: 59, qualite: 'haute', auto: true, cadre: [607, 1080]});
+    assert.deepEqual(e[1], {fps: 240, qualite: null, auto: false, cadre: null});
     await waitFor(() => regie.last('log')?.sante?.affichage?.length === 2, {timeout: 5000, what: 'affichage dans la régie'});
     scene.send({cmd: 'ecran', fps: 9, qualite: 'basse', auto: true});
     await waitFor(() => srv.logs.some((l) => /écran lent : 9 img\/s \(basse\)/.test(l)), {timeout: 5000, what: 'alerte écran lent'});

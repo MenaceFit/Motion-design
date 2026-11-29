@@ -104,7 +104,10 @@
         if (m.sante) {
           $('sante').textContent = `serveur : latence ${m.sante.lagP99ms} ms · ${m.sante.rssMo} Mo`;
           const a = m.sante.affichage ?? [];
-          $('ecran').innerHTML = a.length ? 'Écran : ' + a.map((e) => `<span class="${e.fps >= 24 ? 'ok' : 'ko'}">${e.fps} img/s</span> <small>(${esc(e.qualite)}${e.auto ? ', auto' : ''})</small>`).join(' · ')
+          // cadre : taille réelle du 9:16 affiché ; sous ~1000 px de large, la capture sera agrandie par TikTok (moins nette)
+          const cadre = (e) => !e.cadre ? '' : e.cadre[0] >= 1000 ? ` · <span class="ok">${e.cadre[0]}×${e.cadre[1]}</span>`
+            : ` · <span class="ko" title="La capture de cette fenêtre sera agrandie : pour une image nette, OBS (source Navigateur 1080×1920), ou un écran plus grand / en portrait">${e.cadre[0]}×${e.cadre[1]} ⚠ capture floue</span>`;
+          $('ecran').innerHTML = a.length ? 'Écran : ' + a.map((e) => `<span class="${e.fps >= 24 ? 'ok' : 'ko'}">${e.fps} img/s</span> <small>(${esc(e.qualite)}${e.auto ? ', auto' : ''})</small>${cadre(e)}`).join(' · ')
             : '<span class="ko">Écran : aucune scène ouverte</span>';
           if (m.sante.tiktokSilenceS !== null && m.sante.tiktokSilenceS > 90 && last?.mode?.startsWith('TikTok')) $('ecran').innerHTML += ` · <span class="ko">TikTok muet depuis ${m.sante.tiktokSilenceS} s</span>`;
         }

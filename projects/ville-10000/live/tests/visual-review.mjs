@@ -21,13 +21,14 @@ await page.screenshot({path: `${out}/0-attente.jpg`, quality: 85, type: 'jpeg'})
 await srv.frame(F.frame(F.follow(F.tiktokUser({id: 1, nickname: 'Léa_92', displayId: 'lea_92', avatar: av.url(`/ok/${fixture}`)})),
   F.follow(F.tiktokUser({id: 2, nickname: 'Max Gamer', displayId: 'maxg', avatar: av.url('/ok/chat.webp')})),
   F.follow(F.tiktokUser({id: 3, nickname: '🔥🔥', displayId: 'nina.k', avatar: av.url('/gray')}))));
-const shots = [['approche', 0.5], ['peinture', 0.25], ['peinture', 0.6], ['peinture', 0.95], ['pose', 0.5], ['effacement', 0.5]];
+// peinture en étapes : croquis (~0,2), encre (~0,45), couleurs (~0,75), fini (0,98) ; pose (halo) ; envol vers la corde
+const shots = [['approche', 0.5], ['peinture', 0.2], ['peinture', 0.45], ['peinture', 0.75], ['peinture', 0.98], ['pose', 0.5], ['effacement', 0.5]];
 for (const [i, [phase, k]] of shots.entries()) {
   await waitFor(() => page.evaluate(([p, kk]) => window.__live?.n === 1 && window.__live?.phase === p && window.__live.k >= kk, [phase, k]), {timeout: 90000, what: `${phase} ${k}`});
   await page.screenshot({path: `${out}/${i + 1}-${phase}-${Math.round(k * 100)}.jpg`, quality: 85, type: 'jpeg'});
   console.log(phase, k, JSON.stringify(await page.evaluate(() => window.__live)));
 }
 await waitFor(() => page.evaluate(() => window.__live?.n === 2 && window.__live?.phase === 'pose'), {timeout: 150000, what: 'n°2 pose'});
-await page.screenshot({path: `${out}/7-suivant-pose.jpg`, quality: 85, type: 'jpeg'});
+await page.screenshot({path: `${out}/8-suivant-pose.jpg`, quality: 85, type: 'jpeg'});
 console.log('erreurs console :', errors.length ? errors.join('\n') : 'aucune');
 await browser.close(); await srv.stop(); await av.close();

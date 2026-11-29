@@ -4,23 +4,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import sharp from 'sharp';
-import {makePortrait, fetchImage, lookColors, SIZE} from '../core/portrait.mjs';
+import {makePortrait, fetchImage, lookColors, SIZE, ATLAS, blobRadius} from '../core/portrait.mjs';
 import {startAvatarServer, FIX} from './helpers.mjs';
 
 let av;
 before(async () => {av = await startAvatarServer();});
 after(async () => {await av.close();});
 
-const isPng512 = async (png) => {const m = await sharp(png).metadata(); return m.format === 'png' && m.width === SIZE && m.height === SIZE;};
+// atlas : moitié gauche = portrait en couleurs (alpha = médaillon), moitié droite = couches (croquis, encre, forme)
+const isPng512 = async (png) => {const m = await sharp(png).metadata(); return m.format === 'png' && m.width === ATLAS.w && m.height === ATLAS.h && ATLAS.h === SIZE && m.channels === 4;};
 
-test('vraies photos (jpg, webp, selfie) -> portrait 512×512, 7 couleurs, < 1,5 s', async () => {
+test('vraies photos (jpg, webp, selfie) -> atlas 1024×512 (couleurs + couches), 12 couleurs, < 1,5 s', async () => {
   const photos = fs.readdirSync(FIX).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)); // LICENCES.md vit dans le même dossier
   assert.ok(photos.length >= 4);
   for (const f of photos) {
     const r = await makePortrait(fs.readFileSync(path.join(FIX, f)));
     assert.equal(r.secours, null, `${f} : ${r.secours}`);
     assert.ok(await isPng512(r.png), `${f} : PNG 512`);
-    assert.equal(r.palette.length, 7);
+    assert.equal(r.palette.length, 12);
     assert.ok(r.palette.every((h) => /^#[0-9a-f]{6}$/.test(h)));
     assert.ok(r.ms < 1500, `${f} : ${r.ms} ms`);
   }
@@ -100,4 +101,25 @@ test('performance : 15 portraits d’affilée, moyenne < 500 ms', async () => {
   for (let i = 0; i < 15; i++) await makePortrait(b);
   const avg = (Date.now() - t0) / 15;
   assert.ok(avg < 500, `${avg} ms`);
+});
+
+test('couches du portrait : médaillon rond, croquis, encre, couleurs vives (pas un portrait terne)', async () => {
+  const r = await makePortrait(fs.readFileSync(path.join(FIX, 'cafe.jpg')));
+  const {data, info} = await sharp(r.png).raw().toBuffer({resolveWithObject: true});
+  const px = (x, y) => {const i = (y * info.width + x) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]];};
+  assert.equal(px(256, 256)[3], 255, 'centre du médaillon opaque');
+  assert.equal(px(3, 3)[3], 0, 'coin transparent (médaillon rond)');
+  assert.equal(px(256, Math.round(256 - blobRadius(-Math.PI / 2) - 20))[3], 0, 'au-delà du bord : transparent');
+  let lines = 0, ink = 0, sat = 0, opaque = 0;
+  for (let y = 0; y < SIZE; y += 2) for (let x = 0; x < SIZE; x += 2) {
+    const [cr, cg, cb, ca] = px(x, y); const [lr, lg, lb] = px(SIZE + x, y);
+    if (ca < 255) continue;
+    opaque++; if (lr === 255) lines++; if (lg === 255) ink++;
+    const mx = Math.max(cr, cg, cb), mn = Math.min(cr, cg, cb); if (mx > 60 && (mx - mn) / mx > 0.45) sat++;
+  }
+  assert.ok(lines / opaque > 0.02 && lines / opaque < 0.35, `croquis : ${(100 * lines / opaque).toFixed(1)} % de traits`);
+  assert.ok(ink / opaque > 0.1 && ink / opaque < 0.7, `encre : ${(100 * ink / opaque).toFixed(1)} % de zones sombres`);
+  assert.ok(sat / opaque > 0.25, `couleurs vives : ${(100 * sat / opaque).toFixed(1)} % de pixels saturés`);
+  const b = px(SIZE + 256, 256)[2], edge = px(SIZE + 256, Math.round(256 - blobRadius(-Math.PI / 2)))[2];
+  assert.ok(b > 200 && Math.abs(edge - 128) < 6, `forme : centre ${b}, bord ${edge} (≈128)`);
 });

@@ -154,6 +154,82 @@ export function paintMaterial(rows = 9, wipe = 0) {
   });
 }
 
+// ------------------------------------------------------------------ portrait peint EN ÉTAPES (atlas du serveur)
+// moitié gauche : couleurs (alpha = médaillon) ; moitié droite : R croquis, G encre, B distance au bord du médaillon.
+// Étapes : papier -> croquis à l'encre -> aplats noirs (noir et blanc) -> couleurs à la bombe -> liseré + halo néon.
+const FRAG_ATLAS = `
+uniform sampler2D uMap; uniform float uPaper; uniform float uSketch; uniform float uInk; uniform float uColor;
+uniform float uGlow; uniform float uErase; uniform float uTime;
+varying vec2 vUv;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+vec3 s2l(vec3 c){ return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+void main(){
+  vec4 col = texture2D(uMap, vec2(vUv.x * 0.5, vUv.y));
+  vec4 m = texture2D(uMap, vec2(0.5 + vUv.x * 0.5, vUv.y));
+  float d = (m.b * 255.0 - 128.0) * 0.5;                 // distance au bord du médaillon, en px (sur 512), > 0 dedans
+  float inside = clamp(d + 0.5, 0.0, 1.0);
+  // ordres de passage (bornes de smoothstep toujours croissantes)
+  float oPaper = noise(vUv * 6.0) * 0.8;
+  float oSketch = clamp(noise(vUv * 7.0) * 0.5 + (1.0 - vUv.y) * 0.5, 0.0, 1.0);          // gribouillis, du haut vers le bas
+  float oInk = clamp(length(vUv - 0.5) * 1.7 + (noise(vUv * 5.0) - 0.5) * 0.25, 0.0, 1.0); // du centre vers le bord
+  float band = floor((1.0 - vUv.y) * 10.0);
+  float xr = mod(band, 2.0) < 0.5 ? vUv.x : 1.0 - vUv.x;
+  float oCol = (band + xr) / 10.0 + (noise(vUv * 22.0) - 0.5) * 0.03;                       // couleurs : zigzag à la bombe
+  float paper = smoothstep(oPaper - 0.05, oPaper + 0.05, uPaper * 1.1);
+  float drawn = smoothstep(oSketch - 0.012, oSketch + 0.012, uSketch * 1.04);
+  float inked = smoothstep(oInk - 0.02, oInk + 0.02, uInk * 1.05);
+  float colored = smoothstep(oCol - 0.006, oCol + 0.006, uColor * 1.04);
+  vec3 PAPER = s2l(vec3(0.97, 0.95, 0.90)), INK = s2l(vec3(0.08, 0.06, 0.14)), NEON = s2l(vec3(0.49, 1.0, 0.54));
+  vec3 c = PAPER;
+  c = mix(c, INK, inked * step(0.5, m.g) * (1.0 - colored));
+  c = mix(c, s2l(col.rgb), colored);
+  c = mix(c, INK, step(0.5, m.r) * drawn * (1.0 - 0.2 * colored));
+  // brouillard de bombe juste devant le trait de couleur
+  float halo = smoothstep(oCol - 0.035, oCol, uColor * 1.04) * (1.0 - colored) * step(0.82, hash(floor(vUv * 300.0) + floor(uTime * 24.0)));
+  c = mix(c, s2l(col.rgb), halo * 0.9);
+  // liseré blanc + contour d'encre autour du médaillon, puis halo néon (pose)
+  float ring = clamp(d + 7.5, 0.0, 1.0) * (1.0 - inside);
+  float outline = clamp(d + 10.5, 0.0, 1.0) * (1.0 - clamp(d + 7.5, 0.0, 1.0));
+  c = mix(c, PAPER, ring); c = mix(c, INK, outline);
+  float shapeA = max(inside, max(ring, outline)) * paper;
+  float g = uGlow * (0.85 + 0.15 * sin(uTime * 6.0)) * exp(-max(0.0, -(d + 10.5)) / 18.0) * (1.0 - clamp(d + 10.5, 0.0, 1.0));
+  c = mix(c, NEON, g * (1.0 - shapeA));
+  // effacement (buff) du haut vers le bas avec coulures
+  float colx = floor(vUv.x * 46.0);
+  float drip = hash(vec2(colx, 3.0)) * 0.10 * smoothstep(0.0, 0.4, uErase);
+  float eFront = uErase * 1.2;
+  float buffed = smoothstep(eFront - 0.01, eFront + 0.01, (1.0 - vUv.y) - drip + (noise(vUv * 14.0) - 0.5) * 0.04);
+  float a = max(shapeA, g) * buffed;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(c, a);
+  #include <colorspace_fragment>
+}`;
+
+export function atlasMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: {uMap: {value: null}, uPaper: {value: 0}, uSketch: {value: 0}, uInk: {value: 0}, uColor: {value: 0}, uGlow: {value: 0}, uErase: {value: 0}, uTime: {value: 0}},
+    vertexShader: VERT, fragmentShader: FRAG_ATLAS,
+  });
+}
+
+/** Découpage de la progression de peinture (0..1) en étapes. */
+export function stages(reveal: number) {
+  const c = (v: number) => Math.min(1, Math.max(0, v));
+  return {paper: c(reveal / 0.06), sketch: c((reveal - 0.04) / 0.30), ink: c((reveal - 0.34) / 0.21), color: c((reveal - 0.55) / 0.45)};
+}
+
+/** Point visé par le bras du robot pendant la peinture en étapes (croquis : gribouillis ; encre : spirale ; couleurs : zigzag). */
+export function brushPoint(reveal: number): [number, number] {
+  const P = WALL.panel, r = 0.44 * P;
+  if (reveal < 0.34) {const k = Math.max(0, (reveal - 0.04) / 0.30); return [Math.sin(k * 38) * r * 0.75, WALL.panelY + (0.38 - 0.76 * k) * P];}
+  if (reveal < 0.55) {const k = (reveal - 0.34) / 0.21, a = k * Math.PI * 8; return [Math.cos(a) * k * r, WALL.panelY + Math.sin(a) * k * r];}
+  return sprayPoint((reveal - 0.55) / 0.45, 10);
+}
+
 /** Position (locale au mur) du « front » de la bombe pour une progression donnée — le robot vise ce point. */
 export function sprayPoint(reveal: number, rows = 9): [number, number] {
   const r = Math.min(0.999, Math.max(0, reveal));
@@ -163,13 +239,18 @@ export function sprayPoint(reveal: number, rows = 9): [number, number] {
   return [(u - 0.5) * WALL.panel, WALL.panelY + (v - 0.5) * WALL.panel];
 }
 
-export const Mural: React.FC<{tex: THREE.Texture | null; tag: THREE.Texture | null; reveal: number; tagReveal: number; erase: number; time: number}> =
-  ({tex, tag, reveal, tagReveal, erase, time}) => {
+export const Mural: React.FC<{tex: THREE.Texture | null; tag: THREE.Texture | null; reveal: number; tagReveal: number; erase: number; time: number;
+  atlas?: boolean; glow?: number}> =
+  ({tex, tag, reveal, tagReveal, erase, time, atlas = false, glow = 0}) => {
     const wallMat = useMemo(() => {const m = toon('#ffffff').clone(); m.map = bricks(); return m;}, []);
     const pm = useMemo(() => paintMaterial(9, 0), []);
     const tm = useMemo(() => paintMaterial(1, 1), []);
-    useEffect(() => () => {pm.dispose(); tm.dispose(); wallMat.dispose();}, [pm, tm, wallMat]);
-    pm.uniforms.uMap.value = tex; pm.uniforms.uReveal.value = tex ? reveal : 0; pm.uniforms.uErase.value = erase; pm.uniforms.uTime.value = time;
+    const am = useMemo(() => atlasMaterial(), []);
+    useEffect(() => () => {pm.dispose(); tm.dispose(); am.dispose(); wallMat.dispose();}, [pm, tm, am, wallMat]);
+    pm.uniforms.uMap.value = atlas ? null : tex; pm.uniforms.uReveal.value = tex && !atlas ? reveal : 0; pm.uniforms.uErase.value = erase; pm.uniforms.uTime.value = time;
+    const st = stages(tex && atlas ? reveal : 0);
+    am.uniforms.uMap.value = atlas ? tex : null; am.uniforms.uPaper.value = st.paper; am.uniforms.uSketch.value = st.sketch; am.uniforms.uInk.value = st.ink;
+    am.uniforms.uColor.value = st.color; am.uniforms.uGlow.value = glow; am.uniforms.uErase.value = erase; am.uniforms.uTime.value = time;
     tm.uniforms.uMap.value = tag; tm.uniforms.uReveal.value = tag ? tagReveal : 0; tm.uniforms.uErase.value = erase; tm.uniforms.uTime.value = time;
     const frame = toon('#2b3157');
     return (
@@ -179,7 +260,7 @@ export const Mural: React.FC<{tex: THREE.Texture | null; tag: THREE.Texture | nu
         <mesh position={[0, 0.12 + WALL.h + 0.06, 0]} material={frame} castShadow><boxGeometry args={[WALL.w + 0.2, 0.12, WALL.d + 0.12]} /></mesh>
         <mesh position={[0, 0.17, 0.02]} material={frame}><boxGeometry args={[WALL.w + 0.14, 0.12, WALL.d + 0.1]} /></mesh>
         {/* portrait peint */}
-        <mesh position={[0, WALL.panelY, WALL.d / 2 + 0.004]} material={pm} renderOrder={2}><planeGeometry args={[WALL.panel, WALL.panel]} /></mesh>
+        <mesh position={[0, WALL.panelY, WALL.d / 2 + 0.004]} material={atlas ? am : pm} renderOrder={2}><planeGeometry args={[WALL.panel, WALL.panel]} /></mesh>
         {/* tag du pseudo */}
         <mesh position={[0, WALL.tagY, WALL.d / 2 + 0.004]} material={tm} renderOrder={2}><planeGeometry args={[WALL.w - 0.15, (WALL.w - 0.15) * 192 / 1024]} /></mesh>
       </group>

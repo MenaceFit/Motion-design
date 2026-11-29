@@ -267,3 +267,12 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   ~110 Mo au lieu de ~600 Mo (modules + cache), cache npm dans le dossier puis supprimé, place vérifiée avant de télécharger
   (`live/preinstall.mjs`, 250 Mo) ; diagnostic : place sur le disque. Lanceur Mac/Linux testé avec un faux npm.
 - 101 tests ; installation légère validée à blanc depuis le zip (Node 22 et 20, 89/89).
+
+## 2026-11-29 (5) — Live : portrait en couleur peint en étapes + corde à polaroïds (référence ref09)
+- Référence de l'utilisateur analysée (`references/analyses/ref09/analyse.md`, live tiers « je tague ta photo ») : principes
+  repris (portrait en 4 étapes, galerie sur une corde, réaction du peintre), rien de son décor/personnage/texte.
+- Portrait refait : atlas en couches (12 teintes vives, croquis, encre, forme du médaillon) ; shader de peinture en étapes
+  (papier → croquis → noir et blanc → couleurs → liseré + halo néon) ; bulle du graffeur ; envol du portrait vers une corde
+  de polaroïds (10 derniers, en mémoire ; jamais ceux effacés par la panique) ; haut de l'écran recomposé.
+- Qualité : la régie affiche la taille réelle du cadre capturé (« capture floue » sous ~1000 px) ; guide OBS 1080×1920
+  (clé de diffusion ou caméra virtuelle), écran en portrait. 103 tests.

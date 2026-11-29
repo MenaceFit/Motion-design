@@ -30,7 +30,7 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 |---|---|
 | `core/entrants.mjs` | utilisateur TikTok v1/v3 → `{tiktokId, uniqueId, nickname, avatarUrl}` ; séries de cadeaux (`gift.type === 1` en v3) ; `!moi` |
 | `core/queue.mjs` | `LiveQueue` : machine à états à **horloge injectée** ; phases `approche / peinture / pose / effacement` ; rythmes `normal` 10,6 s, `soutenu` (>3 en file) 6,8 s, `rush` (>10) 4,2 s, `lent` (revues), `test`/`eclair` (tests) ; ordre strict ; secours si la tête n'est pas prête 12 s **après être arrivée en tête** ; pause, `eraseNow` (panique), `skip`, `remove` |
-| `core/portrait.mjs` | téléchargement borné (5 s, 8 Mo, types, flux sans fin) ; pochoir 512 px : `normalise`, saturation ×1,35, médiane 5, flou 0,8, **k-means en Lab, centre ×3**, filtre majoritaire 5×5, contours Sobel > 150 dilatés ; avatar gris par défaut → monogramme ; `limitInputPixels` 40 Mpx |
+| `core/portrait.mjs` | téléchargement borné (5 s, 8 Mo, types, flux sans fin) ; **atlas 1024×512** : gauche = portrait 12 teintes (Lab k-means, centre ×2, `median(3)`, saturation ×1,45, majoritaire 3×3 ×2, traits aux frontières de teintes éloignées > 18 ΔE), alpha = médaillon rond ondulé ; droite = R croquis, G encre (L* ≤ seuil adaptatif 32 %), B distance au bord (128 + 2·px) ; avatar gris → monogramme ; `limitInputPixels` 40 Mpx |
 | `core/portrait-pool.mjs` | calcul en `worker_threads` (2) : fil principal libre (latence p99 240 → 35 ms) ; 3 redémarrages max puis repli |
 | `core/claude.mjs` | `client.beta.messages.parse`, `claude-opus-5-5`, effort `low`, `betaZodOutputFormat(Apparence)` avec `photo_ok`, `fallbacks: 'default'` + bêta `server-side-fallback-2026-07-01` ; refus → photo non diffusable |
 | `core/config.mjs` | réglages : défauts < fichiers < environnement < arguments ; lecture tolérante (BOM, CRLF, guillemets, `cles.txt.txt`, clé collée seule) |
@@ -64,6 +64,13 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 - **Invitation (file vide)** : Paint synthétique côté écran (`n: 0`, aucun pseudo, jamais envoyé au serveur ni enregistré) ;
   `t0` constant par boucle (sinon les sons se redéclenchent à chaque image) ; `__live.phase` reste `attente`, `__live.demo` décrit la boucle.
 - **LIVE Studio** : la source « Lien » n'accepte que `https://` (d'après une doc tierce) → capture de fenêtre ou OBS (navigateur + caméra virtuelle).
+- **Peinture en étapes** (réf. `references/analyses/ref09`) : shader `FRAG_ATLAS` (Mural.tsx) : papier → croquis (gribouillis
+  haut → bas) → encre (du centre vers le bord) → couleurs (zigzag) → liseré + halo néon (pose) ; texture atlas en
+  `NoColorSpace` (le shader décode la moitié couleur en sRGB, les couches restent brutes) ; `brushPoint` = cible du bras.
+- **Corde** (Hud.tsx) : 10 derniers peints en mémoire côté serveur (`gallery`), servis en `/portrait/n.png` ; le portrait
+  fini s'envole du mur (position projetée par `PanelProbe` → `panelScreen`) et s'accroche ; panique → `item.retire`, jamais accroché.
+- **Qualité de capture** : la scène envoie `cadre` (taille réelle en pixels physiques) ; < 1000 px de large → « capture floue »
+  dans la régie. Meilleure qualité : OBS source Navigateur 1080×1920 (clé de diffusion ou caméra virtuelle → LIVE Studio).
 - **Port occupé** : `ws` (WebSocketServer sur un serveur http) relaie l'erreur `listen` sur `wss` ; sans gestionnaire sur `wss`,
   l'exception part dans `uncaughtException` et le serveur reste vivant sans écouter. Brancher le gestionnaire sur `server` ET `wss`.
 - **Windows** : `.bat` en CRLF (`.gitattributes`), `call npm`, pas de parenthèses dans les `echo` d'un bloc, texte sans accents

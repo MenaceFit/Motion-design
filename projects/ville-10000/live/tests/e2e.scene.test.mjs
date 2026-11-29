@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
-import {startServer, startAvatarServer, waitFor, sleep, ROOT} from './helpers.mjs';
+import {startServer, startAvatarServer, waitFor, sleep, ROOT, wsClient} from './helpers.mjs';
 import * as F from './tiktok-frames.mjs';
 
 const SHOTS = path.join(ROOT, 'stills/live-e2e'); fs.mkdirSync(SHOTS, {recursive: true});
@@ -270,4 +270,31 @@ test('fenêtre de capture du lanceur : vraie fenêtre Chrome sans barre d’adre
     assert.equal(m.sounds.state, 'running', 'son actif sans clic (autoplay)');
     await page.screenshot({path: `${SHOTS}/fenetre-capture-reelle.jpg`, type: 'jpeg', quality: 80});
   } finally {await cdp?.close().catch(() => {}); chrome.kill(); X.kill(); await srv.stop(); fs.rmSync(profile, {recursive: true, force: true});}
+});
+
+test('portrait peint en étapes (croquis, encre, couleurs) puis accroché sur la corde ; effacé par la panique : jamais accroché', {timeout: 240000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors, live} = await openScene(srv);
+  const regie = await wsClient(srv.url);
+  try {
+    await srv.frame(F.frame(F.follow(user(120, av.url('/ok/cafe.jpg'))), F.follow(user(121, av.url('/ok/chat.webp')))));
+    const seen = new Set();
+    await waitFor(async () => {
+      const l = await live();
+      if (l.n === 1 && l.phase === 'peinture' && l.atlas) seen.add(l.reveal < 0.34 ? 'croquis' : l.reveal < 0.55 ? 'encre' : 'couleurs');
+      return l.n === 1 && l.phase === 'effacement';
+    }, {timeout: 90000, every: 40, what: 'peinture du n°1'});
+    assert.ok(seen.has('couleurs') && seen.size >= 2, `étapes vues : ${[...seen]}`);
+    await waitFor(() => page.evaluate(() => !!document.querySelector('[data-testid=carte][data-n="1"]')), {timeout: 15000, what: 'le portrait s’envole vers la corde'});
+    await waitFor(async () => {const l = await live(); return l.n === 2 && l.phase === 'peinture';}, {timeout: 60000, what: 'n°2 en peinture'});
+    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid=carte][data-n="1"] div div')).backgroundImage);
+    assert.match(bg, /\/portrait\/1\.png/, 'la carte montre le portrait peint');
+    await page.screenshot({path: `${SHOTS}/corde.jpg`, type: 'jpeg', quality: 80});
+    regie.send({cmd: 'erase'});                                        // panique sur le n°2
+    await waitFor(async () => (await srv.health()).enCours === null, {timeout: 20000, what: 'n°2 effacé'});
+    await sleep(1500);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('[data-testid=carte][data-n="2"]').length), 0, 'jamais accroché');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('[data-testid=carte][data-n="1"]').length), 1);
+    assert.deepEqual(errors, []);
+  } finally {regie.close(); await page.close(); await srv.stop();}
 });
