@@ -1,8 +1,12 @@
-// Le peintre de Londres : personnage original (casquette plate, lunettes rondes, barbe rousse, écharpe, ciré moutarde,
-// tablier taché de peinture). Tout est calculé à chaque image :
-//  - respiration, clignement des yeux, tête qui bat la mesure (96 BPM), regard qui suit le pinceau ou les spectateurs ;
-//  - bras droit en cinématique inverse : le pinceau suit vraiment le point peint sur la toile, le corps s'avance ;
-//  - recul pour admirer (main au menton), pouce levé, salut vers la galerie, saut de joie aux objectifs.
+// Le Gentleman de Londres : personnage original (haut-de-forme, monocle à chaînette dorée, moustache en guidon,
+// redingote bleu nuit, gilet bordeaux à boutons d'or, guêtres blanches, gants blancs, pinceau laqué noir à viroles dorées).
+// Tout est calculé à chaque image, avec un squelette lissé par des ressorts (aucun saut) :
+//  - il MARCHE vraiment : jambes articulées (hanche, genou, cheville), pas calés sur la distance parcourue (les pieds ne
+//    glissent pas), petit balancement du corps et du bras qui tient la palette ;
+//  - pinceau : le bout suit le point peint sur la toile, la main tapote, le poignet tourne ; une traînée de peinture et
+//    des paillettes dorées suivent le geste ; avant de peindre il fait un moulinet de pinceau ;
+//  - recul pour admirer (main au menton, pouce levé), coup de chapeau pour saluer, saut de joie aux objectifs ;
+//  - clignement des yeux, reflet qui passe sur le monocle, bouche synchronisée sur la voix.
 import React from 'react';
 
 export type PeintreEtat = 'repos' | 'accueil' | 'peinture' | 'admire' | 'salut' | 'fete';
@@ -12,70 +16,92 @@ export type PeintreProps = {
   k: number;                 // progression 0..1 de l'état
   cible: [number, number] | null;   // point visé par le pinceau (coordonnées du cadre 1080×1920)
   couleur: string;           // peinture au bout du pinceau
-  regard?: [number, number] | null; // ce que regarde le peintre (sinon : le pinceau ou les spectateurs)
+  regard?: [number, number] | null; // ce que regarde le gentleman (sinon : le pinceau ou les spectateurs)
   parle?: number;            // 0..1 : volume de la voix en ce moment (bouche synchronisée sur l'audio)
   hoche?: number;            // 0..1 : petit hochement de tête (un commentaire vient d'arriver)
 };
 
-const BASE: [number, number] = [250, 1700];      // pieds
-const SHOULDER: [number, number] = [95, -580];   // épaule droite (repère local, y vers le haut négatif)
-const L1 = 150, L2 = 140, BR = 260;              // bras, avant-bras, pinceau
+const SOL_Y = 1700;                               // les pieds
+const EPAULE: [number, number] = [60, -556];      // épaule droite (bras du pinceau), repère du corps
+const EPAULE_G: [number, number] = [-52, -552];   // épaule gauche (palette)
+const L1 = 138, L2 = 128, BRP = 178;              // bras, avant-bras, pinceau
+const HANCHE_Y = -345, CUISSE = 172, TIBIA = 158, CHEVILLE = 18;
+const PAS = 72;                                   // longueur d'un demi-pas (px)
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(x));
-
-/** Bras seul (épaule -> main) vers une cible proche ; le pinceau est tenu avec l'angle donné. */
-function ikMain(s: [number, number], t: [number, number], brushDeg: number, br = BR) {
-  let dx = t[0] - s[0], dy = t[1] - s[1];
-  let d = Math.hypot(dx, dy);
-  const dmax = L1 + L2 - 1, dmin = Math.abs(L1 - L2) + 20;
-  if (d > dmax) {dx *= dmax / d; dy *= dmax / d; d = dmax;}
-  if (d < dmin) {dx *= dmin / d; dy *= dmin / d; d = dmin;}
-  const th = Math.atan2(dy, dx);
-  const a1 = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
-  const e: [number, number] = [s[0] + Math.cos(th + a1) * L1, s[1] + Math.sin(th + a1) * L1];  // coude vers l'extérieur
-  const hand: [number, number] = [s[0] + dx, s[1] + dy];
-  const a = (brushDeg * Math.PI) / 180;
-  const tip: [number, number] = [hand[0] + Math.cos(a) * br, hand[1] + Math.sin(a) * br];
-  return {e, hand, tip};
-}
-
 const rot = ([px, py]: [number, number], deg: number): [number, number] => {
   const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   return [px * c - py * s, px * s + py * c];
 };
 
-// ------------------------------------------------------------------ mouvement lissé
-// Chaque image : on calcule la POSE VOULUE (corps, main, angle du pinceau) puis le squelette la rejoint avec des
-// ressorts amortis. Plus aucun saut quand le peintre change d'action ou quand la cible du pinceau bouge vite ;
-// pendant la peinture, la main tapote la toile (petits allers-retours) et le poignet tourne.
+/** bras : épaule -> main (2 os, coude vers le bas), pinceau tenu avec l'angle donné */
+function ikBras(s: [number, number], t: [number, number], deg: number, l1 = L1, l2 = L2, br = BRP) {
+  let dx = t[0] - s[0], dy = t[1] - s[1];
+  let d = Math.hypot(dx, dy);
+  const dmax = l1 + l2 - 1, dmin = Math.abs(l1 - l2) + 24;
+  if (d > dmax) {dx *= dmax / d; dy *= dmax / d; d = dmax;}
+  if (d < dmin) {dx *= dmin / d; dy *= dmin / d; d = dmin;}
+  const th = Math.atan2(dy, dx), a1 = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  const e: [number, number] = [s[0] + Math.cos(th + a1) * l1, s[1] + Math.sin(th + a1) * l1];
+  const hand: [number, number] = [s[0] + dx, s[1] + dy];
+  const a = (deg * Math.PI) / 180;
+  return {e, hand, tip: [hand[0] + Math.cos(a) * br, hand[1] + Math.sin(a) * br] as [number, number]};
+}
+/** jambe : hanche -> cheville, genou vers l'avant (+x) */
+function ikJambe(h: [number, number], f: [number, number]) {
+  let dx = f[0] - h[0], dy = f[1] - h[1];
+  let d = Math.hypot(dx, dy);
+  const dmax = CUISSE + TIBIA - 0.5;
+  if (d > dmax) {dx *= dmax / d; dy *= dmax / d; d = dmax;}
+  const th = Math.atan2(dy, dx), a1 = Math.acos(clamp((CUISSE * CUISSE + d * d - TIBIA * TIBIA) / (2 * CUISSE * d), -1, 1));
+  return {genou: [h[0] + Math.cos(th - a1) * CUISSE, h[1] + Math.sin(th - a1) * CUISSE] as [number, number], cheville: [h[0] + dx, h[1] + dy] as [number, number]};
+}
+
+// ------------------------------------------------------------------ mouvement lissé (ressorts amortis)
 type Ressort = {v: number; vit: number};
 const R0 = (v: number): Ressort => ({v, vit: 0});
 function suivre(r: Ressort, but: number, w: number, dt: number) {
   const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;        // sous-pas : stable même à 15 images/s
   for (let i = 0; i < n; i++) {r.vit += (w * w * (but - r.v) - 2 * w * r.vit) * h; r.v += r.vit * h;}
 }
-export type PoseRig = {x: number; y: number; lean: number; e: [number, number]; hand: [number, number]; tip: [number, number]; ang: number};
-const rig = {t: -1, x: R0(BASE[0]), lean: R0(0), hx: R0(168), hy: R0(-430), ang: R0(62), pose: null as PoseRig | null};
-const BRP = 170;                                     // longueur du pinceau
+export type PoseRig = {x: number; y: number; lean: number; e: [number, number]; hand: [number, number]; tip: [number, number]; ang: number;
+  pas: number; marche: number; chapeau: number; mainG: [number, number]; eG: [number, number]; jambes: {genou: [number, number]; cheville: [number, number]; leve: number}[]};
+const rig = {t: -1, x: R0(230), lean: R0(0), hx: R0(150), hy: R0(-420), ang: R0(70), pas: 0, marche: R0(0), chapeau: R0(0),
+  pose: null as PoseRig | null, trace: [] as {x: number; y: number; t: number}[], dernierPas: 0, pasJoues: 0};
+/** pas posés (pour le son des pas) : compteur qui augmente à chaque pied qui touche le sol */
+export const pasPoses = () => rig.pasJoues;
 
-/** pose voulue (repère du corps : pieds à l'origine, y vers le bas) */
+/** où se tient le gentleman (x des pieds), selon ce qu'il fait */
+function station({t, etat, k, cible}: PeintreProps) {
+  if (etat === 'peinture' && cible) return 300 + clamp((cible[0] - 640) * 0.45, 0, 150);
+  if (etat === 'accueil') return 300;
+  if (etat === 'admire') return 300 - 105 * ease(k * 3);          // recule de quelques pas pour admirer
+  if (etat === 'salut') return 235;
+  if (etat === 'fete') return 250;
+  return [205, 265, 230, 290][Math.floor(t / 7) % 4];               // au repos, il fait les cent pas
+}
+
+/** pose voulue du bras du pinceau (repère du corps) */
 function voulu({t, etat, k, cible}: PeintreProps, bx: number, by: number, lean: number) {
   const toLocal = (w: [number, number]): [number, number] => rot([w[0] - bx, w[1] - by], -lean);
   if (etat === 'peinture' && cible) {
     const ph = t * Math.PI * 2 * 4.2;                                   // tapotements (~4 par seconde)
     const tl = toLocal(cible);
-    const th = Math.atan2(tl[1] - SHOULDER[1], tl[0] - SHOULDER[0]) * 180 / Math.PI;
-    const ang = clamp(th * 0.75 - 8, -70, 45) + 7 * Math.sin(t * 2 * Math.PI * 1.3);   // le poignet tourne doucement
+    const th = Math.atan2(tl[1] - EPAULE[1], tl[0] - EPAULE[0]) * 180 / Math.PI;
+    const ang = clamp(th * 0.75 - 6, -70, 45) + 7 * Math.sin(t * 2 * Math.PI * 1.3);   // le poignet tourne doucement
     const a = ang * Math.PI / 180, poke = -6 + 9 * Math.sin(ph);
     const tip: [number, number] = [tl[0] + Math.cos(a) * poke + 4 * Math.sin(ph * 0.5), tl[1] + Math.sin(a) * poke];
     return {hand: [tip[0] - Math.cos(a) * BRP, tip[1] - Math.sin(a) * BRP] as [number, number], ang, w: 22};
   }
-  if (etat === 'salut') return {hand: [205 + 12 * Math.sin(t * 8), -770] as [number, number], ang: -45 + 22 * Math.sin(t * 8), w: 10};   // il salue / montre la galerie
-  if (etat === 'admire') return k < 0.55 ? {hand: [44, -628] as [number, number], ang: -35, w: 9}                                        // main au menton
-    : {hand: [150, -700 - 8 * Math.sin(t * 6)] as [number, number], ang: -75, w: 10};                                                 // pouce levé
-  if (etat === 'accueil') return {hand: [180, -720] as [number, number], ang: -70 + 18 * Math.sin(t * 10), w: 10};                      // « à toi ! »
-  if (etat === 'fete') return {hand: [130, -770] as [number, number], ang: -85 + 22 * Math.sin(t * 9), w: 12};
-  return {hand: [168 + 6 * Math.sin(t * 1.3), -430 + 6 * Math.sin(t * 1.7)] as [number, number], ang: 62 + 4 * Math.sin(t * 0.9), w: 7}; // repos
+  if (etat === 'accueil') {                                             // moulinet de pinceau avant de peindre
+    const a = t * Math.PI * 2 * 1.6;
+    return {hand: [150 + 22 * Math.cos(a), -690 + 22 * Math.sin(a)] as [number, number], ang: -60 + 30 * Math.sin(a), w: 14};
+  }
+  if (etat === 'salut') return {hand: [38, -748] as [number, number], ang: -100, w: 12};                         // coup de chapeau
+  if (etat === 'admire') return k < 0.5 ? {hand: [58, -612] as [number, number], ang: -40, w: 9}                 // main au menton
+    : {hand: [150, -700 - 8 * Math.sin(t * 6)] as [number, number], ang: -78, w: 10};                           // pouce levé
+  if (etat === 'fete') return {hand: [120, -790] as [number, number], ang: -85 + 22 * Math.sin(t * 9), w: 12};
+  return {hand: [130 + 6 * Math.sin(t * 1.3), -420 + 5 * Math.sin(t * 1.7)] as [number, number], ang: 72 + 4 * Math.sin(t * 0.9), w: 7}; // repos
 }
 
 /** avance le squelette jusqu'à l'instant p.t (une seule fois par image) et renvoie la pose lissée */
@@ -84,118 +110,220 @@ export function animer(p: PeintreProps): PoseRig {
   // pas plus de 1/30 s par image : après un gel de la page, le mouvement reprend au lieu de faire un bond
   const dt = rig.t < 0 ? 1 / 30 : clamp(p.t - rig.t, 0, 1 / 30);
   rig.t = p.t;
-  const {t, etat, k, cible} = p;
-  let bx = BASE[0], leanV = 0;
-  if (etat === 'peinture' && cible) {bx += clamp((cible[0] - 640) * 0.55, 0, 190); leanV = 4 + 2 * Math.sin(t * 3);}
-  if (etat === 'admire') bx -= 30 * ease(k * 4);
-  if (etat === 'salut') leanV = -3;
-  suivre(rig.x, bx, 3.2, dt); suivre(rig.lean, leanV, 5, dt);
-  const y = BASE[1] - (etat === 'fete' ? 80 * Math.abs(Math.sin(t * 7)) : 0);
+  const {t, etat} = p;
+  const x0 = rig.x.v;
+  suivre(rig.x, station(p), 3.0, dt);
+  const vx = dt > 0 ? (rig.x.v - x0) / dt : 0;
+  suivre(rig.marche, clamp(Math.abs(vx) / 55), 8, dt);
+  const m = clamp(rig.marche.v);
+  const avant = rig.pas;
+  rig.pas += Math.PI * Math.abs(rig.x.v - x0) / PAS;                   // la phase avance avec la distance : pieds sans glisser
+  if (Math.floor(rig.pas / Math.PI) !== Math.floor(avant / Math.PI) && m > 0.25) rig.pasJoues++;
+  suivre(rig.lean, etat === 'peinture' ? 4 + 2 * Math.sin(t * 3) : etat === 'salut' ? 6 : m * 3 * Math.sign(vx || 1), 5, dt);
+  const saut = etat === 'fete' ? 70 * Math.abs(Math.sin(t * 7)) : 0;
+  const y = SOL_Y - saut - m * 7 * Math.abs(Math.sin(rig.pas));
   const v = voulu(p, rig.x.v, y, rig.lean.v);
   suivre(rig.hx, v.hand[0], v.w, dt); suivre(rig.hy, v.hand[1], v.w, dt); suivre(rig.ang, v.ang, v.w * 0.9, dt);
-  const arm = ikMain(SHOULDER, [rig.hx.v, rig.hy.v], rig.ang.v, BRP);
-  rig.pose = {x: rig.x.v, y, lean: rig.lean.v, e: arm.e, hand: arm.hand, tip: arm.tip, ang: rig.ang.v};
+  suivre(rig.chapeau, etat === 'salut' ? 1 : etat === 'fete' ? 0.6 : 0, 7, dt);
+  const arm = ikBras(EPAULE, [rig.hx.v, rig.hy.v], rig.ang.v);
+  // bras gauche (palette) : balancé par la marche
+  const mainG: [number, number] = [-66 - 26 * m * Math.sin(rig.pas), -418 + 6 * Math.sin(t * 1.4)];
+  const bg = ikBras(EPAULE_G, mainG, 0, 120, 112, 0);
+  // jambes : un pied en l'air pendant que l'autre pousse
+  const jambes = [0, 1].map((i) => {
+    const ph = rig.pas + i * Math.PI, dir = Math.sign(vx) || 1;
+    const baseX = i === 0 ? 26 : -24;
+    const fx = baseX - m * (PAS / 2) * Math.cos(ph) * dir;
+    const leve = m * 30 * Math.max(0, Math.sin(ph));
+    // le corps monte et descend à chaque pas : les pieds, eux, restent au sol (repère du corps : sol = SOL_Y - y - saut)
+    const sol = SOL_Y - y - saut;
+    return {...ikJambe([i === 0 ? 14 : -14, HANCHE_Y], [fx, sol - CHEVILLE - leve]), leve};
+  });
+  rig.pose = {x: rig.x.v, y, lean: rig.lean.v, e: arm.e, hand: arm.hand, tip: arm.tip, ang: rig.ang.v, pas: rig.pas, marche: m,
+    chapeau: rig.chapeau.v, mainG: bg.hand, eG: bg.e, jambes};
+  // traînée du pinceau (repère de l'écran) pendant qu'il peint ou fait son moulinet
+  const w = rot(arm.tip, rig.lean.v);
+  if (etat === 'peinture' || etat === 'accueil') {rig.trace.push({x: w[0] + rig.x.v, y: w[1] + y, t}); if (rig.trace.length > 22) rig.trace.shift();}
+  else if (rig.trace.length) rig.trace.splice(0, 2);
   return rig.pose;
 }
 export function peintrePose(p: PeintreProps) {const r = animer(p); return {x: r.x, y: r.y, lean: r.lean};}
-
-export const Peintre: React.FC<PeintreProps> = (p) => {
-  const {t, etat, k, cible, couleur} = p;
-  const pose = animer(p);
-  const {x, y, lean} = pose;
-  const breath = 1 + 0.012 * Math.sin(t * 2.2);
-  const bob = (etat === 'peinture' ? 1.2 * Math.sin(t * 9) : 2.5 * Math.sin(t * Math.PI * 1.6)) + 7 * (p.hoche ?? 0) * Math.sin((p.hoche ?? 0) * Math.PI * 4);
-  const blink = (t % 3.7) < 0.12 || (t % 11.3) < 0.1 ? 0.12 : 1;
-  const toLocal = (w: [number, number]): [number, number] => rot([w[0] - x, w[1] - y], -lean); // repère du corps (penché)
-  const arm = {e: pose.e, hand: pose.hand, tip: pose.tip};
-  void k;
-  // regard
-  const head: [number, number] = [0, -690];
-  const look = p.regard ? toLocal(p.regard) : etat === 'peinture' && cible ? toLocal(cible) : etat === 'salut' ? toLocal([760, 700]) : [head[0] + 30, head[1] + 400];
-  const lv = [look[0] - head[0], look[1] - head[1]]; const ln = Math.hypot(lv[0], lv[1]) || 1;
-  const px = (lv[0] / ln) * 5, py = (lv[1] / ln) * 4;
-  const joie = etat === 'admire' || etat === 'fete' || etat === 'accueil';
-  const concentre = etat === 'peinture';
-  const brow = joie ? -7 : concentre ? 3 : 0;
-  const splat = ['#ff4f8b', '#5fd3ff', '#ffc24a', '#7dff8a', '#b388ff'];
-  return (
-    <g data-testid="peintre" transform={`translate(${x} ${y}) rotate(${lean} 0 0)`}>
-      {/* ombre */}
-      <ellipse cx={0} cy={6} rx={120} ry={18} fill="#000" opacity={0.25} />
-      {/* jambes et chaussures */}
-      <rect x={-62} y={-340} width={50} height={330} rx={18} fill="#2b2f55" />
-      <rect x={12} y={-340} width={50} height={330} rx={18} fill="#2b2f55" />
-      <ellipse cx={-40} cy={-8} rx={42} ry={15} fill="#1b1730" /><ellipse cx={46} cy={-8} rx={44} ry={15} fill="#1b1730" />
-      <g transform={`translate(0 -330) scale(1 ${breath}) translate(0 330)`}>
-        {/* bras gauche (palette) derrière */}
-        <path d="M-95 -575 Q-150 -500 -118 -455 L-70 -430" stroke="#d99a1e" strokeWidth={42} strokeLinecap="round" fill="none" />
-        {/* ciré */}
-        <path d="M-118 -592 Q0 -628 118 -592 L108 -320 Q0 -300 -108 -320 Z" fill="#e3a92b" />
-        <path d="M0 -600 V-320" stroke="#c48d1b" strokeWidth={4} />
-        {/* tablier taché */}
-        <path d="M-72 -560 H72 L80 -300 H-80 Z" fill="#f4efe6" />
-        {[[-40, -500, 9], [24, -470, 7], [-10, -410, 11], [44, -360, 8], [-52, -350, 6], [30, -530, 5]].map(([sx, sy, r], i) => (
-          <circle key={i} cx={sx} cy={sy} r={r} fill={splat[i % splat.length]} />
-        ))}
-        {/* palette */}
-        <g transform={`translate(-78 -432) rotate(${-12 + 3 * Math.sin(t * 1.4)})`}>
-          <path d="M-62 0 Q-60 -40 0 -42 Q62 -40 64 0 Q60 36 0 34 Q-20 34 -18 16 Q-14 4 -34 8 Q-60 16 -62 0 Z" fill="#c9905a" stroke="#8a5a2b" strokeWidth={3} />
-          {splat.map((c, i) => <circle key={c} cx={-34 + i * 17} cy={-18 + (i % 2) * 14} r={8} fill={c} />)}
-        </g>
-        <ellipse cx={-70} cy={-430} rx={22} ry={18} fill="#f1c7a1" />
-        {/* écharpe */}
-        <path d="M-60 -612 Q0 -584 60 -612 L64 -588 Q0 -560 -64 -588 Z" fill="#c8323a" />
-        {[-40, -14, 12, 38].map((sx) => <rect key={sx} x={sx} y={-606} width={8} height={22} fill="#f4efe6" opacity={0.85} />)}
-        <path d={`M34 -592 Q${44 + 6 * Math.sin(t * 2)} -530 ${30 + 8 * Math.sin(t * 2.3)} -480 L60 -484 Q${66 + 6 * Math.sin(t * 2)} -540 58 -596 Z`} fill="#c8323a" />
-        {/* tête */}
-        <g transform={`rotate(${bob} 0 -610)`}>
-          <rect x={-22} y={-640} width={44} height={40} fill="#e8b48f" />
-          <circle cx={-80} cy={-690} r={16} fill="#e8b48f" /><circle cx={80} cy={-690} r={16} fill="#e8b48f" />
-          <circle cx={0} cy={-690} r={82} fill="#f1c7a1" />
-          {/* barbe */}
-          <path d="M-74 -684 Q-70 -612 0 -600 Q70 -612 74 -684 Q60 -640 0 -636 Q-60 -640 -74 -684 Z" fill="#c4632d" />
-          {/* bouche : synchronisée sur le volume de la voix quand il parle */}
-          {(p.parle ?? 0) > 0.04
-            ? <ellipse cx={0} cy={-650} rx={14 + 6 * Math.min(1, p.parle!)} ry={3 + 15 * Math.min(1, p.parle!)} fill="#5a1f2a" />
-            : joie
-            ? <path d="M-26 -660 Q0 -618 26 -660 Z" fill="#5a1f2a" stroke="#5a1f2a" strokeWidth={3} strokeLinejoin="round" />
-            : concentre
-              ? <g><ellipse cx={4} cy={-648} rx={8} ry={6} fill="#5a1f2a" /><ellipse cx={14} cy={-644} rx={6} ry={4} fill="#ff8aa0" /></g>
-              : <path d="M-20 -652 Q0 -638 20 -652" stroke="#5a1f2a" strokeWidth={5} strokeLinecap="round" fill="none" />}
-          <ellipse cx={8} cy={-680} rx={11} ry={9} fill="#e49b78" />
-          {/* yeux + lunettes */}
-          {[-28, 28].map((ex) => <g key={ex}>
-            <ellipse cx={ex + px} cy={-702 + py} rx={6} ry={8 * blink} fill="#1b1730" />
-            <circle cx={ex} cy={-702} r={21} fill="rgba(255,255,255,0.14)" stroke="#2a2440" strokeWidth={5} />
-            <path d={`M${ex - 16} ${-738 + brow} Q${ex} ${-746 + brow - (concentre && ex > 0 ? -4 : 0)} ${ex + 16} ${-738 + brow}`} stroke="#a9501f" strokeWidth={6} strokeLinecap="round" fill="none" />
-          </g>)}
-          <line x1={-7} y1={-702} x2={7} y2={-702} stroke="#2a2440" strokeWidth={5} />
-          {/* casquette plate (tweed) */}
-          <g transform={etat === 'fete' ? `translate(0 ${-40 * Math.abs(Math.sin(t * 7))}) rotate(${10 * Math.sin(t * 7)} 0 -760)` : undefined}>
-            <path d="M-86 -738 Q-80 -800 0 -804 Q84 -800 92 -740 Q0 -760 -86 -738 Z" fill="#4d5b7c" />
-            {[[-40, -778], [-6, -786], [30, -780], [58, -764], [-64, -758]].map(([cx2, cy2], i) => <circle key={i} cx={cx2} cy={cy2} r={3} fill="#6b7aa0" />)}
-            <path d="M40 -742 Q110 -746 128 -732 Q100 -724 40 -730 Z" fill="#38425e" />
-            <circle cx={0} cy={-800} r={6} fill="#38425e" />
-          </g>
-        </g>
-        {/* bras droit + pinceau (cinématique inverse) */}
-        <g>
-          <line x1={SHOULDER[0]} y1={SHOULDER[1]} x2={arm.e[0]} y2={arm.e[1]} stroke="#e3a92b" strokeWidth={42} strokeLinecap="round" />
-          <line x1={arm.e[0]} y1={arm.e[1]} x2={arm.hand[0]} y2={arm.hand[1]} stroke="#d99a1e" strokeWidth={36} strokeLinecap="round" />
-          <line x1={arm.hand[0]} y1={arm.hand[1]} x2={arm.tip[0]} y2={arm.tip[1]} stroke="#8b5a2b" strokeWidth={9} strokeLinecap="round" />
-          <circle cx={arm.tip[0]} cy={arm.tip[1]} r={10} fill={couleur} stroke="#2a2440" strokeWidth={2} data-testid="pinceau" />
-          {/* main : paume + pouce qui suit l'angle du pinceau (on voit le poignet tourner) */}
-          <circle cx={arm.hand[0]} cy={arm.hand[1]} r={20} fill="#f1c7a1" />
-          <circle cx={arm.hand[0] + Math.cos((pose.ang - 70) * Math.PI / 180) * 16} cy={arm.hand[1] + Math.sin((pose.ang - 70) * Math.PI / 180) * 16} r={9} fill="#e8b48f" />
-          <path d={`M${arm.hand[0] - 14} ${arm.hand[1] + 6} q 14 10 28 0`} stroke="#d49a76" strokeWidth={3} fill="none" />
-        </g>
-      </g>
-    </g>
-  );
-};
 
 /** Position du bout du pinceau dans le cadre 1080×1920 (pour les tests et les effets). */
 export function pinceauMonde(p: PeintreProps): [number, number] {
   const r = animer(p), w = rot(r.tip, r.lean);
   return [w[0] + r.x, w[1] + r.y];
 }
+
+// ------------------------------------------------------------------ dessin
+const NUIT = '#1e2752', NUIT_F = '#141a3a', BORDEAUX = '#7c1d2c', OR = '#e2b13c', PEAU = '#f4cfae', GRIS = '#3a3d55';
+const Pinceau: React.FC<{hand: [number, number]; ang: number; couleur: string}> = ({hand, ang, couleur}) => (
+  <g transform={`translate(${hand[0]} ${hand[1]}) rotate(${ang})`}>
+    {/* manche laqué noir, embout doré */}
+    <path d={`M-34 -5 L${BRP - 62} -4 L${BRP - 62} 4 L-34 5 Q-44 0 -34 -5 Z`} fill="#141018" />
+    <path d={`M-30 -2.5 L${BRP - 70} -2 `} stroke="#5b5470" strokeWidth={1.5} opacity={0.8} />
+    <circle cx={-40} cy={0} r={6} fill={OR} stroke="#9b6f14" strokeWidth={1.5} />
+    {[8, 40, 72].map((x) => <rect key={x} x={x} y={-6} width={5} height={12} rx={1.5} fill={OR} />)}
+    {/* virole dorée ciselée */}
+    <path d={`M${BRP - 64} -6.5 L${BRP - 34} -5 L${BRP - 34} 5 L${BRP - 64} 6.5 Z`} fill="url(#gentleman-or)" stroke="#9b6f14" strokeWidth={1} />
+    <path d={`M${BRP - 58} -5 L${BRP - 58} 5 M${BRP - 48} -5 L${BRP - 48} 5`} stroke="#fff3c4" strokeWidth={1.2} opacity={0.8} />
+    {/* poils effilés chargés de peinture */}
+    <path d={`M${BRP - 34} -5.5 Q${BRP - 12} -7 ${BRP + 2} 0 Q${BRP - 12} 7 ${BRP - 34} 5.5 Z`} fill="#d7b98a" />
+    <path d={`M${BRP - 20} -5 Q${BRP - 6} -5 ${BRP + 3} 0 Q${BRP - 6} 5 ${BRP - 20} 5 Z`} fill={couleur} />
+  </g>
+);
+
+/** traînée de peinture + paillettes dorées derrière le bout du pinceau (repère de l'écran) */
+export const TraineePinceau: React.FC<{couleur: string; t: number}> = ({couleur, t}) => {
+  const tr = rig.trace;
+  if (tr.length < 3) return null;
+  const n = tr.length;
+  return (
+    <g data-testid="trainee" style={{pointerEvents: 'none'}}>
+      {tr.slice(1).map((p, i) => {const q = tr[i], f = (i + 1) / n;
+        return <line key={i} x1={q.x} y1={q.y} x2={p.x} y2={p.y} stroke={couleur} strokeWidth={2 + 9 * f} strokeLinecap="round" opacity={0.08 + 0.5 * f * f} />;})}
+      {tr.filter((_, i) => i % 4 === 2).map((p, i) => {const s = 2 + 2.5 * Math.abs(Math.sin(t * 9 + i * 1.7));
+        return <path key={`e${i}`} d={`M${p.x} ${p.y - s * 2} L${p.x + s * 0.6} ${p.y} L${p.x} ${p.y + s * 2} L${p.x - s * 0.6} ${p.y} Z`} fill="#ffe38a" opacity={0.5 + 0.4 * Math.sin(t * 7 + i)} />;})}
+    </g>
+  );
+};
+
+export const Peintre: React.FC<PeintreProps> = (p) => {
+  const {t, etat, cible, couleur} = p;
+  const pose = animer(p);
+  const {x, y, lean} = pose;
+  const breath = 1 + 0.012 * Math.sin(t * 2.2);
+  const nod = 7 * (p.hoche ?? 0) * Math.sin((p.hoche ?? 0) * Math.PI * 4);
+  const bob = (etat === 'peinture' ? 1.2 * Math.sin(t * 9) : 2 * Math.sin(t * Math.PI * 1.6)) + nod;
+  const blink = (t % 3.9) < 0.12 || (t % 10.7) < 0.1 ? 0.12 : 1;
+  const toLocal = (w: [number, number]): [number, number] => rot([w[0] - x, w[1] - y], -lean);
+  const tete: [number, number] = [10, -664];
+  const look = p.regard ? toLocal(p.regard) : etat === 'peinture' && cible ? toLocal(cible) : etat === 'salut' ? toLocal([760, 700]) : [tete[0] + 300, tete[1] + 260];
+  const lv = [look[0] - tete[0], look[1] - tete[1]], ln = Math.hypot(lv[0], lv[1]) || 1;
+  const ex = (lv[0] / ln) * 3.5, ey = (lv[1] / ln) * 3.5;
+  const joie = etat === 'admire' || etat === 'fete' || etat === 'accueil' || etat === 'salut';
+  const concentre = etat === 'peinture';
+  const sourcil = joie ? -6 : concentre ? 3 : 0;
+  const parle = Math.min(1, p.parle ?? 0);
+  const reflet = ((t * 0.35) % 1);                                         // reflet qui passe sur le monocle
+  const ch = pose.chapeau;                                                 // 0 : sur la tête ; 1 : soulevé (coup de chapeau)
+  const [jA, jB] = pose.jambes;
+  const Jambe = ({j, avant}: {j: typeof jA; avant: boolean}) => {
+    const hx = avant ? 14 : -14, hy = HANCHE_Y;
+    const sp = Math.atan2(j.cheville[1] - j.genou[1], j.cheville[0] - j.genou[0]) * 180 / Math.PI - 90;   // inclinaison du tibia
+    return (
+      <g>
+        <line x1={hx} y1={hy} x2={j.genou[0]} y2={j.genou[1]} stroke={avant ? GRIS : '#2d3046'} strokeWidth={50} strokeLinecap="round" />
+        <line x1={j.genou[0]} y1={j.genou[1]} x2={j.cheville[0]} y2={j.cheville[1]} stroke={avant ? GRIS : '#2d3046'} strokeWidth={44} strokeLinecap="round" />
+        {/* rayures du pantalon */}
+        <line x1={hx + 8} y1={hy + 8} x2={j.genou[0] + 8} y2={j.genou[1]} stroke="#55597a" strokeWidth={2} opacity={0.7} />
+        <line x1={j.genou[0] + 7} y1={j.genou[1]} x2={j.cheville[0] + 7} y2={j.cheville[1] - 20} stroke="#55597a" strokeWidth={2} opacity={0.7} />
+        <g transform={`translate(${j.cheville[0]} ${j.cheville[1]}) rotate(${sp * 0.35 - j.leve * 0.4})`}>
+          <rect x={-22} y={-26} width={44} height={26} rx={6} fill="#f3efe6" />                  {/* guêtre */}
+          <circle cx={14} cy={-14} r={2.6} fill="#b9b2a3" />
+          <path d="M-26 -2 Q-26 -12 -10 -12 L30 -10 Q52 -8 54 6 Q54 14 40 14 L-22 14 Q-30 12 -26 -2 Z" fill="#0f0d14" />   {/* richelieu */}
+          <path d="M6 -6 Q34 -8 46 2" stroke="#4a4560" strokeWidth={3} fill="none" opacity={0.8} />
+        </g>
+      </g>
+    );
+  };
+  return (
+    <g data-testid="peintre" transform={`translate(${x} ${y}) rotate(${lean} 0 0)`}>
+      <defs>
+        <linearGradient id="gentleman-or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff1b0" /><stop offset="0.45" stopColor="#e9b843" /><stop offset="1" stopColor="#a8761a" /></linearGradient>
+        <linearGradient id="gentleman-soie" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#0d0b12" /><stop offset="0.3" stopColor="#3a3550" /><stop offset="0.45" stopColor="#141119" /><stop offset="1" stopColor="#0d0b12" /></linearGradient>
+        <radialGradient id="gentleman-verre" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#ffffff" stopOpacity="0.55" /><stop offset="1" stopColor="#bfe3ff" stopOpacity="0.12" /></radialGradient>
+      </defs>
+      {/* ombre au sol (suit les pieds, pas le saut) */}
+      <ellipse cx={0} cy={SOL_Y - y + 6} rx={110 - (SOL_Y - y) * 0.4} ry={16} fill="#000" opacity={0.28} />
+      <g transform={`translate(0 -330) scale(1 ${breath}) translate(0 330)`}>
+        {/* bras gauche + palette (derrière) */}
+        <line x1={EPAULE_G[0]} y1={EPAULE_G[1]} x2={pose.eG[0]} y2={pose.eG[1]} stroke={NUIT_F} strokeWidth={38} strokeLinecap="round" />
+        <line x1={pose.eG[0]} y1={pose.eG[1]} x2={pose.mainG[0]} y2={pose.mainG[1]} stroke={NUIT_F} strokeWidth={34} strokeLinecap="round" />
+        <g transform={`translate(${pose.mainG[0] - 4} ${pose.mainG[1] + 4}) rotate(${-14 + 4 * Math.sin(t * 1.4)})`}>
+          <path d="M-66 0 Q-64 -42 0 -44 Q66 -42 68 0 Q64 38 0 36 Q-22 36 -20 18 Q-16 4 -36 9 Q-64 17 -66 0 Z" fill="#c9905a" stroke="#7d5127" strokeWidth={3} />
+          {['#e23d5a', '#3b8ff0', '#f5c542', '#3fbf6f', '#9b6bff', '#f7f2e8'].map((c, i) => <circle key={c} cx={-38 + i * 16} cy={-20 + (i % 2) * 15} r={8} fill={c} />)}
+          <circle cx={4} cy={4} r={12} fill="#ffffff" stroke="#e8dcc8" strokeWidth={2} />
+        </g>
+        <circle cx={pose.mainG[0]} cy={pose.mainG[1]} r={17} fill="#f7f4ee" stroke="#d9d2c4" strokeWidth={2} />
+        {/* pans de la queue-de-pie (derrière les jambes) */}
+        <path d="M-50 -420 Q-86 -320 -80 -226 L-46 -232 Q-40 -320 -18 -408 Z" fill={NUIT_F} />
+      </g>
+      {/* jambes hors de la respiration : les pieds restent posés */}
+      <Jambe j={jB} avant={false} />
+      <Jambe j={jA} avant />
+      <g transform={`translate(0 -330) scale(1 ${breath}) translate(0 330)`}>
+        {/* bassin */}
+        <path d="M-44 -414 L42 -414 L40 -334 L-42 -334 Z" fill={GRIS} />
+        {/* redingote */}
+        <path d="M-70 -562 Q-80 -480 -64 -398 L-30 -392 L-8 -456 L-2 -560 Z" fill={NUIT} />
+        <path d="M70 -562 Q78 -480 62 -398 L36 -394 L30 -460 L22 -560 Z" fill={NUIT} />
+        {/* chemise, gilet bordeaux, boutons d'or, chaîne de montre */}
+        <path d="M-6 -566 L26 -566 L22 -520 L4 -520 Z" fill="#fbf7ef" />
+        <path d="M-10 -540 L32 -540 L38 -404 L12 -390 L-14 -404 Z" fill={BORDEAUX} />
+        <path d="M-10 -540 L10 -470 L32 -540" stroke="#5a1220" strokeWidth={3} fill="none" opacity={0.6} />
+        {[-506, -476, -446, -418].map((by, i) => <circle key={by} cx={12 + i * 1.2} cy={by} r={4} fill={OR} stroke="#8f6512" strokeWidth={1} />)}
+        <path d="M13 -476 Q30 -458 48 -470" stroke={OR} strokeWidth={2.5} fill="none" />
+        <circle cx={48} cy={-470} r={4} fill={OR} />
+        {/* revers de la redingote */}
+        <path d="M-4 -562 L-12 -512 L-30 -470 L-24 -520 Z" fill={NUIT_F} />
+        <path d="M24 -562 L30 -512 L42 -474 L40 -524 Z" fill={NUIT_F} />
+        <path d="M44 -528 L58 -532 L56 -520 Z" fill="#fbf7ef" />               {/* pochette */}
+        {/* lavallière bordeaux + épingle d'or */}
+        <path d="M-4 -572 Q10 -560 26 -572 L22 -546 Q10 -538 0 -546 Z" fill="#9c2638" />
+        <circle cx={11} cy={-556} r={3.6} fill={OR} />
+        {/* cou + tête */}
+        <rect x={-4} y={-600} width={30} height={34} rx={8} fill="#e8b994" />
+        {/* tête un peu plus grande que nature (style illustré, lisible sur téléphone) */}
+        <g transform={`rotate(${bob} 10 -600) translate(10 -598) scale(1.32) translate(-10 598)`}>
+          <circle cx={-30} cy={-662} r={13} fill="#e8b994" />                    {/* oreille */}
+          <ellipse cx={tete[0]} cy={tete[1]} rx={52} ry={62} fill={PEAU} />
+          {/* cheveux gominés (visibles quand il soulève son chapeau) */}
+          <path d="M-42 -690 Q-40 -732 8 -734 Q56 -732 60 -700 Q44 -716 10 -718 Q-22 -716 -42 -690 Z" fill="#8a7a6b" />
+          <path d="M-20 -722 Q10 -730 40 -720" stroke="#a8998a" strokeWidth={2} fill="none" />
+          {/* favoris poivre et sel */}
+          <path d="M-40 -700 Q-48 -650 -30 -612 Q-22 -630 -24 -680 Z" fill="#6b5a4a" />
+          <path d="M-34 -712 Q0 -735 52 -712 Q30 -722 -34 -712 Z" fill="#6b5a4a" />
+          {/* joues */}
+          <circle cx={42} cy={-640} r={11} fill="#f2a5a0" opacity={0.55} />
+          {/* yeux (le regard suit le pinceau), sourcils */}
+          <ellipse cx={4 + ex} cy={-680 + ey} rx={5} ry={7 * blink} fill="#1d1832" />
+          <ellipse cx={34 + ex} cy={-679 + ey} rx={5.5} ry={7.5 * blink} fill="#1d1832" />
+          <path d={`M-6 ${-697 + sourcil} Q4 ${-704 + sourcil} 14 ${-698 + sourcil}`} stroke="#4d3f33" strokeWidth={4.5} strokeLinecap="round" fill="none" />
+          <path d={`M24 ${-699 + sourcil - (concentre ? -3 : 0)} Q35 ${-707 + sourcil} 46 ${-700 + sourcil}`} stroke="#4d3f33" strokeWidth={4.5} strokeLinecap="round" fill="none" />
+          {/* nez */}
+          <path d="M44 -674 Q62 -660 50 -652 Q44 -650 40 -654" fill="#eab896" stroke="#d99f7c" strokeWidth={2} />
+          {/* bouche (synchronisée sur la voix) */}
+          {parle > 0.04
+            ? <ellipse cx={38} cy={-626} rx={8 + 4 * parle} ry={2 + 9 * parle} fill="#5a1f2a" />
+            : <path d={joie ? 'M28 -630 Q38 -618 48 -630' : 'M30 -628 Q38 -624 46 -628'} stroke="#5a1f2a" strokeWidth={4} strokeLinecap="round" fill="none" />}
+          {/* moustache en guidon (frémit quand il parle) */}
+          <g transform={`translate(40 -642) rotate(${parle * 4 * Math.sin(t * 30)}) scale(1.35)`}>
+            <path d="M0 0 Q-14 -10 -30 -2 Q-40 4 -36 -8 Q-34 -14 -28 -10 Q-16 -4 0 -6 Q16 -4 28 -10 Q34 -14 36 -8 Q40 4 30 -2 Q14 -10 0 0 Z" fill="#3b2416" />
+          </g>
+          {/* monocle sur l'œil avant, chaînette dorée jusqu'au gilet */}
+          <path d={`M49 -670 Q${66 + 5 * Math.sin(t * 1.3)} -615 28 -560`} stroke={OR} strokeWidth={1.6} fill="none" />
+          <circle cx={34} cy={-679} r={16} fill="url(#gentleman-verre)" stroke={OR} strokeWidth={4.5} />
+          <path d={`M${24 + reflet * 18} -690 l6 -4`} stroke="#fff" strokeWidth={3} strokeLinecap="round" opacity={reflet < 0.6 ? 0.9 : 0} />
+          {/* haut-de-forme (se soulève pour le coup de chapeau) */}
+          <g transform={`translate(${ch * 26} ${-ch * 56}) rotate(${-ch * 18} 8 -716)`}>
+            <ellipse cx={8} cy={-716} rx={74} ry={13} fill="#0d0b12" />
+            <path d="M-38 -718 L-32 -868 Q8 -878 50 -868 L56 -718 Z" fill="url(#gentleman-soie)" />
+            <rect x={-37} y={-752} width={92} height={18} fill={BORDEAUX} />
+            <rect x={36} y={-753} width={12} height={20} rx={2} fill="none" stroke={OR} strokeWidth={3} />
+            <ellipse cx={9} cy={-870} rx={41} ry={7} fill="#1d1a26" />
+          </g>
+        </g>
+        {/* bras droit (manche, manchette, gant) + pinceau doré */}
+        <line x1={EPAULE[0]} y1={EPAULE[1]} x2={pose.e[0]} y2={pose.e[1]} stroke={NUIT} strokeWidth={40} strokeLinecap="round" />
+        <line x1={pose.e[0]} y1={pose.e[1]} x2={pose.hand[0]} y2={pose.hand[1]} stroke={NUIT} strokeWidth={34} strokeLinecap="round" />
+        {(() => {const u = [pose.hand[0] - pose.e[0], pose.hand[1] - pose.e[1]], l = Math.hypot(u[0], u[1]) || 1;
+          const c: [number, number] = [pose.hand[0] - u[0] / l * 16, pose.hand[1] - u[1] / l * 16];
+          return <line x1={c[0] - u[0] / l * 6} y1={c[1] - u[1] / l * 6} x2={c[0] + u[0] / l * 4} y2={c[1] + u[1] / l * 4} stroke="#fbf7ef" strokeWidth={30} />;})()}
+        <Pinceau hand={pose.hand} ang={pose.ang} couleur={couleur} />
+        <circle cx={pose.hand[0]} cy={pose.hand[1]} r={18} fill="#f7f4ee" stroke="#d9d2c4" strokeWidth={2} />
+        <circle cx={pose.hand[0] + Math.cos((pose.ang - 70) * Math.PI / 180) * 14} cy={pose.hand[1] + Math.sin((pose.ang - 70) * Math.PI / 180) * 14} r={8} fill="#f1ede4" stroke="#d9d2c4" strokeWidth={1.5} />
+      </g>
+    </g>
+  );
+};

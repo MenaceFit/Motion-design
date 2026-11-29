@@ -4,21 +4,36 @@
 import React, {useMemo} from 'react';
 
 const W = 1080, H = 1920;
+export type SceneId = 'nuit' | 'coucher' | 'neige';
+/** les scènes du live : on passe à la suivante à chaque objectif de likes atteint */
+export const SCENES: {id: SceneId; nom: string; court: string; icone: string}[] = [
+  {id: 'nuit', nom: 'Londres la nuit', court: 'LA NUIT', icone: '🌙'},
+  {id: 'coucher', nom: 'Coucher de soleil sur Tower Bridge', court: 'TOWER BRIDGE', icone: '🌇'},
+  {id: 'neige', nom: 'Londres sous la neige', court: 'LA NEIGE', icone: '❄️'},
+];
+const PAL = {
+  nuit: {stops: [0, 0.45, 0.62, 0.7], ciel: ['#0b0d36', '#272163', '#4a3586', '#8a5c9e'], ville: '#2a2157', eau: ['#24316a', '#141b44'], sol: ['#6e4f73', '#3a2a4a'], nuage: ['#5a4a9a', '#6a58ad'], etoiles: 1,
+    ampoules: ['#ffd77a', '#ff8fc8', '#8fd3ff', '#9dff9a'], reflets: ['#f2c14e', '#7f9cff']},
+  coucher: {stops: [0, 0.22, 0.4, 0.55], ciel: ['#3b2a6e', '#b2527f', '#ff7f5c', '#ffc46b'], ville: '#4a2a5e', eau: ['#f08a5d', '#5b2a63'], sol: ['#8a5a6e', '#4a2f4a'], nuage: ['#ff9d8a', '#ffc39a'], etoiles: 0.18,
+    ampoules: ['#ffe0a0', '#ffb36b', '#ffd77a', '#fff1c9'], reflets: ['#ffe08a', '#ffb36b']},
+  neige: {stops: [0, 0.4, 0.6, 0.72], ciel: ['#07122e', '#14295a', '#26457e', '#4d6aa3'], ville: '#1b2c55', eau: ['#1d3566', '#0f1d3d'], sol: ['#d9e3f2', '#9fb0cc'], nuage: ['#8fa3c8', '#a9bbdc'], etoiles: 0.8,
+    ampoules: ['#ff4b4b', '#3fd17a', '#ffd34d', '#ffffff'], reflets: ['#cfe0ff', '#ffd34d']},
+} as const;
 // pseudo-aléatoire déterministe : le décor est identique à chaque ouverture
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-const Etoiles: React.FC = () => {
+const Etoiles: React.FC<{o?: number}> = ({o = 1}) => {
   const stars = useMemo(() => {const r = rng(42); return Array.from({length: 110}, () => ({x: r() * W, y: r() * 980, s: 0.8 + r() * 2.2, d: r() * 4}));}, []);
-  return <g>{stars.map((s, i) => <circle key={i} className="ldn-star" cx={s.x} cy={s.y} r={s.s} fill="#fff" style={{animationDelay: `${-s.d}s`, animationDuration: `${2.4 + (i % 5) * 0.7}s`}} />)}</g>;
+  return <g opacity={o}>{stars.map((s, i) => <circle key={i} className="ldn-star" cx={s.x} cy={s.y} r={s.s} fill="#fff" style={{animationDelay: `${-s.d}s`, animationDuration: `${2.4 + (i % 5) * 0.7}s`}} />)}</g>;
 };
 
-const Nuage: React.FC<{y: number; s: number; dur: number; delay: number; o: number}> = ({y, s, dur, delay, o}) => (
+const Nuage: React.FC<{y: number; s: number; dur: number; delay: number; o: number; c?: readonly string[]}> = ({y, s, dur, delay, o, c = ['#5a4a9a', '#6a58ad']}) => (
   <g className="ldn-cloud" style={{animationDuration: `${dur}s`, animationDelay: `${-delay}s`}}>
     <g transform={`translate(0 ${y}) scale(${s})`} opacity={o}>
-      <ellipse cx={120} cy={40} rx={120} ry={34} fill="#5a4a9a" />
-      <ellipse cx={70} cy={28} rx={60} ry={34} fill="#6a58ad" />
-      <ellipse cx={150} cy={18} rx={70} ry={40} fill="#6a58ad" />
-      <ellipse cx={200} cy={38} rx={60} ry={26} fill="#5a4a9a" />
+      <ellipse cx={120} cy={40} rx={120} ry={34} fill={c[0]} />
+      <ellipse cx={70} cy={28} rx={60} ry={34} fill={c[1]} />
+      <ellipse cx={150} cy={18} rx={70} ry={40} fill={c[1]} />
+      <ellipse cx={200} cy={38} rx={60} ry={26} fill={c[0]} />
     </g>
   </g>
 );
@@ -149,12 +164,12 @@ const Pont: React.FC = () => {
   );
 };
 
-const Tamise: React.FC = () => {
-  const lines = useMemo(() => {const r = rng(7); return Array.from({length: 26}, () => ({x: r() * W, y: 1196 + r() * 90, w: 30 + r() * 90, c: r() < 0.5 ? '#f2c14e' : '#7f9cff', d: r() * 3}));}, []);
+const Tamise: React.FC<{reflets: readonly string[]}> = ({reflets}) => {
+  const lines = useMemo(() => {const r = rng(7); return Array.from({length: 26}, () => ({x: r() * W, y: 1196 + r() * 90, w: 30 + r() * 90, c: r() < 0.5 ? 0 : 1, d: r() * 3}));}, []);
   return (
     <g>
       <rect x={0} y={1186} width={W} height={120} fill="url(#ldn-water)" />
-      {lines.map((l, i) => <rect key={i} className="ldn-shim" x={l.x} y={l.y} width={l.w} height={3} rx={1.5} fill={l.c} style={{animationDelay: `${-l.d}s`}} />)}
+      {lines.map((l, i) => <rect key={i} className="ldn-shim" x={l.x} y={l.y} width={l.w} height={3} rx={1.5} fill={reflets[l.c]} style={{animationDelay: `${-l.d}s`}} />)}
       <g className="ldn-boat"><g transform="translate(0 1252)">
         <path d="M0 18 H130 L112 36 H16 Z" fill="#2b2a44" /><rect x={30} y={2} width={64} height={16} rx={4} fill="#3d3a5c" />
         {[36, 54, 72].map((x) => <rect key={x} x={x} y={6} width={12} height={8} rx={2} fill="#ffd77a" />)}
@@ -164,7 +179,7 @@ const Tamise: React.FC = () => {
 };
 
 /** Terrasse au premier plan : balustrade, dallage, guirlande lumineuse. */
-const Terrasse: React.FC = () => {
+const Terrasse: React.FC<{ampoules: readonly string[]; neige?: boolean}> = ({ampoules, neige}) => {
   const bulbs = Array.from({length: 17}, (_, i) => i * 68 + 10);
   const sag = (x: number) => 1236 + 36 * Math.sin((x / W) * Math.PI);
   return (
@@ -175,8 +190,9 @@ const Terrasse: React.FC = () => {
       <rect x={0} y={1286} width={W} height={18} fill="#c9a6b8" />
       {Array.from({length: 28}, (_, i) => <rect key={i} x={i * 40 + 6} y={1304} width={22} height={40} rx={9} fill="#b590a6" />)}
       <rect x={0} y={1340} width={W} height={10} fill="#a8839c" />
+      {neige && <path d={`M0 1290 ${Array.from({length: 28}, (_, i) => `Q${i * 40 + 20} ${1272 + (i % 3) * 3} ${i * 40 + 40} 1290`).join(' ')} L${W} 1298 L0 1298 Z`} fill="#f4f8ff" />}
       <path d={`M0 ${sag(0)} ${bulbs.map((x) => `L${x} ${sag(x)}`).join(' ')} L${W} ${sag(W)}`} stroke="#1c1830" strokeWidth={3} fill="none" />
-      {bulbs.map((x, i) => <circle key={x} className="ldn-bulb" cx={x} cy={sag(x) + 9} r={8} fill={['#ffd77a', '#ff8fc8', '#8fd3ff', '#9dff9a'][i % 4]} style={{animationDelay: `${-i * 0.37}s`}} />)}
+      {bulbs.map((x, i) => <circle key={x} className="ldn-bulb" cx={x} cy={sag(x) + 9} r={8} fill={ampoules[i % 4]} style={{animationDelay: `${-i * 0.37}s`}} />)}
     </g>
   );
 };
@@ -189,38 +205,110 @@ const Oiseaux: React.FC = () => (
   </g>
 );
 
-export const Decor: React.FC<{now: Date}> = ({now}) => (
+/** Tower Bridge (silhouette originale) : deux tours gothiques, passerelle haute, chaînes de suspension. */
+const TowerBridge: React.FC = () => {
+  const tour = (x: number) => (
+    <g key={x}>
+      <rect x={x - 46} y={820} width={92} height={340} fill="#5b3a5e" />
+      <rect x={x - 46} y={820} width={92} height={340} fill="url(#ldn-pierre-couchant)" opacity={0.55} />
+      <polygon points={`${x - 52},822 ${x},740 ${x + 52},822`} fill="#3e2847" />
+      {[-34, 34].map((d) => <g key={d}><rect x={x + d - 8} y={760} width={16} height={64} fill="#4a2f52" /><polygon points={`${x + d - 10},762 ${x + d},726 ${x + d + 10},762`} fill="#3e2847" /></g>)}
+      {[870, 950, 1030].map((y) => <rect key={y} className="ldn-win" x={x - 10} y={y} width={20} height={34} rx={10} fill="#ffd58a" opacity={0.9} />)}
+    </g>
+  );
+  return (
+    <g data-testid="tower-bridge">
+      <rect x={560} y={850} width={420} height={22} fill="#5d79b8" />
+      <rect x={560} y={876} width={420} height={10} fill="#4a5f96" />
+      <path d="M390 1120 Q520 880 610 850" stroke="#5d79b8" strokeWidth={12} fill="none" />
+      <path d="M930 850 Q1010 900 1090 1120" stroke="#5d79b8" strokeWidth={12} fill="none" />
+      {Array.from({length: 7}, (_, i) => <line key={i} x1={420 + i * 26} y1={1080 - i * 34} x2={420 + i * 26} y2={1150} stroke="#5d79b8" strokeWidth={3} opacity={0.7} />)}
+      {tour(610)}{tour(930)}
+      <rect x={560} y={1120} width={420} height={24} fill="#4a3a5e" />
+    </g>
+  );
+};
+/** soleil couchant et sa traînée dorée sur l'eau */
+const Soleil: React.FC = () => (
+  <g>
+    <circle cx={770} cy={700} r={330} fill="url(#ldn-soleil-halo)" />
+    <circle className="ldn-glow" cx={770} cy={700} r={112} fill="#ffd27a" />
+    <circle cx={770} cy={700} r={94} fill="#fff0c2" />
+    {[0, 1, 2, 3, 4].map((i) => <rect key={i} className="ldn-shim" x={700 - i * 18} y={1200 + i * 16} width={140 + i * 36} height={5} rx={2.5} fill="#ffe08a" opacity={0.8} style={{animationDelay: `${-i * 0.4}s`}} />)}
+  </g>
+);
+/** neige qui tombe (CSS) + sapin de Noël illuminé */
+const Neige: React.FC = () => {
+  const f = useMemo(() => {const r = rng(99); return Array.from({length: 120}, () => ({x: r() * W, s: 1.5 + r() * 4, d: 6 + r() * 10, l: r() * 16, o: 0.5 + r() * 0.5}));}, []);
+  return <g data-testid="neige">{f.map((p, i) => <circle key={i} className="ldn-snow" cx={p.x} cy={-20} r={p.s} fill="#fff" opacity={p.o}
+    style={{animationDuration: `${p.d}s`, animationDelay: `${-p.l}s`}} />)}</g>;
+};
+const Sapin: React.FC = () => {
+  const lights = Array.from({length: 22}, (_, i) => ({x: 1012 + Math.sin(i * 1.7) * (14 + i * 3.2), y: 980 + i * 13}));
+  return (
+    <g data-testid="sapin">
+      <rect x={1004} y={1248} width={22} height={40} fill="#5b3a22" />
+      {[[980, 1250, 1048, 1250, 1014, 1110], [986, 1150, 1042, 1150, 1014, 1040], [992, 1070, 1036, 1070, 1014, 970]].map((p, i) =>
+        <polygon key={i} points={`${p[0] - 30},${p[1]} ${p[2] + 30},${p[3]} ${p[4]},${p[5]}`} fill={['#1f6b46', '#237a50', '#2a8a5a'][i]} />)}
+      {lights.map((l, i) => <circle key={i} className="ldn-bulb" cx={l.x} cy={l.y} r={5} fill={['#ff4b4b', '#ffd34d', '#ffffff', '#3fb4ff'][i % 4]} style={{animationDelay: `${-i * 0.3}s`}} />)}
+      <polygon className="ldn-glow" points="1014,946 1020,962 1036,962 1023,972 1028,988 1014,978 1000,988 1005,972 992,962 1008,962" fill="#ffe27a" />
+    </g>
+  );
+};
+/** brume qui glisse sur la Tamise (la nuit) */
+const Brume: React.FC = () => (
+  <g opacity={0.35}>
+    {[0, 1, 2].map((i) => <ellipse key={i} className="ldn-cloud" cx={200 + i * 380} cy={1180 + i * 14} rx={360} ry={26} fill="#b9a8e8" style={{animationDuration: `${90 + i * 40}s`, animationDelay: `${-i * 30}s`}} />)}
+  </g>
+);
+
+export const Decor: React.FC<{now: Date; scene?: SceneId}> = ({now, scene = 'nuit'}) => {
+  const P = PAL[scene];
+  return (
   <svg className="ldn" width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{position: 'absolute', inset: 0}} data-testid="decor-londres">
     <defs>
       <linearGradient id="ldn-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#0b0d36" /><stop offset="0.45" stopColor="#272163" /><stop offset="0.62" stopColor="#4a3586" /><stop offset="0.7" stopColor="#8a5c9e" />
+        {P.ciel.map((c, i) => <stop key={i} offset={P.stops[i]} stopColor={c} />)}
       </linearGradient>
+      <radialGradient id="ldn-soleil-halo"><stop offset="0" stopColor="#ffd27a" stopOpacity="0.85" /><stop offset="0.5" stopColor="#ff9a6a" stopOpacity="0.35" /><stop offset="1" stopColor="#ff9a6a" stopOpacity="0" /></radialGradient>
+      <linearGradient id="ldn-pierre-couchant" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffb36b" /><stop offset="1" stopColor="#5b3a5e" /></linearGradient>
       <radialGradient id="ldn-moon"><stop offset="0" stopColor="#fff6d8" stopOpacity="0.9" /><stop offset="1" stopColor="#fff6d8" stopOpacity="0" /></radialGradient>
       <radialGradient id="ldn-lamp"><stop offset="0" stopColor="#ffd77a" stopOpacity="0.9" /><stop offset="1" stopColor="#ffd77a" stopOpacity="0" /></radialGradient>
       <radialGradient id="ldn-clockglow"><stop offset="0.6" stopColor="#fff1b8" stopOpacity="0.85" /><stop offset="1" stopColor="#fff1b8" stopOpacity="0" /></radialGradient>
       <radialGradient id="ldn-towerglow"><stop offset="0" stopColor="#ffcf6e" stopOpacity="0.28" /><stop offset="1" stopColor="#ffcf6e" stopOpacity="0" /></radialGradient>
       <linearGradient id="ldn-stone" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#b9822f" /><stop offset="0.45" stopColor="#e9b456" /><stop offset="1" stopColor="#a8722a" /></linearGradient>
-      <linearGradient id="ldn-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#24316a" /><stop offset="1" stopColor="#141b44" /></linearGradient>
-      <linearGradient id="ldn-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6e4f73" /><stop offset="1" stopColor="#3a2a4a" /></linearGradient>
+      <linearGradient id="ldn-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={P.eau[0]} /><stop offset="1" stopColor={P.eau[1]} /></linearGradient>
+      <linearGradient id="ldn-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={P.sol[0]} /><stop offset="1" stopColor={P.sol[1]} /></linearGradient>
     </defs>
     <rect width={W} height={H} fill="url(#ldn-sky)" />
-    <Etoiles />
-    <g className="ldn-shoot"><line x1={900} y1={120} x2={960} y2={90} stroke="#fff" strokeWidth={3} strokeLinecap="round" /></g>
-    <circle cx={930} cy={150} r={120} fill="url(#ldn-moon)" />
-    <circle cx={930} cy={150} r={46} fill="#fff3cf" /><circle cx={950} cy={136} r={44} fill="#1c1a52" opacity={0.92} />
-    <Nuage y={180} s={1.2} dur={160} delay={20} o={0.55} />
-    <Nuage y={520} s={0.9} dur={190} delay={110} o={0.45} />
-    <Nuage y={760} s={1.5} dur={220} delay={60} o={0.35} />
-    <Oiseaux />
+    <Etoiles o={P.etoiles} />
+    {scene !== 'coucher' && <>
+      <g className="ldn-shoot"><line x1={900} y1={120} x2={960} y2={90} stroke="#fff" strokeWidth={3} strokeLinecap="round" /></g>
+      <circle cx={930} cy={150} r={120} fill="url(#ldn-moon)" />
+      <circle cx={930} cy={150} r={46} fill="#fff3cf" /><circle cx={950} cy={136} r={44} fill={P.ciel[0]} opacity={0.92} />
+    </>}
+    {scene === 'coucher' && <Soleil />}
+    <Nuage y={180} s={1.2} dur={160} delay={20} o={0.55} c={P.nuage} />
+    <Nuage y={520} s={0.9} dur={190} delay={110} o={0.45} c={P.nuage} />
+    <Nuage y={760} s={1.5} dur={220} delay={60} o={0.35} c={P.nuage} />
+    {scene !== 'neige' && <Oiseaux />}
     {/* ville lointaine */}
-    <path d="M0 1010 L40 1010 L40 960 L90 960 L90 990 L150 990 L150 930 L190 930 L190 1000 L260 1000 L260 950 L330 950 L330 985 L420 985 L420 940 L470 940 L470 995 L560 995 L560 955 L640 955 L640 1000 L760 1000 L760 945 L830 945 L830 990 L1080 990 L1080 1190 L0 1190 Z" fill="#2a2157" />
-    <GrandeRoue />
+    <path d="M0 1010 L40 1010 L40 960 L90 960 L90 990 L150 990 L150 930 L190 930 L190 1000 L260 1000 L260 950 L330 950 L330 985 L420 985 L420 940 L470 940 L470 995 L560 995 L560 955 L640 955 L640 1000 L760 1000 L760 945 L830 945 L830 990 L1080 990 L1080 1190 L0 1190 Z" fill={P.ville} />
+    {scene === 'coucher' ? <TowerBridge /> : <GrandeRoue />}
     <Parlement />
+    {scene === 'neige' && <g fill="#f4f8ff">
+      <rect x={228} y={1024} width={644} height={12} rx={6} /><path d="M656 942 Q695 870 734 942 Z" opacity={0.9} />
+      <path d="M62 230 Q160 210 258 230 L254 238 Q160 222 66 238 Z" />
+    </g>}
     <BigBen now={now} />
     <Taxi />
     <Bus />
     <Pont />
-    <Tamise />
-    <Terrasse />
+    <Tamise reflets={P.reflets} />
+    {scene === 'nuit' && <Brume />}
+    {scene === 'neige' && <Sapin />}
+    <Terrasse ampoules={P.ampoules} neige={scene === 'neige'} />
+    {scene === 'neige' && <Neige />}
   </svg>
-);
+  );
+};

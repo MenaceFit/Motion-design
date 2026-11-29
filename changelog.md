@@ -346,3 +346,13 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Nouveau jeu séparé, lançable depuis le menu (6/7/8) ou LANCER-LA-TOUR : chaque « moi » pose une brique nommée, chaque
   abonné une brique dorée (merci, pas d'avantage), grue des likes, objectif d'abonnés -> toit doré, repères de hauteur,
   tour gardée d'un live à l'autre. Tests : moteur, intégration (persistance, garde-fous), écran, lanceur.
+
+## 2026-11-29 (14) — Live : refonte finale « Le Gentleman de Londres »
+- Nouveau personnage (haut-de-forme, monocle, moustache en guidon, redingote, pinceau laqué à viroles dorées) avec
+  vraie marche (jambes IK, pas calés sur la distance), moulinet, coup de chapeau, traînée de pinceau et paillettes.
+- Trois scènes (nuit, coucher de soleil sur Tower Bridge, neige) qui changent à chaque objectif de likes, avec rideau
+  de théâtre et musique propre à chaque scène. Carte « rejoint la file » encadrée d'or (cordon, ruban, sceau de cire).
+- Sons originaux (tools/sfx_atelier.py) et musiques de fond (tools/musique_atelier.py), vérifiés par mesure : pics de
+  la harpe sur ré majeur, centroïdes, tonalités/tempos détectés (ré/fa/sol majeur, 92/89/96 BPM), −18 LUFS, raccord nul.
+- Apprentissage : les filtres de pedalboard sont du 1er ordre (6 dB/oct) : en cascade pour un bruit vraiment filtré ;
+  le limiteur de pedalboard remonte le niveau (−12,8 LUFS au lieu de −18) : normaliser puis plafonner la crête soi-même.

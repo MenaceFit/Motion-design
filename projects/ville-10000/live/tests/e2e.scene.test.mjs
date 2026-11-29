@@ -435,13 +435,37 @@ test('source « Lien » de LIVE Studio laissée en paysage : mode d’emploi « 
   } finally {await page.close(); await srv.stop();}
 });
 
-test('Londres, tableau peint à la main (référence ref11) : touches de plus en plus fines, pseudo écrit sous le tableau, « Portrait n° », cadre doré, bandeau « rejoint la file » et pile à gauche', {timeout: 240000}, async () => {
+test('refonte : gentleman qui marche (pas posés), scènes qui changent à chaque objectif de likes (rideau, nouvelle musique), sons de l’atelier chargés', {timeout: 180000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors, live} = await openScene(srv);
+  const regie = await wsClient(srv.url);
+  try {
+    assert.equal((await live()).scene, 'nuit');
+    await waitFor(async () => (await live()).sounds.ok >= 22, {timeout: 20000, what: 'SFX de l’atelier + musique'});
+    // il se déplace vers la toile en marchant : les pieds bougent
+    await srv.frame(F.frame(F.chat(user(901, av.url('/ok/selfie.jpg')), 'moi')));
+    await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture'});
+    assert.ok(await page.getByTestId('trainee').count(), 'traînée du pinceau pendant qu’il peint');
+    // objectif de likes atteint -> rideau -> nouvelle scène
+    regie.send({cmd: 'objectifLikes', value: 20}); await sleep(400);
+    await srv.frame(F.frame(F.like(user(902), 25)));
+    await waitFor(async () => (await live()).rideau > 0.99, {timeout: 8000, what: 'rideau fermé'});
+    assert.match(await page.getByTestId('rideau-titre').innerText(), /NOUVELLE SCÈNE[\s\S]*Tower Bridge/);
+    await waitFor(async () => (await live()).scene === 'coucher' && (await live()).rideau === 0, {timeout: 10000, what: 'scène coucher de soleil'});
+    assert.ok(await page.getByTestId('tower-bridge').count(), 'Tower Bridge dans le décor');
+    assert.match(await page.getByTestId('likes').innerText(), /NOUVELLE SCÈNE\s*:\s*LA NEIGE/);
+    await page.screenshot({path: `${SHOTS}/londres-coucher.jpg`, type: 'jpeg', quality: 80});
+    assert.deepEqual(errors, []);
+  } finally {regie.close(); await page.close(); await srv.stop();}
+});
+
+test('Londres, tableau peint à la main (référence ref11) : touches de plus en plus fines, pseudo écrit sous le tableau, « Portrait n° », cadre doré, carte encadrée « rejoint la file » et pile à gauche', {timeout: 240000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   const {page, errors, live} = await openScene(srv);
   try {
     await srv.frame(F.frame(F.chat(user(501, av.url('/ok/selfie.jpg')), "Moi, s'il te plaît"), F.chat(user(502, av.url('/ok/chat.webp')), 'mi')));
     await waitFor(() => page.getByTestId('rejoint').isVisible(), {timeout: 8000, what: 'bandeau « rejoint la file »'});
-    assert.match(await page.getByTestId('rejoint').innerText(), /e2e_50[12]\s*rejoint la file · n°[12]/);
+    assert.match(await page.getByTestId('rejoint').innerText(), /e2e_50[12][\s\S]*rejoint la file[\s\S]*n°\s*[12]/, 'carte encadrée : pseudo, ruban, sceau');
     await waitFor(async () => (await page.getByTestId('pile').innerText()).includes('e2e_502'), {what: 'pile à gauche'});
     await waitFor(async () => (await live()).phase === 'peinture' && (await live()).photo, {timeout: 30000, what: 'peinture de la photo'});
     const vus = [];
@@ -477,7 +501,7 @@ test('mini-jeu Devine le dessin à l’écran : dessin tracé trait par trait (l
     assert.equal((await page.getByTestId('masque').innerText()).replace(/\s/g, ''), '', 'aucune lettre au début');
     const ks = [];
     for (let i = 0; i < 10; i++) {const l = await live(); ks.push(l.devine.k);
-      if (l.peintre.etat === 'peinture') {const [x, y] = l.peintre.pinceau; assert.ok(x > 600 && x < 1000 && y > 870 && y < 1270, `crayon sur la toile (${x}, ${y})`);} await sleep(250);}
+      if (l.peintre.etat === 'peinture') {const [x, y] = l.peintre.pinceau; assert.ok(x > 570 && x < 1030 && y > 850 && y < 1290, `crayon sur la toile, à la marge près du ressort qui rejoint le trait suivant (${x}, ${y})`);} await sleep(250);}
     assert.ok(ks.at(-1) > ks[0], 'le dessin avance');
     const colle = mot.replace(/ /g, '');
     if (colle.length >= 4) {   // réponse à 2 lettres près : « ça chauffe »

@@ -5,8 +5,10 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {useLive, useClock, useDemo, phaseOf, nowFrame, currentFps, FPS, type Item, type Paint} from '../LiveApp';
 import {monogram, inviteTextures} from '../Mural';
 import {sound} from '../sound';
-import {Decor} from './Decor';
-import {Peintre, pinceauMonde, type PeintreEtat} from './Peintre';
+import {Decor, SCENES, type SceneId} from './Decor';
+import {Rideau} from './Rideau';
+import {CarteRejoint} from './Carte';
+import {Peintre, pinceauMonde, TraineePinceau, pasPoses, type PeintreEtat} from './Peintre';
 import {Peinture, pinceauUV, posees, touches, PAPIER} from './Peinture';
 import '@fontsource/caveat/700.css';
 import {Enseigne, BarreLikes, PanneauFile, Galerie, Plaque, Bulle, ZONE} from './Panneaux';
@@ -21,6 +23,7 @@ const T = ZONE.toile;
 const NOM = ZONE.nom.h;
 const backOut = (x: number) => {const c = 1.70158; const y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y;};
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease3 = (x: number) => {const k = clamp(x); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;};
 const sineIO = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(x));
 
 type Img = {src: TexImageSource | null; atlas: boolean; loaded: boolean; failed: boolean};
@@ -100,8 +103,8 @@ export const LondresApp: React.FC = () => {
     lastPhase.current = key;
     const g = isDemo ? 0.4 : 1;
     if (ph.phase === 'approche') sound.play('whoosh_long', 0.4 * g);
-    if (ph.phase === 'peinture') sound.spray(shown.timings.peinture * 1000 * (1 - ph.k), 0.1 * g);
-    if (ph.phase === 'pose') {sound.play(isDemo ? 'chime' : 'pop', g); if (!isDemo) {setTimeout(() => sound.play('boing', 0.6), 120); setTimeout(() => sound.play('tick', 0.8), 260);}}
+    if (ph.phase === 'pose') {sound.play(isDemo ? 'chime' : 'shimmer', 0.6 * g); if (!isDemo) {setTimeout(() => sound.play('bravo', 0.32), 150); setTimeout(() => sound.play('cadre', 0.5), 1400);}}
+    if (ph.phase === 'effacement' && !isDemo) setTimeout(() => sound.play('ting', 0.35), 250);   // coup de chapeau
     if (ph.phase === 'effacement') {sound.play('swish', 0.5 * g);}
     // voix : une réplique par action (probabilités choisies pour qu'une même phrase revienne rarement)
     if (isDemo) {if (ph.phase === 'approche') voix.dire('croquis', {proba: 0.6});}
@@ -207,6 +210,19 @@ export const LondresApp: React.FC = () => {
   const couleur = signe || jeuActif ? '#1d1832' : couleurPinceau.current || (it?.look?.tenue ?? '#ff4f8b');
   const peintreProps = {t, etat, k: ek, cible, couleur, parle: sound.level() || (voix.parle && sound.ctxState !== 'running' ? 0.35 + 0.35 * Math.sin(t * 22) : 0), hoche};
   const tip = pinceauMonde(peintreProps);
+  // sons du geste : un frottement de pinceau à chaque balayage, de petits tapotements, un son à chaque pas
+  const geste = useRef({balayage: -1, tap: 0, pas: 0, n: 0});
+  {
+    const G = geste.current;
+    if (etat === 'peinture' && !jeuActif) {
+      const b = Math.floor(clamp(reveal, 0, 0.9999) * 10 * (signe ? 0 : 1));       // 10 balayages par portrait (5 couches × aller-retour)
+      if (b !== G.balayage) {G.balayage = b; sound.play(['pinceau1', 'pinceau2', 'pinceau3'][G.n++ % 3], 0.42);}
+      if (t - G.tap > 0.24) {G.tap = t; sound.play('tapote', 0.12);}
+    } else if (etat === 'peinture' && jeuActif && t - G.tap > 0.5) {G.tap = t; sound.play(['pinceau1', 'pinceau2', 'pinceau3'][G.n++ % 3], 0.22);}
+    else G.balayage = -1;
+    const p = pasPoses();
+    if (p !== G.pas) {G.pas = p; sound.play(p % 2 ? 'pas1' : 'pas2', 0.3);}
+  }
 
   // bulle
   let bulle: string | null = null, bulleAge = 0;
@@ -225,6 +241,15 @@ export const LondresApp: React.FC = () => {
   const recent = [...(state?.recent ?? [])].reverse();
   const envol = realActive && ph?.phase === 'effacement' && it && !it.retire ? {item: it, k: ph.k} : null;
   const idle = !realActive && (state?.queue?.length ?? 0) === 0 && !(isDemo && (ph?.phase !== 'peinture' || reveal > 0.15));
+  // ---------------------------------------------------------------- scènes : on passe à la suivante à chaque objectif de likes
+  const sceneVoulue = SCENES[(state?.session?.likesAtteints ?? 0) % SCENES.length];
+  const sc = useRef<{affichee: SceneId; t0: number; vers: SceneId}>({affichee: sceneVoulue.id, t0: -1e9, vers: sceneVoulue.id});
+  if (sceneVoulue.id !== sc.current.vers) {sc.current.vers = sceneVoulue.id; sc.current.t0 = t; sound.play('rideau', 0.9);}
+  const ta = t - sc.current.t0;                          // 0 → 0,8 s : le rideau se ferme ; 2,6 → 3,6 s : il s'ouvre
+  if (ta >= 0.8 && sc.current.affichee !== sc.current.vers) {sc.current.affichee = sc.current.vers; sound.musique?.(sc.current.affichee);}
+  const rideauK = ta < 0.8 ? ease3(ta / 0.8) : ta < 2.6 ? 1 : ta < 3.6 ? 1 - ease3((ta - 2.6) / 1) : 0;
+  const sceneAff = SCENES.find((x) => x.id === sc.current.affichee)!;
+  const prochaineScene = SCENES[((state?.session?.likesAtteints ?? 0) + 1) % SCENES.length];
   const hearts = fx.filter((x) => x.kind === 'likes' && nowFrame() - x.at < 78);
 
   // point d'observation pour les tests automatiques (même contrat que la scène 3D)
@@ -234,11 +259,12 @@ export const LondresApp: React.FC = () => {
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: photo,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
     peintre: {etat, pinceau: tip, parle: peintreProps.parle, t}, devine: dv.m ? {id: dv.m.id, etat: dv.m.etat, k: dv.k, masque: dv.m.masque, d: dv.m.d} : null, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
+    scene: sceneAff.id, rideau: rideauK,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
   return (
     <div style={{position: 'absolute', inset: 0, width: 1080, height: 1920, overflow: 'hidden'}}>
-      <MemoDecor now={now} />
+      <MemoDecor now={now} scene={sceneAff.id} />
       <Feux />
       {/* chevalet (derrière la toile) */}
       <svg width={1080} height={1920} style={{position: 'absolute', inset: 0}}>
@@ -270,14 +296,14 @@ export const LondresApp: React.FC = () => {
       </div>}
       <svg width={1080} height={1920} style={{position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none'}}>
         <Peintre {...peintreProps} />
+        <TraineePinceau couleur={couleur} t={t} />
       </svg>
-      <Enseigne appel={state?.appel ?? 'commentaire'} party={party ? {kind: party.kind, atteint: party.atteint, prochain: party.prochain, k: (nowFrame() - party.at) / 165} : null} />
-      {state?.session && <BarreLikes likes={state.session.likes ?? 0} objectif={state.session.likesObjectif ?? 500} base={state.session.likesBase ?? 0} />}
-      {jeuActif ? <PanneauDevine m={dv.m!} top={state?.devine?.top ?? []} t={t} ecoule={dv.ecoule} /> : <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} />}
+      <Enseigne appel={state?.appel ?? 'commentaire'} party={party ? {kind: party.kind, atteint: party.atteint, prochain: party.prochain, k: (nowFrame() - party.at) / 165, scene: `${sceneVoulue.icone} ${sceneVoulue.nom}`} : null} />
+      {state?.session && <BarreLikes likes={state.session.likes ?? 0} objectif={state.session.likesObjectif ?? 500} base={state.session.likesBase ?? 0} prochaine={`${prochaineScene.court} ${prochaineScene.icone}`} />}
+      {jeuActif ? <PanneauDevine m={dv.m!} top={state?.devine?.top ?? []} t={t} ecoule={dv.ecoule} /> : <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} message={ticker({t, album: albumTotal, vote: !!state?.vote, appel: state?.appel ?? 'commentaire', devine: jeuActif})} />}
       {jeuActif && <ResultatDevine m={dv.m!} age={dv.depuisFin} />}
       <Galerie t={t} recent={recent} envol={envol} toile={T} />
       <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} texte={jeuActif ? `Devine le dessin · manche ${dv.m!.id}` : undefined} />
-      <Ticker t={t} album={albumTotal} vote={!!state?.vote} appel={state?.appel ?? 'commentaire'} devine={jeuActif} />
       <Reactions items={reactions} />
       {state?.vote && <PanneauVote vote={state.vote} t={t} />}
       {partage && <Partage pseudo={partage.pseudo ?? ''} age={(nowFrame() - partage.at) / FPS} />}
@@ -288,14 +314,16 @@ export const LondresApp: React.FC = () => {
         background: '#3a2b6b', color: '#fff', borderRadius: 18, padding: '4px 16px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 22,
         transform: `rotate(-3deg) scale(${1 + 0.04 * Math.sin(t * 2.4)})`}}>📚 {albumTotal} croquis</div>}
       {albumVisible && <Album items={state!.album!.items} total={albumTotal} age={albumAge} duree={ALBUM_S} />}
-      <Bulle texte={bulle} x={40} y={900} age={bulleAge} />
+      <Bulle texte={bulle} x={22} y={822} age={bulleAge} maxW={330} queue={210} />
       <FileGauche fx={fx} t={t} />
+      <CarteRejoint fx={fx} t={t} queue={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       {hearts.map((h) => Array.from({length: Math.min(4, Math.ceil((h.count ?? 1) / 8))}, (_, i) => (
         <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 960 + i * 16, top: 1500, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>
       )))}
       {!online && <div data-testid="offline" style={{position: 'absolute', left: 24, top: 1240, fontSize: 18, color: '#ff9d9d', opacity: 0.8, fontFamily: 'system-ui, sans-serif'}}>● reconnexion…</div>}
       {sound.blocked && <div onClick={() => sound.resume()} style={{position: 'absolute', bottom: 40, left: 40, cursor: 'pointer', background: 'rgba(0,0,0,0.7)', color: '#fff',
         padding: '14px 22px', borderRadius: 16, fontSize: 28, fontFamily: 'system-ui, sans-serif'}}>🔈 cliquer pour activer le son</div>}
+      <Rideau k={rideauK} t={t} titre={rideauK > 0.9 ? sceneVoulue.nom : null} icone={sceneVoulue.icone} />
       {new URLSearchParams(location.search).has('zones') && <>
         <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 210, background: 'rgba(255,0,60,0.3)'}} />
         <div style={{position: 'absolute', left: 0, bottom: 0, width: 1080, height: 650, background: 'rgba(255,0,60,0.3)'}} />
@@ -308,7 +336,7 @@ const MemoDecor = React.memo(Decor);
 
 // Bandeau d'appels à l'action, en rotation (invitations simples : rien n'est promis en échange d'un abonnement,
 // d'un partage ou d'un cadeau — règles TikTok).
-const Ticker: React.FC<{t: number; album: number; vote: boolean; appel: string; devine?: boolean}> = ({t, album, vote, appel, devine}) => {
+function ticker({t, album, vote, appel, devine}: {t: number; album: number; vote: boolean; appel: string; devine?: boolean}) {
   const msgs = [
     appel === 'abonnement' ? '🎨 Abonne-toi ou écris « moi » pour entrer dans la file' : '💬 Écris « moi » dans le chat pour entrer dans la file',
     '❤️ Abonne-toi pour ne rater aucun live de l’atelier',
@@ -318,15 +346,8 @@ const Ticker: React.FC<{t: number; album: number; vote: boolean; appel: string; 
     ...(album > 0 ? [`📚 ${album} croquis peints pendant ce live`] : []),
   ];
   const P = 7, i = Math.floor(t / P) % msgs.length, k = (t % P) / P;
-  const y = k < 0.06 ? (1 - k / 0.06) * 30 : k > 0.94 ? -((k - 0.94) / 0.06) * 30 : 0;
-  const op = k < 0.06 ? k / 0.06 : k > 0.94 ? (1 - k) / 0.06 : 1;
-  return (
-    <div data-testid="ticker" style={{position: 'absolute', left: 0, right: 0, top: 1222, textAlign: 'center', zIndex: 7, pointerEvents: 'none'}}>
-      <span style={{display: 'inline-block', transform: `translateY(${y}px)`, opacity: op, background: 'rgba(18,14,44,0.82)', color: '#fff', borderRadius: 22,
-        padding: '6px 22px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 25, border: '3px solid rgba(255,200,61,0.8)'}}>{msgs[i]}</span>
-    </div>
-  );
-};
+  return {texte: msgs[i], k};
+}
 
 // Le pseudo écrit à la main (police manuscrite), révélé de gauche à droite comme une plume qui écrit.
 const Signature: React.FC<{texte: string; k: number; x: number; y: number; w: number; h: number}> = ({texte, k, x, y, w, h}) => {
@@ -362,7 +383,6 @@ const AVC = ['#ff4b4b', '#3d8bff', '#36c96b', '#ffc83d', '#ff6fb5', '#9b6bff', '
 const FileGauche: React.FC<{fx: import('../LiveApp').Fx[]; t: number}> = ({fx, t}) => {
   const arr = fx.filter((x) => x.kind === 'place');
   const now = nowFrame();
-  const ban = arr.filter((x) => now - x.at < 105).slice(-1)[0];
   const pile = arr.slice(-4).reverse();
   const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
   const rond = (p: string, n: number, d: number) => (
@@ -370,21 +390,7 @@ const FileGauche: React.FC<{fx: import('../LiveApp').Fx[]; t: number}> = ({fx, t
       fontWeight: 900, fontSize: d * 0.5, flex: 'none', border: '2px solid #fff'}}>{[...p][0]?.toUpperCase() ?? '?'}</span>);
   return (
     <>
-      {ban && (() => {
-        const a = (now - ban.at) / FPS;
-        const inK = backOut(clamp(a / 0.45)), outK = clamp((a - 3.0) / 0.45);
-        return (
-          <div data-testid="rejoint" style={{position: 'absolute', left: -760 + 790 * inK - 900 * outK * outK, top: 650, width: 740, height: 58, zIndex: 22,
-            background: 'linear-gradient(90deg, #5a0f16, #8e1b25 70%, rgba(142,27,37,0))', borderRadius: '0 30px 30px 0', border: '3px solid #e2b13c', borderLeft: 0,
-            display: 'flex', alignItems: 'center', gap: 14, paddingLeft: 40, boxSizing: 'border-box', fontFamily: 'Georgia, serif', color: '#fff', boxShadow: '0 8px 20px rgba(0,0,0,0.45)'}}>
-            {rond(ban.pseudo ?? '', ban.n ?? 0, 42)}
-            <b style={{fontSize: 30}}>{court(ban.pseudo)}</b>
-            <span style={{fontSize: 26, fontStyle: 'italic', opacity: 0.92}}>rejoint la file · n°{ban.rang}</span>
-            <span style={{position: 'absolute', right: 120, fontSize: 30, transform: `rotate(${20 * Math.sin(t * 8)}deg)`}}>✨</span>
-          </div>
-        );
-      })()}
-      <div data-testid="pile" style={{position: 'absolute', left: 14, top: 724, width: 270, zIndex: 8}}>
+      <div data-testid="pile" style={{position: 'absolute', left: 30, top: 724, width: 270, zIndex: 8}}>
         {pile.map((x, i) => {
           const a = (now - x.at) / FPS, pop = i === 0 ? backOut(clamp((a - 0.5) / 0.35)) : 1;
           return (

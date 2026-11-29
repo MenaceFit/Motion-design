@@ -166,7 +166,7 @@ function publicState() {
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
     scene: SCENE, tour: tour?.snapshot() ?? null, total: registry.size, goal: GOAL, voix: voixOn, jeu, devine: devine.snapshot(), album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
     // les 60 premiers suffisent à l'écran et à la régie (un état léger, même avec 1 000 personnes en attente)
-    queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})), queueTotal: q.waiting.length,
+    queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null, peinture: peintures.has(w.n) ? `/portrait/${w.n}-p.jpg` : null})), queueTotal: q.waiting.length,
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
     recent: q.recent.map((r) => itemOut(r, {galerie: true}))};
 }

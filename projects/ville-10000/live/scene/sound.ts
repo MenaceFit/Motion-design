@@ -1,6 +1,13 @@
 // Son du live : SFX synthétisés de la série (audio/sfx) + boucle musicale, via Web Audio.
 // Navigateur classique : un clic débloque le son. OBS (source navigateur) : lecture automatique.
-const NAMES = ['pop', 'pop_hi', 'boing', 'tick', 'hop', 'chime', 'shimmer', 'whoosh_long', 'swish', 'blip'];
+const NAMES = ['pop', 'pop_hi', 'boing', 'tick', 'hop', 'chime', 'shimmer', 'whoosh_long', 'swish', 'blip',
+  // atelier du gentleman (tools/sfx_atelier.py, sons originaux)
+  'pinceau1', 'pinceau2', 'pinceau3', 'tapote', 'pas1', 'pas2', 'harpe', 'cadre', 'rideau', 'ting', 'bravo'];
+// musiques de fond (tools/musique_atelier.py) : une valse feutrée par scène, en fondu enchaîné
+const MUSIQUES: Record<string, string> = {nuit: '/audio/musique-atelier-nuit.mp3', coucher: '/audio/musique-atelier-coucher.mp3', neige: '/audio/musique-atelier-neige.mp3'};
+const VOL_MUSIQUE = 0.34;
+let piste: {nom: string; src: AudioBufferSourceNode; g: GainNode} | null = null;
+let musiqueVoulue = 'nuit';
 let ctx: AudioContext | null = null;
 const buffers = new Map<string, AudioBuffer>();
 let master: GainNode | null = null;
@@ -22,11 +29,8 @@ export const sound = {
     ctx = new AudioContext();
     master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
     NAMES.forEach((n) => load(n, `/audio/sfx/${n}.wav`));
-    load('music', '/audio/musique-nuit-96bpm-boucle20s.mp3').then(() => {
-      const b = buffers.get('music'); if (!b || !ctx || !master) return;
-      const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
-      const g = ctx.createGain(); g.gain.value = 0.3; musicGain = g; src.connect(g).connect(master); src.start();
-    });
+    musicGain = ctx.createGain(); musicGain.gain.value = 1; musicGain.connect(master);   // bus musique (baissé pendant la voix)
+    sound.musique(musiqueVoulue);
   },
   /** décode un fichier audio (voix) ; null si impossible */
   async decode(url: string): Promise<AudioBuffer | null> {
@@ -42,7 +46,7 @@ export const sound = {
     const an = ctx.createAnalyser(); an.fftSize = 512;
     src.connect(g).connect(an).connect(master);
     const t = ctx.currentTime;
-    if (musicGain) {musicGain.gain.cancelScheduledValues(t); musicGain.gain.setTargetAtTime(0.1, t, 0.08); musicGain.gain.setTargetAtTime(0.3, t + b.duration + 0.2, 0.4);}
+    if (musicGain) {musicGain.gain.cancelScheduledValues(t); musicGain.gain.setTargetAtTime(0.35, t, 0.08); musicGain.gain.setTargetAtTime(1, t + b.duration + 0.2, 0.4);}
     const v = {src, an, data: new Float32Array(an.fftSize)}; voice = v;
     src.onended = () => {if (voice === v) voice = null;};
     src.start();
@@ -56,6 +60,22 @@ export const sound = {
     return Math.min(1, Math.sqrt(e / voice.data.length) * 5);
   },
   get ctxState() {return ctx?.state ?? 'absent';},
+  /** change la musique de fond (fondu enchaîné de 2,5 s) ; charge la piste à la demande */
+  async musique(nom: string) {
+    musiqueVoulue = nom;
+    if (!ctx || !musicGain || piste?.nom === nom) return;
+    const cle = `musique-${nom}`;
+    if (!buffers.has(cle)) await load(cle, MUSIQUES[nom] ?? MUSIQUES.nuit);
+    const b = buffers.get(cle);
+    if (!b || !ctx || !musicGain || musiqueVoulue !== nom || piste?.nom === nom) return;
+    const t = ctx.currentTime;
+    if (piste) {const old = piste; old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 2.5); setTimeout(() => {try {old.src.stop();} catch {}}, 2800);}
+    const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL_MUSIQUE, t + 2.5);
+    src.connect(g).connect(musicGain); src.start(t);
+    piste = {nom, src, g};
+  },
+  get musiqueActuelle() {return piste?.nom ?? null;},
   loaded: () => ({ok: buffers.size, failed: failures, state: ctx?.state ?? (muted ? 'muet' : 'absent')}),
   get blocked() {return !!ctx && ctx.state === 'suspended';},
   resume() {ctx?.resume();},

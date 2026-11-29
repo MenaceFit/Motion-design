@@ -81,3 +81,7 @@ Portraits / Alterner / Jeu seulement, "Nouvelle manche", et la reponse affichee 
 NOUVEAU JEU A PART : "LA TOUR DES 10 000" - menu du lanceur, choix 6 (repetition), 7 (live + lien https)
 ou 8 (live), ou double-clic sur LANCER-LA-TOUR. Chaque spectateur qui ecrit "moi" pose sa brique avec son nom,
 chaque nouvel abonne une brique doree ; la tour est gardee d'un live a l'autre (data/tour.json).
+
+VERSION FINALE : le Gentleman de Londres (haut-de-forme, monocle, pinceau dore) marche et peint avec une trainee
+de peinture ; 3 scenes (nuit, coucher de soleil sur Tower Bridge, neige) qui changent a chaque objectif de likes
+(rideau de theatre) ; carte encadree "rejoint la file" ; sons et musique de fond originaux.

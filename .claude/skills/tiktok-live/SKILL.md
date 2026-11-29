@@ -70,6 +70,14 @@ Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau te
   la page `/` reçoit `window.__SCENE` (le lien LIVE Studio ne change pas). Scène : `scene/tour/TourApp.tsx`.
 - Lanceur : menu 6/7/8 ou `LANCER-LA-TOUR` (`--scene tour`, menu 1–5).
 
+## Refonte « Gentleman de Londres » (version finale)
+- `Peintre.tsx` : gentleman (haut-de-forme, monocle, pinceau doré) ; `animer()` (ressorts) + jambes IK, pas calés sur
+  la distance (`PAS`), `pasPoses()` pour le son des pas, `TraineePinceau` (traînée + paillettes), coup de chapeau.
+- Scènes : `Decor({scene})` nuit/coucher/neige (palettes `PAL`), `SCENES[likesAtteints % 3]`, `Rideau.tsx` (velours),
+  musique par scène `sound.musique(id)` en fondu. `Carte.tsx` : carte encadrée « rejoint la file ».
+- Sons : `tools/sfx_atelier.py` (pinceau, tapote, pas, harpe, cadre, rideau, ting, bravo), `tools/musique_atelier.py`
+  (valses 3/4, −18 LUFS, boucle sans raccord). Filtres pedalboard du 1er ordre : les mettre en cascade.
+
 ## Mouvement du peintre (leçon)
 - Ne jamais lier la main directement à une cible qui bouge par à-coups : pose voulue -> ressorts amortis (`animer()`),
   un seul modèle de bras (2 os + pinceau), et une trajectoire de pinceau continue (`chemin(r)`) le long de laquelle on

@@ -28,7 +28,7 @@ const Vague: React.FC<{text: string; delay?: number}> = ({text, delay = 0.07}) =
 );
 
 // ------------------------------------------------------------------ enseigne
-export const Enseigne: React.FC<{appel: 'commentaire' | 'abonnement'; party: {kind: string; atteint?: number; prochain?: number; k: number} | null}> = ({appel, party}) => {
+export const Enseigne: React.FC<{appel: 'commentaire' | 'abonnement'; party: {kind: string; atteint?: number; prochain?: number; k: number; scene?: string} | null}> = ({appel, party}) => {
   const Z = ZONE.enseigne;
   return (
     <div className="ldn-sway" style={{position: 'absolute', left: Z.x, top: Z.y - 30, width: Z.w, height: Z.h + 30}}>
@@ -40,7 +40,7 @@ export const Enseigne: React.FC<{appel: 'commentaire' | 'abonnement'; party: {ki
           <div data-testid={party.kind === 'likes-objectif' ? 'likes-atteint' : 'objectif-atteint'} className="ldn-pop" style={{paddingTop: 10}}>
             {party.kind === 'likes-objectif' ? <>
               <div style={{fontFamily: FONT, fontSize: 46, color: '#ff8fc8', lineHeight: 1.1}}>🎆 MERCI POUR LES LIKES{' '}!</div>
-              <div style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: 28, color: '#f6ecd0'}}>feu d’artifice sur Londres · prochain{' '}: {fmt(party.prochain ?? 0)} likes</div>
+              <div style={{fontFamily: SERIF, fontStyle: 'italic', fontSize: 28, color: '#f6ecd0'}}>nouvelle scène : {party.scene ?? 'feu d’artifice sur Londres'}</div>
             </> : <>
               <div style={{fontFamily: FONT, fontSize: 44, color: '#7dff8a', lineHeight: 1.1}}>🎉 OBJECTIF ATTEINT{' '}!</div>
               <div style={{fontFamily: FONT, fontSize: 22, color: '#f6ecd0'}}>{fmt(party.atteint ?? 0)} ABONNÉS PENDANT CE LIVE</div>
@@ -59,7 +59,7 @@ export const Enseigne: React.FC<{appel: 'commentaire' | 'abonnement'; party: {ki
 };
 
 // ------------------------------------------------------------------ barre de likes
-export const BarreLikes: React.FC<{likes: number; objectif: number; base: number}> = ({likes, objectif, base}) => {
+export const BarreLikes: React.FC<{likes: number; objectif: number; base: number; prochaine?: string}> = ({likes, objectif, base, prochaine}) => {
   const Z = ZONE.likes;
   const pct = clamp((likes - base) / Math.max(1, objectif - base));
   return (
@@ -68,7 +68,7 @@ export const BarreLikes: React.FC<{likes: number; objectif: number; base: number
       <div className="ldn-bar" style={{position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(4, pct * 100)}%`,
         backgroundColor: '#ff4f8b', backgroundImage: undefined, transition: 'width 0.5s ease-out', borderRadius: Z.h / 2}} />
       <div style={{position: 'relative', fontFamily: FONT, fontSize: 21, lineHeight: `${Z.h - 6}px`, color: '#fff', textAlign: 'center', textShadow: '0 2px 0 rgba(0,0,0,0.55)', whiteSpace: 'nowrap'}}>
-        ❤️ LIKES{' '}: {Math.floor(pct * 100)}{' '}% → FEU D’ARTIFICE SUR LONDRES{' '}!
+        ❤️ LIKES{' '}: {Math.floor(pct * 100)}{' '}% → {prochaine ? <>NOUVELLE SCÈNE{' '}: {prochaine}</> : <>FEU D’ARTIFICE SUR LONDRES{' '}!</>}
       </div>
     </div>
   );
@@ -84,7 +84,7 @@ const Medaillon: React.FC<{it: Item; size: number}> = ({it, size}) => tableaux.h
       {[...it.pseudo.replace(/[^\p{L}\p{N}]/gu, '')].slice(0, 2).join('').toUpperCase() || '?'}</div>;
 
 // ------------------------------------------------------------------ file d'attente
-export const PanneauFile: React.FC<{state: LiveState | null; courant: number | null}> = ({state, courant}) => {
+export const PanneauFile: React.FC<{state: LiveState | null; courant: number | null; message?: {texte: string; k: number} | null}> = ({state, courant, message}) => {
   const Z = ZONE.file;
   const q = (state?.queue ?? []).filter((w) => w.n !== courant);
   const total = Math.max(q.length, (state?.queueTotal ?? q.length) - (courant !== null && state?.queue?.some((w) => w.n === courant) ? 1 : 0));
@@ -116,8 +116,13 @@ export const PanneauFile: React.FC<{state: LiveState | null; courant: number | n
         {visibles.length === 0 && <div style={{gridColumn: '1 / 8', height: D, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SERIF, fontStyle: 'italic',
           fontSize: 26, color: '#f6ecd0'}}>Personne en attente : c’est ton tour tout de suite ✨</div>}
       </div>
-      <div className="ldn-dots" style={{position: 'absolute', left: 0, right: 0, bottom: 8, textAlign: 'center', fontFamily: SERIF, fontSize: 22, color: '#ffd56b'}}>
-        {appel === 'abonnement' ? '➕ abonne-toi ou 💬 « moi » = ta place dans la file' : '💬 « moi » dans le chat = ta place dans la file'} <i>•</i><i>•</i><i>•</i>
+      {/* pied du panneau : appels à l'action en rotation (ils ne cachent plus la scène) */}
+      <div data-testid="ticker" style={{position: 'absolute', left: 0, right: 0, bottom: 8, textAlign: 'center', fontFamily: SERIF, fontSize: 22, color: '#ffd56b', overflow: 'hidden', height: 30,
+        whiteSpace: 'nowrap'}}>
+        <div style={{transform: `translateY(${message ? (message.k < 0.06 ? (1 - message.k / 0.06) * 26 : message.k > 0.94 ? -((message.k - 0.94) / 0.06) * 26 : 0) : 0}px)`,
+          opacity: message ? Math.min(1, message.k / 0.06, (1 - message.k) / 0.06) : 1}}>
+          {message?.texte ?? (appel === 'abonnement' ? '➕ abonne-toi ou 💬 « moi » = ta place dans la file' : '💬 « moi » dans le chat = ta place dans la file')}
+        </div>
       </div>
     </div>
   );
@@ -189,10 +194,10 @@ export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number;
 };
 
 // ------------------------------------------------------------------ bulle du peintre
-export const Bulle: React.FC<{texte: string | null; x: number; y: number; age: number}> = ({texte, x, y, age}) => !texte ? null : (
-  <div data-testid="bulle" style={{position: 'absolute', left: x, top: y, zIndex: 20, transform: `scale(${backOut(age * 4)})`, transformOrigin: '10% 100%', background: '#fffdf6', color: '#1d1832',
-    fontFamily: FONT, fontSize: 26, padding: '10px 18px', borderRadius: 22, border: '3px solid #1d1832', boxShadow: '0 6px 0 rgba(4,6,22,0.4)', width: 'max-content', maxWidth: 540, lineHeight: 1.2}}>
+export const Bulle: React.FC<{texte: string | null; x: number; y: number; age: number; maxW?: number; queue?: number}> = ({texte, x, y, age, maxW = 540, queue = 26}) => !texte ? null : (
+  <div data-testid="bulle" style={{position: 'absolute', left: x, bottom: 1920 - y, zIndex: 20, transform: `scale(${backOut(age * 4)})`, transformOrigin: `${queue + 12}px 100%`, background: '#fffdf6', color: '#1d1832',
+    fontFamily: FONT, fontSize: 26, padding: '10px 18px', borderRadius: 22, border: '3px solid #1d1832', boxShadow: '0 6px 0 rgba(4,6,22,0.4)', width: 'max-content', maxWidth: maxW, lineHeight: 1.2}}>
     {texte}
-    <div style={{position: 'absolute', left: 26, bottom: -18, width: 0, height: 0, borderLeft: '12px solid transparent', borderRight: '12px solid transparent', borderTop: '18px solid #1d1832'}} />
+    <div style={{position: 'absolute', left: queue, bottom: -18, width: 0, height: 0, borderLeft: '12px solid transparent', borderRight: '12px solid transparent', borderTop: '18px solid #1d1832'}} />
   </div>
 );

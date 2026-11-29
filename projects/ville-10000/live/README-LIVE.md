@@ -1,9 +1,25 @@
 # Live « Le peintre de Londres » — mode d'emploi
 
-**Mouvements du peintre (refaits)** : un seul squelette lissé par des ressorts : plus de sauts quand il change
-d'action, le pinceau balaie la toile en zigzag là où la peinture apparaît, la main tapote la toile et le poignet
-tourne. Mesuré à chaque image : avant, 421 sauts de plus de 60 px en 20 s (jusqu'à 928 px) ; maintenant 40 px par image au
-maximum, aucun saut (test automatique).
+**Version finale (refonte)** :
+- **Le Gentleman de Londres** : haut-de-forme, monocle à chaînette dorée, moustache en guidon, redingote, gilet bordeaux
+  à boutons d'or, guêtres, gants blancs, **pinceau laqué noir à viroles dorées**. Il **marche vraiment** (jambes
+  articulées, pas calés sur la distance, pieds qui ne glissent pas), fait les cent pas quand il attend, fait un
+  moulinet de pinceau avant de peindre, recule pour admirer, **soulève son chapeau** pour saluer. Pendant qu'il peint :
+  **traînée de peinture et paillettes dorées** derrière le pinceau, main qui tapote, poignet qui tourne. Mouvement lissé
+  par des ressorts (test automatique : aucun saut du pinceau).
+- **Trois scènes** : Londres la nuit → coucher de soleil sur Tower Bridge → Londres sous la neige (sapin, neige qui
+  tombe). **À chaque objectif de likes**, rideau de théâtre en velours rouge, « NOUVELLE SCÈNE », feu d'artifice, et
+  la musique change. La barre de likes annonce la prochaine scène.
+- **« rejoint la file »** : un **portrait encadré d'or** descend au bout d'un cordon, se balance, montre la photo
+  (peinte dès qu'elle est prête), le pseudo, un ruban de velours et un **sceau de cire « n° »**, puis s'envole vers sa
+  place dans la file.
+- **Sons originaux** (`tools/sfx_atelier.py`, libres de droits) : pinceau sur la toile, tapotements, pas sur les pavés,
+  harpe, cadre en bois, rideau, reflet du monocle, applaudissements. **Musique de fond** (`tools/musique_atelier.py`) :
+  une valse feutrée originale par scène (célesta, harpe, pizzicati, cordes ; clarinette au coucher de soleil ;
+  grelots et glockenspiel sous la neige), boucle continue, volume discret (−18 LUFS, baissée encore pendant que le
+  gentleman parle). Analysés par mesure (tonalité, tempo, loudness, raccord de boucle) : je ne peux pas les écouter.
+- Plus clair : les messages d'appel tournent dans le pied du panneau de la file (plus rien ne cache le personnage) ;
+  la bulle du gentleman est au-dessus de sa tête.
 
 **Le principe** : les spectateurs écrivent **« moi »** (ou « me ») dans le chat, et les **nouveaux abonnés** du live
 entrent aussi dans la file d'attente. Quand vient son tour, le peintre (devant Big Ben) **peint sa photo de profil** sur
