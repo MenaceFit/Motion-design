@@ -2,6 +2,10 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/archivo-black/400.css';
 import {LiveApp} from './LiveApp';
+import {LondresApp} from './londres/LondresApp';
+
+// décor : Londres (défaut, illustration 2D animée) ou ?decor=ville (la Grande Place en 3D)
+const DECOR = new URLSearchParams(location.search).get('decor') === 'ville' ? 'ville' : 'londres';
 
 // La scène fait toujours 1080×1920 (format live vertical 9:16). Dans une fenêtre d'une autre taille, elle est réduite
 // et CENTRÉE, avec des bandes noires autour : le cadre 9:16 est toujours entier et facile à capturer.
@@ -54,4 +58,4 @@ addEventListener('mousemove', wake); wake();
 Promise.all([
   document.fonts.load('100px "Archivo Black"', 'AÉ0'),
   document.fonts.load('100px "Noto Color Emoji"', '🎨').catch(() => null),
-]).finally(() => createRoot(root).render(<LiveApp />));
+]).finally(() => createRoot(root).render(DECOR === 'ville' ? <LiveApp /> : <LondresApp />));

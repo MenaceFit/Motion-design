@@ -33,9 +33,13 @@ export function giftCompleted(d) {
   return {done: ended, count: Math.max(1, Number(d?.repeatCount) || 1)};
 }
 
-/** Commande de chat « !moi [métier] [couleur] » (tolère espaces, majuscules, point d'exclamation pleine chasse). */
+/**
+ * Commentaire qui donne une place dans la file : « moi », « me », « !moi », « moiii », « mee », « Moi ! », suivi
+ * éventuellement d'un métier ou d'une couleur (« moi DJ violet »). Le mot doit OUVRIR le message et être entier :
+ * « merci », « meme », « trop bien !moi » ne comptent pas. Tolère majuscules, espaces, « ！ » pleine chasse.
+ */
 export function parseChatCommand(text) {
   const t = String(text ?? '').normalize('NFKC').trim();
-  const m = t.match(/^!\s*moi\b(.*)$/i);
+  const m = t.match(/^!?\s*(?:m+o+i+|m+e+)(?![\p{L}\p{N}])[\s!.?,]*(.*)$/iu);
   return m ? {cmd: 'moi', texte: m[1].trim().slice(0, 80)} : null;
 }

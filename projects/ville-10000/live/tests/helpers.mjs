@@ -27,7 +27,7 @@ let nextPort = 18800 + Math.floor(Math.random() * 500);
 export async function startServer(args = [], {env = {}, registry} = {}) {
   const port = nextPort++;
   const reg = registry ?? path.join(ROOT, `out/live-test/run-${process.pid}-${port}/residents.json`);
-  const proc = fork(path.join(ROOT, 'live/server.mjs'), ['--test-mode', '--port', String(port), '--registry', path.relative(ROOT, reg), ...args],
+  const proc = fork(path.join(ROOT, 'live/server.mjs'), ['--test-mode', '--port', String(port), '--registry', path.relative(ROOT, reg), '--cle', TEST_CLE, ...args],
     {cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: {...process.env, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ...env}});
   const logs = [];
   proc.stdout.on('data', (d) => logs.push(...String(d).split('\n').filter(Boolean)));
@@ -47,9 +47,10 @@ export async function startServer(args = [], {env = {}, registry} = {}) {
   };
 }
 
-/** Client WebSocket qui mémorise tous les messages. */
-export async function wsClient(url) {
-  const ws = new WebSocket(url.replace('http', 'ws') + '/ws');
+/** Client WebSocket qui mémorise tous les messages. Par défaut avec la clé de régie des tests (cle: null : sans clé). */
+export const TEST_CLE = 'cle-de-test-0123';
+export async function wsClient(url, {cle = TEST_CLE, headers} = {}) {
+  const ws = new WebSocket(url.replace('http', 'ws') + '/ws' + (cle ? `?cle=${encodeURIComponent(cle)}` : ''), headers ? {headers} : undefined);
   const msgs = [];
   ws.on('message', (b) => msgs.push(JSON.parse(String(b))));
   await new Promise((r, j) => {ws.on('open', r); ws.on('error', j);});

@@ -276,3 +276,15 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   de polaroïds (10 derniers, en mémoire ; jamais ceux effacés par la panique) ; haut de l'écran recomposé.
 - Qualité : la régie affiche la taille réelle du cadre capturé (« capture floue » sous ~1000 px) ; guide OBS 1080×1920
   (clé de diffusion ou caméra virtuelle), écran en portrait. 103 tests.
+
+## 2026-11-29 (6) — Live : « Le peintre de Londres » (décor 2D animé), règles TikTok, lien https pour LIVE Studio
+- Nouvelle référence (ref10, live « commente et je peins ton portrait » à Paris) : composition et mécaniques reprises en
+  version Londres, rien de son décor/personnage/texte. Décor 2D original animé (Big Ben à l'heure réelle, grande roue,
+  bus, Tamise, étoiles, guirlande), peintre animé en cinématique inverse, toile WebGL (peinture en étapes), enseigne et
+  textes animés, file d'attente à médaillons, galerie de cadres dorés, objectif de likes → feu d'artifice + cloche.
+  20–33 img/s en rendu logiciel (3D : 1–4). L'ancienne Grande Place 3D reste disponible (`?decor=ville`).
+- Règles TikTok (extraits officiels) : appel par commentaire « moi » (réglage `appel`), aucun passe-droit contre des
+  cadeaux, Claude écarte les photos de jeunes enfants, guide « ce que tu dois faire » (présence, caméra).
+- Lien https pour la source « Lien » de LIVE Studio (tunnel Cloudflare gratuit, lanceur choix 3), régie protégée par
+  une clé, scène seule accessible par le lien. Vrai tunnel non lançable depuis l'atelier (refus de sécurité) : testé
+  avec un faux cloudflared. 113 tests.

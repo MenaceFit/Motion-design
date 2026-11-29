@@ -6,6 +6,7 @@
 //           --rythme normal|soutenu|rush|test  --test-mode (tests automatiques : rejeu de trames TikTok, registre out/live-test/)
 // Scène : http://localhost:8787/   Régie : /control   Santé : /health
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -47,8 +48,19 @@ const graffeurMode = claude ? `Claude (${MODEL})` : 'local (sans clé API)';
 
 // ------------------------------------------------------------------ journal
 const S = {mode: SIM ? 'simulation' : TEST ? 'test' : TIKTOK_USER && !flag('no-tiktok') ? `TikTok @${TIKTOK_USER}` : 'manuel', connected: SIM || TEST,
-  likes: 0, gifts: 0, log: [], started: Date.now(), lastActivity: null};
-const session = new LiveSession({objectif: CFG.settings.objectif, palier: CFG.settings.palier});
+  likes: 0, gifts: 0, log: [], started: Date.now(), lastActivity: null, lien: null};
+// lien https du tunnel (donné par le lanceur) : affiché dans la régie, à coller dans LIVE Studio (source « Lien »)
+process.on('message', (m) => {if (m && typeof m.lien === 'string' && /^https:\/\/[a-z0-9.-]+$/i.test(m.lien)) {S.lien = m.lien; log(`🔗 lien pour LIVE Studio (source « Lien ») : ${S.lien}`);}});
+const session = new LiveSession({objectif: CFG.settings.objectif, palier: CFG.settings.palier, objectifLikes: CFG.settings.objectifLikes});
+// Clé de la régie : seules les connexions qui la présentent (régie ouverte par le lanceur) peuvent piloter le live.
+// Indispensable dès que la scène est accessible par un lien public (tunnel https pour LIVE Studio).
+const CLE = arg('cle', process.env.REGIE_CLE || crypto.randomBytes(9).toString('base64url'));
+/** Requête arrivée par un tunnel public (Cloudflare…) : scène seulement, jamais la régie ni les commandes. */
+// Locale = localhost, 127.0.0.1, ::1, une adresse IP du réseau de la maison, ou un nom en .local (régie sur téléphone).
+const localHost = (h = '') => {const host = h.replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  return host === 'localhost' || host === '::1' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.endsWith('.local') || host === '';};
+const isPublic = (req) => !!(req.headers['cf-connecting-ip'] || req.headers['cf-ray'] || req.headers['x-forwarded-for'] || req.headers['x-forwarded-host'])
+  || !localHost(req.headers.host);
 const log = (msg) => {S.log.push(`${new Date().toLocaleTimeString('fr-FR')} ${msg}`); if (S.log.length > 200) S.log.splice(0, S.log.length - 200); console.log(msg);};
 process.on('uncaughtException', (e) => {log(`⚠ erreur inattendue : ${e?.stack ?? e}`); try {registry.flush();} catch {}});
 process.on('unhandledRejection', (e) => log(`⚠ promesse rejetée : ${e?.stack ?? e}`));
@@ -64,7 +76,7 @@ const gallery = new Map();            // n -> PNG, du plus ancien au plus récen
 const lag = monitorEventLoopDelay({resolution: 20}); lag.enable();
 const clients = new Set();
 const send = (ws, m) => {if (ws.readyState === 1) ws.send(JSON.stringify(m));};
-const broadcast = (m) => {const s = JSON.stringify(m); for (const c of clients) if (c.readyState === 1) c.send(s);};
+const broadcast = (m, only = null) => {const s = JSON.stringify(m); for (const c of clients) if (c.readyState === 1 && (!only || only(c))) c.send(s);};
 
 const queue = new LiveQueue({rythme: RYTHME, onEvent: (type, d) => onQueue(type, d)});
 const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseudo, look: it.look ?? null, metier: it.metier ?? null, couleur: it.couleur ?? null,
@@ -72,8 +84,9 @@ const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseu
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
-    total: registry.size, goal: GOAL, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(),
-    queue: q.waiting.map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})),
+    total: registry.size, goal: GOAL, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
+    // les 60 premiers suffisent à l'écran et à la régie (un état léger, même avec 1 000 personnes en attente)
+    queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})), queueTotal: q.waiting.length,
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
     recent: q.recent.map((r) => itemOut(r, {galerie: true}))};
 }
@@ -182,7 +195,11 @@ const handlers = {
     return r;
   },
   chatCommand: (u, cmd) => (cmd.cmd === 'moi' ? enter({...u, texte: cmd.texte, via: 'chat'}) : null),
-  like: (n) => {S.likes += n; likeAcc += n;},
+  like: (n) => {
+    S.likes += n; likeAcc += n;
+    const g = session.like(n);
+    if (g) {log(`❤️ OBJECTIF DE LIKES ATTEINT : ${g.likes} likes ! Feu d'artifice. Prochain : ${g.prochain}`); broadcast({type: 'likes-objectif', ...g});}
+  },
   gift: (pseudo, count) => {S.gifts += count; broadcast({type: 'gift', pseudo, count});},
   status: (ok, msg) => {S.connected = ok; log(msg); pushState();},
   error: (msg) => log(`⚠ ${msg}`),
@@ -203,6 +220,7 @@ function command(m) {
     case 'skip': queue.skip(); break;
     case 'erase': if (queue.eraseNow()) {if (queue.current) gallery.delete(queue.current.item.n); log('🧽 effacement immédiat demandé par la régie (pas sur la corde)');} break;
     case 'objectif': if (session.setObjectif(m.value)) log(`🎯 objectif du live : ${session.objectif} abonnés`); break;
+    case 'objectifLikes': if (session.setObjectifLikes(m.value)) log(`❤️ objectif de likes : ${session.likesObjectif}`); break;
     case 'ban': {
       const r = registry.find((x) => x.n === Number(m.n));
       if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); gallery.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
@@ -226,6 +244,8 @@ const json = (res, code, o) => {res.writeHead(code, {'content-type': 'applicatio
 const server = http.createServer(async (req, res) => {
   let url;
   try {url = decodeURIComponent(new URL(req.url, 'http://x').pathname);} catch {res.writeHead(400); return res.end();}
+  // tunnel public : la scène et ses fichiers seulement
+  if (isPublic(req) && (url === '/health' || url === '/control' || url.startsWith('/test/'))) {res.writeHead(403, {'content-type': 'text/plain; charset=utf-8'}); return res.end('réservé à ton ordinateur');}
   if (url === '/health') {
     const q = queue.snapshot();
     return json(res, 200, {ok: true, pid: process.pid, mode: S.mode, connected: S.connected, graffeur: graffeurMode, enFile: q.waiting.length, enCours: q.current?.item.n ?? null,
@@ -235,9 +255,10 @@ const server = http.createServer(async (req, res) => {
   }
   const pm = url.match(/^\/portrait\/(\d+)\.png$/);
   if (pm) {
-    // servis : le portrait en cours, les 2 suivants (préchargement) et les 10 de la corde ; rien d'autre, rien sur disque
+    // servis : le portrait en cours, la file (médaillons du panneau « file d'attente ») et les 10 de la galerie ;
+    // rien d'autre, rien sur disque
     const n = Number(pm[1]);
-    const allowed = queue.current?.item.n === n || queue.waiting.slice(0, 2).some((w) => w.n === n);
+    const allowed = queue.current?.item.n === n || queue.waiting.slice(0, 60).some((w) => w.n === n);
     const png = allowed ? portraits.get(n) : gallery.get(n);
     if (!png) {res.writeHead(404, {'cache-control': 'no-store'}); return res.end();}
     res.writeHead(200, {'content-type': 'image/png', 'cache-control': 'no-store'});
@@ -269,16 +290,20 @@ function onListenError(e) {
 server.on('error', onListenError);
 const wss = new WebSocketServer({server, path: '/ws', maxPayload: 64 * 1024});
 wss.on('error', onListenError);
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  let cle = null;
+  try {cle = new URL(req.url, 'http://x').searchParams.get('cle');} catch {}
+  ws.admin = !isPublic(req) && cle !== null && cle.length === CLE.length && crypto.timingSafeEqual(Buffer.from(cle), Buffer.from(CLE));
   clients.add(ws);
   send(ws, publicState());
   const q = queue.snapshot();
   if (q.current) send(ws, {type: 'paint', item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, elapsed: q.current.elapsed});
-  send(ws, {type: 'log', lines: S.log.slice(-60)});
+  if (ws.admin) send(ws, {type: 'log', lines: S.log.slice(-60), lien: S.lien}); // journal : régie seulement (jamais par le tunnel)
   ws.on('message', (buf) => {
     let m;
     try {m = JSON.parse(String(buf));} catch (e) {return log(`⚠ commande illisible : ${e?.message}`);}
     if (m?.cmd === 'ecran') return void (ws.ecran = ecranReport(m));   // la scène indique sa fluidité réelle
+    if (!ws.admin) {if (!ws.warned) {ws.warned = true; log('⚠ commande refusée : régie sans clé (ouvre la régie depuis le lanceur)');} return send(ws, {type: 'toast-regie', text: 'Commande refusée : ouvre la régie depuis le lanceur (adresse avec ?cle=…)'});}
     try {command(m);} catch (e) {log(`⚠ commande : ${e?.message ?? e}`);}
   });
   ws.on('close', () => clients.delete(ws));
@@ -303,7 +328,7 @@ setInterval(() => {
     log(`⚠ écran lent : ${slow.map((x) => `${x.fps} img/s (${x.qualite})`).join(', ')} — active l'accélération matérielle (OBS) ou ferme les programmes lourds`);
   }
   broadcast({type: 'log', lines: S.log.slice(-30), sante: {lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6),
-    ecrans: clients.size, portraits: portraits.size, affichage: e, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null}});
+    ecrans: clients.size, portraits: portraits.size, affichage: e, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null}, lien: S.lien}, (c) => c.admin);
 }, 2000);
 setInterval(() => pushState(), 1000); // re-synchronisation régulière des horloges des écrans
 
@@ -333,6 +358,6 @@ process.on('SIGHUP', shutdown); // fenêtre du terminal fermée (Windows : bouto
 if (process.platform === 'win32') process.on('SIGBREAK', shutdown);
 server.listen(PORT, HOST, () => {
   log(`La Grande Place — ${S.mode} — graffeur : ${graffeurMode} — objectif du live : ${session.objectif} abonnés`);
-  log(`Scène : http://localhost:${PORT}/   Régie : http://localhost:${PORT}/control   Registre : ${path.relative(ROOT, REGISTRY)}`);
-  if (process.send) process.send({ready: true, port: PORT});
+  log(`Scène : http://localhost:${PORT}/   Régie : http://localhost:${PORT}/control?cle=${CLE}   Registre : ${path.relative(ROOT, REGISTRY)}`);
+  if (process.send) process.send({ready: true, port: PORT, cle: CLE});
 });

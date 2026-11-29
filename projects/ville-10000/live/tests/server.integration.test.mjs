@@ -45,7 +45,7 @@ test('parcours nominal : abonnements + !moi -> tous peints dans l’ordre, regis
   } finally {c.close(); await srv.stop();}
 });
 
-test('portrait servi uniquement pendant sa peinture (et pour les 2 suivants), jamais archivé', async () => {
+test('portraits servis seulement pour la peinture en cours, la file affichée et la galerie ; jamais archivés', async () => {
   const srv = await srv0(['--rythme', 'normal']);
   try {
     await srv.frame(F.frame(F.follow(user(1, {avatar: av.url('/ok/selfie.jpg')})), F.follow(user(2, {avatar: av.url('/ok/chat.webp')})),
@@ -56,7 +56,7 @@ test('portrait servi uniquement pendant sa peinture (et pour les 2 suivants), ja
     assert.equal(r1.status, 200); assert.equal(r1.headers.get('cache-control'), 'no-store');
     const m = await sharp(Buffer.from(await r1.arrayBuffer())).metadata();
     assert.deepEqual([m.format, m.width, m.height], ['png', 1024, 512], 'atlas : couleurs + couches');
-    assert.equal((await fetch(`${srv.url}/portrait/4.png`)).status, 404, 'le 4e de la file n’est pas exposé');
+    await waitFor(async () => (await fetch(`${srv.url}/portrait/4.png`)).status === 200, {what: 'médaillon du 4e (panneau de la file)'});
     assert.equal((await fetch(`${srv.url}/portrait/99.png`)).status, 404);
     // une fois peint, il est accroché sur la corde : toujours servi (en mémoire), avec l'adresse dans « recent »
     const c = await wsClient(srv.url); c.send({cmd: 'skip'}); await sleep(300);
@@ -266,6 +266,45 @@ test('port déjà utilisé : message clair en français et arrêt (code 2), sans
     assert.match(err, /port \d+ est déjà utilisé/);
     assert.equal((await srv.health()).ok, true, 'le premier serveur continue');
   } finally {await srv.stop();}
+});
+
+test('régie protégée : sans clé ou via un tunnel public, aucune commande ; scène servie mais pas la régie ni la santé', async () => {
+  const srv = await srv0(['--rythme', 'normal']);
+  const sansCle = await wsClient(srv.url, {cle: null});
+  const mauvaise = await wsClient(srv.url, {cle: 'pas-la-bonne-cle'});
+  const tunnel = await wsClient(srv.url, {headers: {'cf-connecting-ip': '203.0.113.9'}}); // bonne clé, mais arrivée par le tunnel
+  const regie = await wsClient(srv.url);
+  try {
+    await srv.frame(F.frame(F.follow(user(61)), F.follow(user(62))));
+    await waitFor(async () => (await srv.health()).phase === 'peinture', {what: 'peinture'});
+    for (const c of [sansCle, mauvaise, tunnel]) c.send({cmd: 'pause'});
+    await sleep(400);
+    assert.equal((await srv.health()).phase, 'peinture', 'pause refusée sans la clé');
+    assert.ok(sansCle.of('toast-regie').length >= 1, 'la régie sans clé est prévenue');
+    regie.send({cmd: 'pause'});
+    await waitFor(() => regie.last('state')?.paused === true, {what: 'pause avec la clé'});
+    const pub = {'cf-connecting-ip': '203.0.113.9', 'cf-ray': 'abc'};
+    assert.equal((await fetch(`${srv.url}/control`, {headers: pub})).status, 403);
+    assert.equal((await fetch(`${srv.url}/health`, {headers: pub})).status, 403);
+    assert.equal((await fetch(`${srv.url}/`, {headers: pub})).status, 200, 'la scène reste servie');
+    assert.ok(!(await (await fetch(`${srv.url}/health`)).text()).includes('cle-de-test'), 'la clé n’apparaît jamais dans /health');
+  } finally {for (const c of [sansCle, mauvaise, tunnel, regie]) c.close(); await srv.stop();}
+});
+
+test('objectif de likes : la barre avance, feu d’artifice une fois atteint, réglable depuis la régie', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  const c = await wsClient(srv.url);
+  try {
+    c.send({cmd: 'objectifLikes', value: 50});
+    await waitFor(() => c.last('state')?.session?.likesObjectif === 50, {what: 'objectif de likes 50'});
+    const fan = user(70);
+    await srv.frame(F.frame(F.like(fan, 30)));
+    await waitFor(() => c.last('state')?.session?.likes === 30, {timeout: 5000, what: '30 likes'});
+    assert.equal(c.of('likes-objectif').length, 0);
+    await srv.frame(F.frame(F.like(fan, 25)));
+    await waitFor(() => c.of('likes-objectif').length === 1, {timeout: 5000, what: 'feu d’artifice'});
+    assert.deepEqual(c.of('likes-objectif')[0], {type: 'likes-objectif', atteint: 50, prochain: 100, likes: 55});
+  } finally {c.close(); await srv.stop();}
 });
 
 async function srv0(args, opts) {return startServer(args, opts);}

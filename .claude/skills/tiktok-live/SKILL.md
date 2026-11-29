@@ -1,6 +1,6 @@
 ---
 name: tiktok-live
-description: Live TikTok interactif « La Grande Place » — chaque nouvel abonné rejoint une file, le graffeur (robot) peint sa photo de profil en pochoir sur un mur, la laisse admirer, l'efface et passe au suivant ; objectif d'abonnés par live, lanceurs double-clic Windows/Mac/Linux, diagnostic de machine, qualité d'image automatique, régie web, répétition simulée, Claude en modération des photos, suite de tests complète, zip livrable. À utiliser pour lancer, modifier, tester, empaqueter ou dépanner un live interactif, ou pour brancher d'autres événements de live.
+description: Live TikTok interactif « Le peintre de Londres » (2D, défaut) / « La Grande Place » (3D, ?decor=ville) — chaque nouvel abonné rejoint une file, le graffeur (robot) peint sa photo de profil en pochoir sur un mur, la laisse admirer, l'efface et passe au suivant ; objectif d'abonnés par live, lanceurs double-clic Windows/Mac/Linux, diagnostic de machine, qualité d'image automatique, régie web, répétition simulée, Claude en modération des photos, suite de tests complète, zip livrable. À utiliser pour lancer, modifier, tester, empaqueter ou dépanner un live interactif, ou pour brancher d'autres événements de live.
 ---
 
 # tiktok-live — La Grande Place
@@ -43,7 +43,34 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 | `server.mjs` | file de préparation FIFO ×3, portraits **en mémoire** servis seulement pour l'item en cours et les 2 suivants (`no-store`), `/health`, `/test/frame` (mode test uniquement), reprise de la file au démarrage, 127.0.0.1 par défaut |
 | `scene/` | Vite + r3f ; **qualité** haute/moyenne/basse (dpr 1/0,8/0,6, ombres 2048/1024/0, AA) recréée par `key` sur le Canvas, auto : < 20 img/s pendant 4 s → un cran plus bas (OBS en 25 img/s ne doit rien déclencher), jamais de remontée ; la scène envoie `{cmd:'ecran', fps, qualite}` toutes les 2 s ; HUD : barre « objectif du live » + bandeau de célébration ; `Mural.tsx` (mur de briques, shader de peinture en zigzag + brouillard de bombe + buff avec coulures, tag), robot sur nacelle ciseaux qui vise le front de peinture, file de fantômes, HUD |
 
+## Décor de Londres (`live/scene/londres/`, défaut)
+| Fichier | Rôle |
+|---|---|
+| `LondresApp.tsx` | même contrat que la scène 3D (`useLive`, `useDemo`, `phaseOf`, `window.__live` + `decor`, `peintre`, `feux`) ; mise en page dans `Panneaux.ZONE` |
+| `Decor.tsx` + `londres.css` | SVG original : ciel, étoiles, lune, nuages, **Big Ben à l'heure réelle** (redessiné 1×/s, `React.memo`), Parlement, grande roue, pont, bus/taxi/péniche, Tamise, guirlande, oiseaux ; boucles en CSS (GPU) |
+| `Peintre.tsx` | personnage original ; bras droit en cinématique inverse : `ik` (bout du pinceau → toile, coude vers le bas) pour peindre/montrer, `ikMain` (main + angle du pinceau) pour les poses proches ; corps penché pris en compte |
+| `Toile.tsx` | WebGL 1 brut : même shader en étapes que le mur 3D (+ chemin simple pour monogramme/invitation), sortie sRGB prémultipliée ; `brushUV` |
+| `Panneaux.tsx` | enseigne (lettres qui ondulent + éclat lettre par lettre), barre de likes, file (médaillons numérotés), galerie (cadres dorés, envol), plaque, bulle |
+| `Feux.tsx` | particules canvas 2D additives, pas de temps réel (indépendant des img/s), boucle active seulement pendant un tir |
+Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau testée (toujours sur la toile).
+
+## Conformité TikTok (règles de monétisation des lives, extraits)
+« offrir des likes, abonnements ou cadeaux en échange d'engagement » sanctionné ; contenu « passif, répétitif, sans
+personne derrière » non monétisé ; vidéo en boucle présentée comme du direct exclue → appel par commentaire « moi »
+(`parseChatCommand` : moi/me/moiii en début de message), réglage `appel`, cadeaux = effets seulement, présence de
+l'hôte recommandée (caméra), Claude refuse les photos montrant clairement un jeune enfant.
+
+## Lien https pour LIVE Studio (`core/tunnel.mjs`)
+cloudflared (quick tunnel trycloudflare, sans compte) : cherché (`CLOUDFLARED_BIN`, `out/outils`, PATH) ou téléchargé
+(GitHub releases, place vérifiée, .tgz Mac décompressé) ; URL lue dans la sortie, copiée, envoyée au serveur par IPC →
+régie. **Sécurité** : `isPublic(req)` (en-têtes Cloudflare/forwarded ou hôte non local) → scène seulement ; commandes WS
+réservées aux connexions avec la clé `?cle=` (générée par le lanceur, `--cle`), jamais par le tunnel ; journal/lien
+envoyés aux seules régies avec clé. Tests avec un faux cloudflared (le vrai tunnel n'est pas lançable dans l'atelier).
+
 ## Leçons (toutes issues des tests)
+- `background-clip: text` + lettres animées (transform) = texte invisible : colorer les lettres et animer leur éclat.
+- Cinématique inverse avec un pinceau long : pour une cible proche, viser la MAIN, pas le bout du pinceau.
+- `z-index` d'un élément suffit à le faire passer devant des éléments ajoutés après lui (bulle derrière les cadres).
 - **GLSL** : `smoothstep` exige des bornes croissantes (inversées = indéfini → le portrait s'affichait d'un coup sous SwiftShader).
 - **r3f = second moteur React** : ne jamais `dispose()` une texture dans un effet du composant parent : la scène peut encore la
   référencer pendant un rendu → elle est renvoyée au GPU puis orpheline (fuite). Libération différée (1,5 s) + caches LRU bornés

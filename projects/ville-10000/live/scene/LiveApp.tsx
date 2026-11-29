@@ -26,17 +26,18 @@ export const FPS = 30;
 export type Look = {tenue: string; accent: string; cheveux: string; accessoires: string[]; metier: string | null; compagnon: string};
 export type Item = {n: number; pseudo: string; look: Look | null; metier?: string | null; couleur?: string | null; portrait: string | null; secours: string | null; status?: string; retire?: boolean};
 export type Timings = {approche: number; peinture: number; pose: number; effacement: number};
-export type Session = {abonnes: number; objectif: number; base: number; atteints: number; peints: number; spectateurs: number | null};
+export type Session = {abonnes: number; objectif: number; base: number; atteints: number; peints: number; spectateurs: number | null;
+  likes?: number; likesObjectif?: number; likesBase?: number; likesAtteints?: number};
 export type LiveState = {mode: string; connected: boolean; paused: boolean; graffeur: string; total: number; goal: number; liveFollows: number;
-  session?: Session; queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
+  session?: Session; appel?: 'commentaire' | 'abonnement'; queueTotal?: number; queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
 export type Paint = {item: Item; timings: Timings; rythme: string; t0: number; frozenEl: number | null}; // frozenEl : temps écoulé figé (pause)
-export type Fx = {kind: 'likes' | 'gift' | 'toast' | 'objectif'; at: number; count?: number; text?: string; pseudo?: string; atteint?: number; prochain?: number};
+export type Fx = {kind: 'likes' | 'gift' | 'toast' | 'objectif' | 'likes-objectif'; at: number; count?: number; text?: string; pseudo?: string; atteint?: number; prochain?: number};
 export const PHASES = ['approche', 'peinture', 'pose', 'effacement'] as const;
 
 // ------------------------------------------------------------------ horloge
 const T0 = performance.now();
 export const nowFrame = () => Math.floor(((performance.now() - T0) / 1000) * FPS);
-function useClock() {
+export function useClock() {
   const [f, setF] = useState(nowFrame());
   useEffect(() => {
     let id = 0;
@@ -50,7 +51,7 @@ function useClock() {
 /** Images par seconde réellement affichées (mesurées sur 1 s glissante). */
 const fpsSamples: number[] = [];
 (function loop(t: number) {fpsSamples.push(t); while (fpsSamples.length && t - fpsSamples[0] > 1000) fpsSamples.shift(); requestAnimationFrame(loop);})(performance.now());
-const currentFps = () => fpsSamples.length;
+export const currentFps = () => fpsSamples.length;
 
 // ------------------------------------------------------------------ qualité d'affichage
 // ?qualite=haute|moyenne|basse, ou auto (défaut) : démarre en haute et baisse d'un cran si l'écran reste sous 20 img/s
@@ -96,7 +97,7 @@ export function phaseOf(p: Paint | null, nowMs = performance.now()) {
 }
 
 // ------------------------------------------------------------------ connexion
-function useLive() {
+export function useLive() {
   const [state, setState] = useState<LiveState | null>(null);
   const [paint, setPaint] = useState<Paint | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
@@ -133,10 +134,11 @@ function useLive() {
             if (changed) setP({...p, item: m.current.item, timings: m.current.timings, t0, frozenEl});
           }
         }
-        if (m.type === 'likes' || m.type === 'gift' || m.type === 'toast' || m.type === 'objectif') {
+        if (m.type === 'likes' || m.type === 'gift' || m.type === 'toast' || m.type === 'objectif' || m.type === 'likes-objectif') {
           setFx((l) => [...l.filter((x) => nowFrame() - x.at < 200), {kind: m.type, at: nowFrame(), ...m}]);
           if (m.type === 'gift') sound.play('shimmer', 0.7);
           if (m.type === 'objectif') {sound.play('chime', 1); setTimeout(() => sound.play('shimmer', 0.9), 180); setTimeout(() => sound.play('boing', 0.7), 420);}
+          if (m.type === 'likes-objectif') {sound.bell?.(); setTimeout(() => sound.play('shimmer', 0.9), 400);}
         }
       };
       ws.onclose = () => {setOnline(false); if (!closed) setTimeout(connect, 1200);};
@@ -191,7 +193,7 @@ export const DEMO = new URLSearchParams(location.search).get('demo') !== '0';
 const DEMO_ITEM: Item = {n: 0, pseudo: '', look: null, portrait: null, secours: null};
 const DEMO_T: Timings = {approche: 0.001, peinture: 7, pose: 5, effacement: 2.2};
 const DEMO_GAP = 2.5; // secondes de mur vide avant chaque boucle
-function useDemo(enabled: boolean, nowMs: number): Paint | null {
+export function useDemo(enabled: boolean, nowMs: number): Paint | null {
   const since = useRef<number | null>(null);
   if (!DEMO || !enabled) {since.current = null; return null;}
   since.current ??= nowMs;

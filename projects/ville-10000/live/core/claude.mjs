@@ -7,7 +7,7 @@ import {METIERS} from '../../shared/metiers.mjs';
 
 export const DEFAULT_MODEL = 'claude-opus-5-5';
 export const Apparence = z.object({
-  photo_ok: z.boolean().describe('false si la photo est sexuelle, violente, haineuse, choquante, ou montre un document/numéro privé'),
+  photo_ok: z.boolean().describe('false si la photo est sexuelle, violente, haineuse, choquante, montre un document/numéro privé, ou montre de façon évidente un jeune enfant'),
   tenue: z.string().describe('couleur hex #rrggbb du haut, tirée des couleurs dominantes de la photo'),
   accent: z.string().describe('couleur hex #rrggbb secondaire (casquette, écharpe, casque)'),
   cheveux: z.enum(Object.keys(CHEVEUX)),
@@ -16,9 +16,10 @@ export const Apparence = z.object({
   compagnon: z.enum(['chat', 'chien', 'aucun']).describe('chat ou chien si la photo montre cet animal'),
 });
 export const SYSTEM = `Tu es le graffeur d'une ville low-poly diffusée en live TikTok. Pour chaque nouvel abonné, tu regardes sa photo de
-profil publique : (1) tu vérifies qu'elle peut être peinte en direct devant tout le monde (photo_ok), (2) tu choisis les
+profil publique : (1) tu vérifies qu'elle peut être peinte en direct devant tout le monde (photo_ok ; par prudence,
+photo_ok=false aussi si la photo montre clairement un jeune enfant), (2) tu choisis les
 paramètres de son petit personnage dans le vocabulaire proposé (couleurs, coiffure, accessoires, métier, compagnon).
-Tu ne déduis rien sur l'origine, la couleur de peau, l'âge ou le genre.`;
+Tu ne déduis rien sur l'origine, la couleur de peau ou le genre (l'âge sert seulement à écarter les photos de jeunes enfants).`;
 
 export const hasClaudeKey = (env = process.env) => !!(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN);
 

@@ -32,5 +32,9 @@ test('commande de chat !moi', () => {
   assert.equal(parseChatCommand('!moins cher'), null);
   assert.equal(parseChatCommand('salut !moi'), null);
   assert.equal(parseChatCommand(undefined), null);
+  // commentaire simple (comme dans les lives « commente et je peins ton portrait ») : moi, me, moiii, Mee, « Moi ! »
+  for (const ok of ['moi', 'Moi !', 'me', 'Mee', 'MOIII', 'moi.', 'me 🙋']) assert.equal(parseChatCommand(ok)?.cmd, 'moi', ok);
+  assert.deepEqual(parseChatCommand('moi DJ violet'), {cmd: 'moi', texte: 'DJ violet'});
+  for (const no of ['merci', 'meme', 'mes amis', 'moins', 'trop bien moi', 'hello me', 'mm', 'oui']) assert.equal(parseChatCommand(no), null, no);
   assert.equal(parseChatCommand('!moi ' + 'x'.repeat(500)).texte.length, 80);
 });

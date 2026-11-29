@@ -42,6 +42,7 @@
   <span class="pill" id="viewers" hidden>👀 <b id="nviewers">0</b> spectateurs</span>
   <span class="pill" id="ecran" title="Images par seconde mesurées par la scène elle-même (OBS ou navigateur)">Écran : aucun</span>
   <span class="pill" id="sante">…</span>
+  <span class="pill" id="lien" hidden title="À coller dans TikTok LIVE Studio : Ajouter une source → Lien">🔗 <b id="lienurl"></b> <button id="copier" style="padding:2px 8px">Copier</button></span>
   <button id="pause">⏸ Pause</button>
   <button id="skip">⏭ Passer</button>
   <button id="erase" class="panic" title="Efface immédiatement le portrait affiché (photo inappropriée)">🧽 Effacer maintenant</button>
@@ -60,6 +61,13 @@
       <button id="goalplus" title="Monter l'objectif">+5</button>
     </div>
     <div class="bar"><div id="goalbar" style="background:#ff4f8b"></div></div>
+    <div class="row" style="border:0;margin-top:8px">
+      <span class="big" id="likestxt" style="font-size:18px">❤️ —</span>
+      <span class="grow"></span>
+      <button id="likesminus" title="Baisser l'objectif de likes">÷2</button>
+      <button id="likesplus" title="Monter l'objectif de likes">×2</button>
+    </div>
+    <div class="bar"><div id="likesbar" style="background:linear-gradient(90deg,#ff4f8b,#ffc24a)"></div></div>
     <h2 style="margin-top:16px">File d'attente (<span id="qn">0</span>)</h2>
     <div id="queue"></div>
   </section>
@@ -78,8 +86,11 @@
   const statut = (q) => q.status !== 'pret' ? '<small>préparation…</small>' : q.portrait || q.hasPortrait ? '<small class="ok">📷 photo</small>' : `<small>🔤 monogramme${q.secours ? ' — ' + esc(q.secours) : ''}</small>`;
   const PH = {approche: 'arrive', peinture: '🎨 peinture', pose: '👋 bienvenue', effacement: '🧽 effacement'};
   let ws, last = null;
+  // clé de la régie (donnée par le lanceur dans l'adresse) : sans elle, la régie affiche tout mais ne pilote rien
+  const CLE = new URLSearchParams(location.search).get('cle');
+  if (!CLE) document.querySelector('header').insertAdjacentHTML('afterend', '<div style="background:#5a1f2a;color:#ffd6d6;padding:10px 16px">⚠ Régie en lecture seule : ouvre-la depuis le lanceur (adresse avec <b>?cle=…</b>, affichée dans la fenêtre noire).</div>');
   function connect() {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${CLE ? `?cle=${encodeURIComponent(CLE)}` : ''}`);
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
       if (m.type === 'state') {
@@ -93,14 +104,20 @@
           $('goaltxt').textContent = `${se.abonnes} / ${se.objectif} abonnés` + (se.atteints ? ` · ${se.atteints} objectif(s) atteint(s) 🎉` : '') + ` · ${se.peints} peint(s)`;
           $('goalbar').style.width = `${Math.min(100, Math.max(0, (se.abonnes - se.base) / Math.max(1, se.objectif - se.base) * 100))}%`;
           $('viewers').hidden = se.spectateurs === null; $('nviewers').textContent = se.spectateurs ?? 0;
+          if (se.likesObjectif) {
+            $('likestxt').textContent = `❤️ ${se.likes} / ${se.likesObjectif} likes → feu d'artifice` + (se.likesAtteints ? ` · ${se.likesAtteints} fois 🎆` : '');
+            $('likesbar').style.width = `${Math.min(100, Math.max(0, (se.likes - se.likesBase) / Math.max(1, se.likesObjectif - se.likesBase) * 100))}%`;
+          }
         }
         const c = m.current;
         $('current').innerHTML = c ? `N°${c.item.n} ${esc(c.item.pseudo)} <small>— ${PH[c.phase] ?? c.phase} · ${c.item.portrait ? '📷 photo' : '🔤 monogramme' + (c.item.secours ? ' (' + esc(c.item.secours) + ')' : '')}</small>` : '— <small>mur libre</small>';
         $('queue').innerHTML = m.queue.map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span>${statut(q)}<button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>vide</small>';
         $('recent').innerHTML = m.recent.slice().reverse().map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span><button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>personne encore</small>';
       }
+      if (m.type === 'toast-regie' && !document.getElementById('refus')) document.querySelector('header').insertAdjacentHTML('afterend', `<div id="refus" style="background:#5a1f2a;color:#ffd6d6;padding:10px 16px">⚠ ${esc(m.text)}</div>`);
       if (m.type === 'log') {
         $('log').textContent = m.lines.slice().reverse().join('\n');
+        if (m.lien) {$('lien').hidden = false; $('lienurl').textContent = m.lien;}
         if (m.sante) {
           $('sante').textContent = `serveur : latence ${m.sante.lagP99ms} ms · ${m.sante.rssMo} Mo`;
           const a = m.sante.affichage ?? [];
@@ -125,12 +142,15 @@
   $('pause').onclick = () => cmd({cmd: 'pause'});
   $('skip').onclick = () => cmd({cmd: 'skip'});
   $('erase').onclick = () => cmd({cmd: 'erase'});
+  $('copier').onclick = () => navigator.clipboard?.writeText($('lienurl').textContent).then(() => {$('copier').textContent = 'Copié ✓';});
   // fenêtre surgissante 9:16 (le lanceur en ouvre une encore plus propre, sans barre d'adresse) ; elle se règle seule
   $('fenetre').onclick = () => {
     const h = Math.min(screen.availHeight - 80, 1920), w = Math.round(h * 9 / 16);
     window.open('/?fenetre', 'grande-place-scene', `popup,width=${w},height=${h},left=${Math.round((screen.availWidth - w) / 2)},top=0`);
   };
   $('goalplus').onclick = () => last?.session && cmd({cmd: 'objectif', value: last.session.objectif + 5});
+  $('likesplus').onclick = () => last?.session && cmd({cmd: 'objectifLikes', value: Math.max(10, (last.session.likesObjectif - last.session.likesBase) * 2 + last.session.likesBase)});
+  $('likesminus').onclick = () => last?.session && cmd({cmd: 'objectifLikes', value: Math.max(10, Math.round((last.session.likesObjectif - last.session.likesBase) / 2) + last.session.likesBase)});
   $('goalminus').onclick = () => last?.session && cmd({cmd: 'objectif', value: Math.max(1, last.session.objectif - 5)});
   $('add').onsubmit = (e) => { e.preventDefault(); cmd({cmd: 'add', pseudo: $('pseudo').value, texte: $('texte').value}); $('pseudo').value = ''; $('texte').value = ''; };
   document.body.addEventListener('click', (e) => {

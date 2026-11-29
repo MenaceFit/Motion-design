@@ -1,81 +1,68 @@
-LA VILLE DES 10 000 — LIVE TIKTOK « LA GRANDE PLACE »
-=====================================================
+LE PEINTRE DE LONDRES — LIVE TIKTOK INTERACTIF
+==============================================
 
-Chaque personne qui s'abonne pendant ton live rejoint une file d'attente. Le graffeur (un robot)
-peint sa photo de profil sur un grand mur, la laisse admirer, l'efface et passe au suivant.
-Les anciens abonnés écrivent !moi dans le chat pour passer aussi.
+Les spectateurs écrivent « moi » dans le chat (les nouveaux abonnés entrent aussi dans la file).
+À son tour, chacun voit le peintre, devant Big Ben, peindre sa photo de profil en direct :
+croquis, encre, couleurs, puis son portrait part dans la galerie. Likes -> feu d'artifice sur Londres.
 
 
 1. INSTALLER (une seule fois, 10 minutes)
 -----------------------------------------
   a. Installe Node.js, version « LTS » : https://nodejs.org/fr/download
-     (Windows : fichier .msi ; Mac : fichier .pkg ; Suivant, Suivant, Terminer.)
-  b. Dézippe ce dossier où tu veux, par exemple dans « Documents ».
-     Évite « Program Files » et les dossiers synchronisés (OneDrive, Dropbox) pendant le live.
+  b. Dézippe ce dossier dans « Documents » (garde au moins 250 Mo libres sur le disque).
   c. Double-clique sur le lanceur :
        Windows : LANCER-LE-LIVE.bat
        Mac     : LANCER-LE-LIVE.command
        Linux   : ./lancer-le-live.sh
-     Au premier lancement, il installe ce qu'il faut : environ 110 Mo, 1 à 5 minutes,
-     internet nécessaire. Garde au moins 250 Mo libres sur le disque du dossier.
-     « Disque plein » ? Vide la Corbeille, supprime les zips et dossiers en double
-     (par exemple « La-Ville-des-10000 (1) »), ou dézippe sur un autre disque.
+     Au premier lancement, il installe ce qu'il faut (~110 Mo, internet nécessaire).
 
-  Windows affiche « Windows a protégé votre ordinateur » ?
-     -> clique sur « Informations complémentaires », puis « Exécuter quand même ».
-  Mac affiche « impossible d'ouvrir, développeur non identifié » ?
-     -> clic droit (ou Ctrl+clic) sur LANCER-LE-LIVE.command, « Ouvrir », puis « Ouvrir ».
-     Si ça bloque encore : Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
+  Windows « a protégé votre ordinateur » -> « Informations complémentaires » -> « Exécuter quand même ».
+  Mac « développeur non identifié » -> clic droit sur le fichier -> « Ouvrir » -> « Ouvrir ».
 
 
-2. RÉPÉTER (sans TikTok)
+2. LE MENU DU LANCEUR
+---------------------
+  1  Répétition (faux spectateurs de test, rien n'est enregistré)
+  2  Live TikTok (capture de fenêtre ou OBS)
+  3  Live TikTok + LIEN HTTPS pour TikTok LIVE Studio  <- le plus simple
+  4  Vérifier ma machine
+  5  Quitter
+
+
+3. LE JOUR DU LIVE (choix 3)
+----------------------------
+  a. Lance ton live sur TikTok LIVE Studio, scène en mode portrait.
+  b. Lanceur, choix 3. La première fois, il demande ton pseudo TikTok.
+  c. Le lanceur affiche un lien https://....trycloudflare.com et le copie tout seul.
+  d. LIVE Studio : Ajouter une source -> « Lien » -> colle (Ctrl+V) -> taille 1080 x 1920.
+     Le lien change à chaque lancement : recolle-le à chaque live.
+  e. La régie (tes boutons) s'ouvre dans ton navigateur. Garde-la ouverte.
+  f. Pour arrêter : Ctrl+C dans la fenêtre noire. Tout est enregistré.
+
+  Autre solution, la meilleure qualité : OBS, source « Navigateur » http://localhost:8787/ en
+  1080 x 1920 (détails : live/README-LIVE.md, section 4).
+
+
+4. POUR NE PAS ÊTRE SANCTIONNÉ PAR TIKTOK
+-----------------------------------------
+  Le live fait sa part : appel « écris moi » (pas « abonne-toi contre un portrait »), aucun
+  passe-droit contre des cadeaux, tout est dessiné en direct, photos vérifiées par Claude (avec
+  ta clé), musique originale.
+  TA part : sois présent (parle, réponds au chat, idéalement ta caméra dans un coin), ne promets
+  jamais rien contre un cadeau, pas de musique protégée. Un live « sans personne derrière » est
+  justement ce que TikTok pénalise. Détails : live/README-LIVE.md, section 6.
+
+
+5. RÉGLAGES (facultatif)
 ------------------------
-  Lanceur, choix 1 « Répétition » : de faux abonnés de test arrivent. La régie (tes boutons)
-  et la scène s'ouvrent dans ton navigateur. Rien n'est ajouté à la vraie ville.
-  Dans la régie, regarde « Écran : … img/s » : il faut 30 ou plus.
-  Choix 3 « Vérifier ma machine » : diagnostic complet (dit précisément ce qui ne va pas).
+  live/reglages.json : pseudo TikTok, objectif de likes, objectif d'abonnés, texte d'appel.
+  live/cles.txt : ta clé Claude (vérifie chaque photo avant de la peindre). Ne l'envoie à personne.
 
 
-3. LE JOUR DU LIVE
-------------------
-  a. Lance ton live sur TikTok (LIVE Studio ou l'appli).
-  b. Lanceur, choix 2 « Live TikTok ». La première fois, il demande ton pseudo TikTok.
-  c. Une fenêtre verticale « La Grande Place — live » s'ouvre toute seule (format 9:16).
-     TikTok LIVE Studio (scène en portrait) : Ajouter une source > Capture de fenêtre >
-     « La Grande Place — live ». OBS : source « Navigateur », http://localhost:8787/ , 1080 x 1920.
-     Fenêtre fermée ? Bouton « Fenêtre de capture 9:16 » dans la régie.
-  d. Garde la régie ouverte : http://localhost:8787/control
-     (Pause, Passer, bouton panique « Effacer maintenant », ajout à la main, objectif du live.)
-  e. Pour arrêter : Ctrl+C dans la fenêtre noire. Tout est enregistré, même en cas de plantage.
-
-  QUALITÉ D'IMAGE : la capture d'une fenêtre est limitée par la taille de ton écran (souvent
-  ~600x1080, que TikTok agrandit = flou ; la régie affiche « capture floue »). Pour une image
-  nette : OBS (gratuit), source « Navigateur » http://localhost:8787/ en 1080 x 1920, puis
-  ta clé de diffusion TikTok si tu en as une, sinon « Caméra virtuelle » d'OBS dans LIVE Studio.
-  Détails : live/README-LIVE.md, section 4 bis.
-
-
-4. RÉGLAGES (facultatif)
-------------------------
-  live/reglages.json : ouvre-le avec le Bloc-notes / TextEdit.
-     "tiktok"         ton pseudo TikTok (sans @)
-     "objectif"       objectif d'abonnés pendant le live (célébré à l'écran, puis il monte)
-     "rythme"         "auto" (conseillé), "normal", "soutenu" ou "rush"
-     "port"           8787 ; change-le seulement si le lanceur dit qu'il est occupé
-  live/cles.txt : ta clé Claude (recommandé). Claude vérifie chaque photo de profil AVANT
-     de la peindre en direct. Sans clé tout marche, mais garde le bouton panique sous la main.
-     Ce fichier reste sur ton ordinateur : ne l'envoie à personne.
-
-
-5. CE QUI EST VÉRIFIÉ, CE QUI NE L'EST PAS
+6. CE QUI EST VÉRIFIÉ, CE QUI NE L'EST PAS
 -------------------------------------------
-  Vérifié automatiquement (101 tests, voir live/TESTS.md) : 1 000 abonnés d'affilée sans perte
-  ni doublon, plantage du PC sans perte, photos en panne, reconnexions, qualité d'image adaptée
-  à la puissance du PC, installation à neuf depuis ce zip.
-  À vérifier chez toi (impossible depuis l'atelier de fabrication) : la connexion réelle à TikTok
-  (bibliothèque non officielle, elle peut casser si TikTok change), la clé Claude, la fluidité
-  sur ton PC, la capture dans OBS / LIVE Studio. Fais une répétition puis un live test de
-  10 minutes avec un deuxième compte qui s'abonne.
-
-  Mode d'emploi détaillé : live/README-LIVE.md
-  Vidéos d'épisodes (Mac/Linux, plus technique) : README.md
+  Vérifié automatiquement (voir live/TESTS.md) : 1 000 spectateurs d'affilée sans perte ni
+  doublon, plantage sans perte, photos en panne, reconnexions, régie protégée par une clé, lien
+  https (avec un faux outil Cloudflare), installation à neuf depuis ce zip.
+  À vérifier chez toi : la connexion réelle à TikTok, le vrai lien Cloudflare dans LIVE Studio,
+  la clé Claude, la fluidité. Fais une répétition puis un live test avec un deuxième compte.

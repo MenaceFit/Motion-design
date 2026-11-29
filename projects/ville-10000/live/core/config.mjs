@@ -9,6 +9,8 @@ export const RYTHMES_REGLABLES = ['auto', 'normal', 'soutenu', 'rush'];
 export const DEFAULTS = Object.freeze({
   tiktok: '',            // ton pseudo TikTok (sans @) : le live s'y connecte
   objectif: 20,          // objectif d'abonnés pendant CE live (affiché à l'écran, célébré quand il est atteint)
+  objectifLikes: 500,    // objectif de likes : la barre se remplit, puis feu d'artifice (paliers suivants : +objectifLikes)
+  appel: 'commentaire',  // texte d'appel : « commentaire » (« écris moi », le plus sûr vis-à-vis des règles TikTok) | « abonnement »
   palier: 0,             // une fois atteint, l'objectif monte de ce palier (0 = de la valeur de départ : 20 -> 40 -> 60)
   rythme: 'auto',        // auto (accélère quand la file s'allonge) | normal | soutenu | rush
   port: 8787,
@@ -80,6 +82,11 @@ export function normalizeSettings(raw = {}) {
     if (!s.tiktok) warnings.push(`pseudo TikTok invalide : ${JSON.stringify(raw.tiktok)} (lettres, chiffres, point et _ seulement).`);
   }
   int('objectif', 1, 10000); int('palier', 0, 10000); int('port', 1024, 65535); int('silenceMinutes', 1, 60);
+  int('objectifLikes', 10, 10_000_000);
+  if (raw.appel !== undefined) {
+    if (['commentaire', 'abonnement'].includes(raw.appel)) s.appel = raw.appel;
+    else warnings.push(`« appel » doit être "commentaire" ou "abonnement" (reçu : ${JSON.stringify(raw.appel)}) : commentaire utilisé.`);
+  }
   if (raw.rythme !== undefined) {
     if (RYTHMES_REGLABLES.includes(raw.rythme)) s.rythme = raw.rythme;
     else warnings.push(`« rythme » doit être ${RYTHMES_REGLABLES.join(', ')} (reçu : ${JSON.stringify(raw.rythme)}) : auto utilisé.`);

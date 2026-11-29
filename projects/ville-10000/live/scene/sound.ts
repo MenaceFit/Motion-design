@@ -35,6 +35,16 @@ export const sound = {
     const src = ctx.createBufferSource(); src.buffer = b;
     const g = ctx.createGain(); g.gain.value = gain; src.connect(g).connect(master); src.start();
   },
+  /** cloche grave synthétisée (partiels inharmoniques, longue décroissance) : « bong » de Big Ben pour les objectifs */
+  bell(gain = 0.5, f0 = 110) {
+    if (!ctx || !master || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    for (const [r, a, d] of [[0.5, 0.6, 5], [1, 1, 4], [2.0, 0.55, 3], [2.4, 0.4, 2.2], [3.0, 0.3, 1.6], [4.2, 0.18, 1.0]]) {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f0 * r;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * a / 3, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.05);
+    }
+  },
   /** bombe de peinture : bruit filtré avec pulsations (pschhht… pschht) */
   spray(ms: number, gain = 0.12) {
     if (!ctx || !master || ctx.state !== 'running' || ms < 60) return;

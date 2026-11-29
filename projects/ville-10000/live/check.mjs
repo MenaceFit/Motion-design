@@ -163,7 +163,8 @@ async function dryRunServer(root, {timeoutMs = 30000} = {}) {
   const t0 = Date.now();
   const p = await freePort();
   const dir = path.join(root, `out/live-test/diagnostic-${process.pid}`);
-  const proc = fork(path.join(root, 'live/server.mjs'), ['--test-mode', '--port', String(p), '--registry', path.relative(root, path.join(dir, 'residents.json')), '--rythme', 'test'],
+  const cle = 'diagnostic-' + process.pid;
+  const proc = fork(path.join(root, 'live/server.mjs'), ['--test-mode', '--port', String(p), '--registry', path.relative(root, path.join(dir, 'residents.json')), '--rythme', 'test', '--cle', cle],
     {cwd: root, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: {...process.env, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: ''}});
   const logs = [];
   proc.stdout.on('data', (d) => logs.push(String(d))); proc.stderr.on('data', (d) => logs.push(String(d)));
@@ -171,7 +172,7 @@ async function dryRunServer(root, {timeoutMs = 30000} = {}) {
   try {
     await new Promise((res, rej) => {proc.on('message', (m) => m?.ready && res()); proc.on('exit', (c) => rej(new Error(`serveur arrêté (code ${c}) ${logs.join('').slice(-300)}`)));});
     const {default: WebSocket} = await import('ws');
-    const ws = new WebSocket(`ws://127.0.0.1:${p}/ws`);
+    const ws = new WebSocket(`ws://127.0.0.1:${p}/ws?cle=${cle}`);
     await new Promise((res, rej) => {ws.on('open', res); ws.on('error', rej);});
     const painted = new Promise((res, rej) => {
       ws.on('message', (b) => {const m = JSON.parse(String(b)); if (m.type === 'state' && m.recent?.some((r) => r.pseudo === 'essai_diagnostic')) res();});

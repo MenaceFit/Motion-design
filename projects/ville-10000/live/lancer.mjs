@@ -9,9 +9,11 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import {fork, spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import crypto from 'node:crypto';
 import {runChecks, printReport} from './check.mjs';
 import {loadConfig, saveSettings, normalizeTikTok, KEY_TEMPLATE} from './core/config.mjs';
 import {openCaptureWindow} from './core/fenetre.mjs';
+import {findCloudflared, downloadCloudflared, startTunnel, copyToClipboard} from './core/tunnel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIVE = path.join(ROOT, 'live');
@@ -51,12 +53,15 @@ function ensureUserFiles() {
 }
 
 /** Démarre le serveur et le relance s'il plante (5 fois max en 10 min). Résout quand il s'arrête pour de bon. */
+let serverChild = null;
+const toServer = (m) => {try {serverChild?.send?.(m);} catch {}};
 function supervise(serverArgs, {onReady}) {
   return new Promise((resolve) => {
     let stopping = false, child = null, crashes = [], firstReady = true;
     const start = (restart = false) => {
       // après un plantage : --reprise (même en répétition, la file n'est pas remise à zéro)
       child = fork(path.join(LIVE, 'server.mjs'), restart ? [...serverArgs, '--reprise'] : serverArgs, {cwd: ROOT, stdio: ['inherit', 'inherit', 'inherit', 'ipc']});
+      serverChild = child;
       child.on('message', (m) => {if (m?.ready) {onReady(m, firstReady); firstReady = false;}});
       child.on('exit', (code, signal) => {
         if (stopping || code === 0) return resolve(code ?? 0);
@@ -97,10 +102,13 @@ async function main() {
   if (!mode) {
     say(`  Que veux-tu faire ?\n`);
     say(`    ${c(1, '1')}  Répétition : faux abonnés de test (rien n'est ajouté à la vraie ville)`);
-    say(`    ${c(1, '2')}  Live TikTok${cfg.settings.tiktok ? ` : @${cfg.settings.tiktok}` : ''}`);
-    say(`    ${c(1, '3')}  Vérifier ma machine (diagnostic complet, ~10 s)`);
-    say(`    ${c(1, '4')}  Quitter\n`);
-    mode = {1: 'sim', 2: 'live', 3: 'check'}[await ask('  Ton choix (1, 2, 3 ou 4) : ')] ?? 'quit';
+    say(`    ${c(1, '2')}  Live TikTok${cfg.settings.tiktok ? ` : @${cfg.settings.tiktok}` : ''} (capture de fenêtre ou OBS)`);
+    say(`    ${c(1, '3')}  Live TikTok + LIEN https pour TikTok LIVE Studio (source « Lien »)`);
+    say(`    ${c(1, '4')}  Vérifier ma machine (diagnostic complet, ~10 s)`);
+    say(`    ${c(1, '5')}  Quitter\n`);
+    const choix = await ask('  Ton choix (1 à 5) : ');
+    mode = {1: 'sim', 2: 'live', 3: 'live', 4: 'check'}[choix] ?? 'quit';
+    if (choix === '3') argv.push('--lien');
   }
   if (mode === 'quit') return 0;
   if (mode === 'check') {
@@ -111,7 +119,8 @@ async function main() {
     say('  Reste à vérifier à l’œil pendant la répétition : « Écran : … img/s » dans la régie (30 ou plus).');
     return r.err ? 1 : 0;
   }
-  const serverArgs = [];
+  const cle = crypto.randomBytes(9).toString('base64url'); // clé de la régie pour cette session (protège les commandes)
+  const serverArgs = ['--cle', cle];
   if (arg('port')) serverArgs.push('--port', arg('port'));
   if (mode === 'sim') serverArgs.push('--simulate');
   if (mode === 'live') {
@@ -126,24 +135,51 @@ async function main() {
     say(c(33, `\n  Lance d'abord ton live sur TikTok (LIVE Studio ou l'appli), puis garde cette fenêtre ouverte.`));
   }
   const open = !argv.includes('--no-open') && cfg.settings.ouvrirNavigateur;
+  const lien = argv.includes('--lien');
+  let tunnel = null, lienActuel = null;
   const code = await supervise(serverArgs, {onReady: ({port}, first) => {
     const base = `http://localhost:${port}`;
+    if (lienActuel) toServer({lien: lienActuel});            // serveur redémarré : il retrouve le lien
     if (!first) return;
+    if (lien) demarrerLien(port).then((t) => {tunnel = t;}, (e) => say(c(31, `  ✗ Lien https impossible : ${e?.message ?? e}\n    → Utilise la capture de fenêtre ou OBS (voir le mode d'emploi).`)));
     say(c(32, `\n  ✓ C'est parti !`));
-    say(`    Régie (tes boutons)          : ${c(1, `${base}/control`)}`);
+    say(`    Régie (tes boutons)          : ${c(1, `${base}/control?cle=${cle}`)}`);
     say(`    Fenêtre de capture 9:16      : s'ouvre toute seule (« La Grande Place — live »)`);
     say(`      → TikTok LIVE Studio : Ajouter une source > Capture de fenêtre > « La Grande Place — live »`);
     say(`    OBS : source « Navigateur », ${base}/ , 1080 × 1920`);
     say(c(90, `    Pour arrêter : Ctrl+C dans cette fenêtre (tout est enregistré).\n`));
     if (open) {
-      openUrl(`${base}/control`);
+      openUrl(`${base}/control?cle=${cle}`);
       setTimeout(() => {
         const r = openCaptureWindow(`${base}/?fenetre`, {profileDir: path.join(ROOT, 'out/fenetre-capture'), fallback: openUrl});
         if (!r.ok) say(c(33, `  ⚠ Fenêtre de capture : ${r.reason} ; la scène s'ouvre dans ton navigateur (cadre 9:16 centré).`));
       }, 800);
     }
   }});
+  tunnel?.stop();
   return code;
+
+  async function demarrerLien(port) {
+    const dir = path.join(ROOT, 'out/outils');
+    let bin = findCloudflared({dir});
+    if (!bin) {
+      say(c(36, '  • Lien https : téléchargement de l’outil gratuit de Cloudflare (une seule fois, ~40 Mo)…'));
+      bin = await downloadCloudflared({dir, onProgress: (pct) => {if (pct >= 0) process.stdout.write(`\r    ${pct} %   `);}});
+      say(c(32, '\n  ✓ cloudflared installé'));
+    }
+    say(c(36, '  • Création du lien https (quelques secondes)…'));
+    return startTunnel({bin, port, onLog: (l) => say(c(90, `    ${l}`)), onUrl: (url) => {
+      lienActuel = url;
+      toServer({lien: url});
+      const copie = copyToClipboard(url);
+      say('');
+      say(c(1, '  ┌──────────────────────────────────────────────────────────────'));
+      say(c(1, `  │ LIEN POUR TIKTOK LIVE STUDIO : ${c(32, url)}`));
+      say(c(1, `  │ ${copie ? 'déjà copié : ' : ''}LIVE Studio → Ajouter une source → « Lien » → colle-le (Ctrl+V)`));
+      say(c(1, '  │ Taille de la source : 1080 × 1920. Nouveau lien à chaque lancement.'));
+      say(c(1, '  └──────────────────────────────────────────────────────────────\n'));
+    }});
+  }
 }
 
 main().then((code) => process.exit(code ?? 0), (e) => {console.error(c(31, `\n✗ Erreur : ${e?.stack ?? e}`)); process.exit(1);});

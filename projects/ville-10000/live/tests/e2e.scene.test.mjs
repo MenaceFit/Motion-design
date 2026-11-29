@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
-import {startServer, startAvatarServer, waitFor, sleep, ROOT, wsClient} from './helpers.mjs';
+import {startServer, startAvatarServer, waitFor, sleep, ROOT, wsClient, TEST_CLE} from './helpers.mjs';
 import * as F from './tiktok-frames.mjs';
 
 const SHOTS = path.join(ROOT, 'stills/live-e2e'); fs.mkdirSync(SHOTS, {recursive: true});
@@ -18,6 +18,7 @@ before(async () => {
 after(async () => {await browser?.close(); await av?.close();});
 
 // qualité FIXÉE par défaut : en rendu logiciel (1-4 img/s), le mode auto baisserait la qualité pendant les mesures
+// décor par défaut : Londres (2D) ; les tests propres à la 3D ajoutent &decor=ville
 async function openScene(srv, q = '?qualite=haute&demo=0', viewport = {width: 1080, height: 1920}) {
   const page = await browser.newPage({viewport});
   const errors = [];
@@ -72,7 +73,7 @@ test('régie : pause (l’écran se fige), effacement immédiat (l’écran effa
   const {page, live} = await openScene(srv);
   const ctl = await browser.newPage({viewport: {width: 1200, height: 900}});
   try {
-    await ctl.goto(`${srv.url}/control`);
+    await ctl.goto(`${srv.url}/control?cle=${TEST_CLE}`); // régie ouverte avec sa clé (comme le lanceur)
     await srv.frame(F.frame(F.follow(user(3, av.url('/ok/chat.webp')))));
     await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture'});
     await ctl.getByRole('button', {name: /Pause/}).click();
@@ -114,7 +115,7 @@ test('panne du serveur en plein live : l’écran l’indique, se reconnecte seu
 
 test('pas de fuite : lots de 8 portraits enchaînés — une fois le cache d’étiquettes plein, plus aucune croissance', {timeout: 900000}, async () => {
   const srv = await startServer(['--rythme', 'rush']);
-  const {page, live} = await openScene(srv);
+  const {page, live} = await openScene(srv, '?qualite=haute&demo=0&decor=ville'); // mémoire GPU de la scène 3D
   try {
     await sleep(2000);
     const base = await live();
@@ -147,7 +148,7 @@ test('ville à 5 000 habitants : la scène se charge et affiche le bon compteur'
   fs.writeFileSync(reg, JSON.stringify({goal: 10000, residents: Array.from({length: 5000}, (_, i) => ({n: i + 1, pseudo: `h${i + 1}`, key: `h${i + 1}`, source: 'live', peint: true, look: null}))}));
   fs.rmSync(`${reg}.journal`, {force: true});
   const srv = await startServer(['--rythme', 'normal'], {registry: reg});
-  const {page, errors, live} = await openScene(srv);
+  const {page, errors, live} = await openScene(srv, '?qualite=haute&demo=0&decor=ville');
   try {
     await waitFor(async () => (await live()).total === 5000, {timeout: 30000, what: 'compteur 5000'});
     assert.equal(await page.getByTestId('total').innerText(), '5 000');
@@ -162,7 +163,7 @@ test('ville à 5 000 habitants : la scène se charge et affiche le bon compteur'
 
 test('qualité automatique : machine lente -> la scène baisse d’elle-même (haute -> moyenne -> basse) et le dit à la régie', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
-  const {page, errors, live} = await openScene(srv, '?demo=0');
+  const {page, errors, live} = await openScene(srv, '?demo=0&decor=ville'); // qualité automatique : scène 3D
   try {
     assert.equal((await live()).qualiteAuto, true);
     const seen = new Set();
@@ -193,11 +194,11 @@ test('objectif du live : barre à l’écran, célébration visible quand il est
   } finally {await page.close(); await srv.stop();}
 });
 
-test('fenêtre plus petite que 1080×1920 : la 3D remplit tout le cadre 9:16, centré, avec des bandes noires autour', {timeout: 120000}, async () => {
+test('ville 3D, fenêtre plus petite que 1080×1920 : la 3D remplit tout le cadre 9:16, centré, avec des bandes noires autour', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   try {
     for (const viewport of [{width: 723, height: 850}, {width: 1280, height: 720}, {width: 540, height: 960}]) {
-      const {page, errors} = await openScene(srv, '?qualite=haute&demo=0', viewport);
+      const {page, errors} = await openScene(srv, '?qualite=haute&demo=0&decor=ville', viewport);
       try {
         await sleep(2500);
         const m = await page.evaluate(() => {
@@ -269,7 +270,12 @@ test('fenêtre de capture du lanceur : vraie fenêtre Chrome sans barre d’adre
     assert.deepEqual(m.canvas, [1080, 1920]);
     assert.equal(m.sounds.state, 'running', 'son actif sans clic (autoplay)');
     await page.screenshot({path: `${SHOTS}/fenetre-capture-reelle.jpg`, type: 'jpeg', quality: 80});
-  } finally {await cdp?.close().catch(() => {}); chrome.kill(); X.kill(); await srv.stop(); fs.rmSync(profile, {recursive: true, force: true});}
+  } finally {
+    await cdp?.close().catch(() => {});
+    if (chrome.exitCode === null) {chrome.kill(); await new Promise((r) => chrome.once('exit', r));}
+    X.kill(); await srv.stop();
+    fs.rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
+  }
 });
 
 test('portrait peint en étapes (croquis, encre, couleurs) puis accroché sur la corde ; effacé par la panique : jamais accroché', {timeout: 240000}, async () => {
@@ -297,4 +303,67 @@ test('portrait peint en étapes (croquis, encre, couleurs) puis accroché sur la
     assert.equal(await page.evaluate(() => document.querySelectorAll('[data-testid=carte][data-n="1"]').length), 1);
     assert.deepEqual(errors, []);
   } finally {regie.close(); await page.close(); await srv.stop();}
+});
+
+test('Londres : décor animé, Big Ben à l’heure réelle, peintre dont le pinceau suit la peinture, file et likes à l’écran', {timeout: 240000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors, live} = await openScene(srv);
+  const regie = await wsClient(srv.url);
+  try {
+    assert.equal((await live()).decor, 'londres');
+    assert.match(await page.getByTestId('appel').innerText(), /ÉCRIS\s*«\s*MOI\s*»/, 'appel par commentaire (règles TikTok)');
+    // animations en cours (CSS) : étoiles, nuages, grande roue, bus, Tamise, guirlande, enseigne, textes
+    const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+    assert.ok(anims > 100, `${anims} animations en cours`);
+    // Big Ben donne l'heure réelle (aiguille des minutes)
+    const ang = await page.evaluate(() => {const l = document.querySelectorAll('[data-testid=bigben-aiguilles] line')[1];
+      return (Math.atan2(+l.getAttribute('x2') - +l.getAttribute('x1'), -(+l.getAttribute('y2') - +l.getAttribute('y1'))) * 180 / Math.PI + 360) % 360;});
+    const d = new Date(), attendu = (d.getMinutes() + d.getSeconds() / 60) * 6;
+    assert.ok(Math.min(Math.abs(ang - attendu), 360 - Math.abs(ang - attendu)) < 3, `minutes : ${ang.toFixed(1)}° au lieu de ${attendu.toFixed(1)}°`);
+    // file d'attente : un médaillon par personne, numérotés
+    await srv.frame(F.frame(...[1, 2, 3, 4].map((i) => F.follow(user(140 + i, av.url(i % 2 ? '/ok/selfie.jpg' : '/ok/chat.webp'))))));
+    await waitFor(async () => (await page.getByTestId('avatar').count()) === 3 && (await live()).phase === 'peinture', {timeout: 30000, what: '3 en attente + 1 en peinture'});
+    // le pinceau suit la peinture : bout du pinceau sur la toile pendant la peinture
+    let surToile = 0, mesures = 0;
+    for (let i = 0; i < 12; i++) {
+      const l = await live();
+      if (l.phase === 'peinture') {mesures++; const [x, y] = l.peintre.pinceau; if (x >= 560 && x <= 1040 && y >= 860 && y <= 1340) surToile++;}
+      await sleep(150);
+    }
+    assert.ok(mesures > 3 && surToile === mesures, `pinceau sur la toile ${surToile}/${mesures}`);
+    assert.equal((await live()).peintre.etat, 'peinture');
+    // likes : la barre avance, puis feu d'artifice + bandeau
+    regie.send({cmd: 'objectifLikes', value: 30});
+    await sleep(300);
+    await srv.frame(F.frame(F.like(user(150), 12)));
+    await waitFor(async () => /40\s*%/.test(await page.getByTestId('likes').innerText()), {timeout: 10000, what: 'barre de likes à 40 %'});
+    await srv.frame(F.frame(F.like(user(150), 20)));
+    await waitFor(() => page.getByTestId('likes-atteint').isVisible(), {timeout: 15000, what: 'bandeau MERCI POUR LES LIKES'});
+    await waitFor(async () => (await live()).feux > 0, {timeout: 10000, what: 'feu d’artifice'});
+    await page.screenshot({path: `${SHOTS}/londres.jpg`, type: 'jpeg', quality: 80});
+    const fps = (await live()).fps;
+    console.log(`  Londres : ${fps} img/s en rendu logiciel (la ville 3D : 1 à 4)`);
+    assert.deepEqual(errors, []);
+  } finally {regie.close(); await page.close(); await srv.stop();}
+});
+
+test('Londres, fenêtre plus petite que 1080×1920 : décor et panneaux remplissent le cadre 9:16 centré', {timeout: 120000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  try {
+    for (const viewport of [{width: 723, height: 850}, {width: 1280, height: 720}]) {
+      const {page, errors} = await openScene(srv, '?demo=0', viewport);
+      try {
+        await sleep(1500);
+        const r = await page.evaluate(() => {const b = document.querySelector('[data-testid=decor-londres]').getBoundingClientRect(); return [b.x, b.y, b.width, b.height];});
+        const k = Math.min(viewport.width / 1080, viewport.height / 1920);
+        assert.ok(Math.abs(r[2] - 1080 * k) < 2 && Math.abs(r[3] - 1920 * k) < 2 && Math.abs(r[0] - (viewport.width - 1080 * k) / 2) < 2, `décor ${r}`);
+        const png = await page.screenshot();
+        const {data, info} = await (await import('sharp')).default(png).raw().toBuffer({resolveWithObject: true});
+        const px = (x, y) => {const i = (Math.round(y) * info.width + Math.round(x)) * info.channels; return [data[i], data[i + 1], data[i + 2]];};
+        assert.ok(px(r[0] + r[2] - 4, r[1] + r[3] * 0.1).some((v) => v > 10), 'ciel dessiné jusqu’au bord droit du cadre');
+        if (r[0] > 10) assert.deepEqual(px(3, viewport.height / 2), [0, 0, 0], 'bandes noires');
+        assert.deepEqual(errors, []);
+      } finally {await page.close();}
+    }
+  } finally {await srv.stop();}
 });
