@@ -50,8 +50,8 @@ s'il a été enregistré en `cles.txt.txt` (extensions masquées de Windows), av
 ## 3. Répétition (sans TikTok)
 Lanceur, choix **1**. De faux abonnés de test arrivent avec de vraies photos d'exemple. Ils sont écrits dans
 `out/live-sim/`, **jamais** dans la vraie ville, et chaque répétition repart d'une place vide.
-Dans la régie, regarde **« Écran : … img/s »** : il faut **30 ou plus**. En dessous de 26 img/s, la scène baisse
-d'elle-même sa qualité (haute → moyenne → basse : moins d'ombres, image un peu moins fine) et l'indique à la régie.
+Dans la régie, regarde **« Écran : … img/s »** : il faut **30 ou plus** (25 si OBS est réglé en 25 img/s). En dessous
+de 20 img/s, la scène baisse d'elle-même sa qualité (haute → moyenne → basse : moins d'ombres, image un peu moins fine) et l'indique à la régie.
 Pour forcer une qualité : ajoute `?qualite=haute` (ou `moyenne`, `basse`) à l'adresse de la scène.
 
 ## 4. Le jour du live

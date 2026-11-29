@@ -27,7 +27,9 @@ test('diagnostic complet sur cette machine : aucun point bloquant, essai à blan
   const before = fs.existsSync(path.join(ROOT, 'out/live-test')) ? fs.readdirSync(path.join(ROOT, 'out/live-test')) : [];
   const rs = await runChecks({configDir: tmpDir(), env: {}, essai: true, reseau: false, port: 0 + 18700 + Math.floor(Math.random() * 90)});
   assert.deepEqual(rs.filter((r) => r.niveau === 'err'), []);
-  for (const id of ['node', 'modules', 'scene', 'port', 'disque', 'portrait', 'serveur']) assert.equal(byId(rs, id)[0]?.niveau, 'ok', `${id} : ${JSON.stringify(byId(rs, id))}`);
+  for (const id of ['modules', 'scene', 'port', 'disque', 'portrait', 'serveur']) assert.equal(byId(rs, id)[0]?.niveau, 'ok', `${id} : ${JSON.stringify(byId(rs, id))}`);
+  const node = byId(rs, 'node')[0];
+  assert.equal(node.niveau, Number(process.versions.node.split('.')[0]) >= 22 ? 'ok' : 'warn', 'Node 22 : ok ; Node 20 : fonctionne, avec un conseil');
   assert.equal(byId(rs, 'claude')[0].niveau, 'warn', 'sans clé : prévenu, pas bloqué');
   const after = fs.existsSync(path.join(ROOT, 'out/live-test')) ? fs.readdirSync(path.join(ROOT, 'out/live-test')) : [];
   assert.deepEqual(after.filter((d) => d.startsWith('diagnostic-')), before.filter((d) => d.startsWith('diagnostic-')), 'registre d’essai supprimé');

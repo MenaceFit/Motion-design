@@ -53,8 +53,9 @@ const fpsSamples: number[] = [];
 const currentFps = () => fpsSamples.length;
 
 // ------------------------------------------------------------------ qualité d'affichage
-// ?qualite=haute|moyenne|basse, ou auto (défaut) : démarre en haute et baisse d'un cran si l'écran reste sous 26 img/s
-// (jamais de remontée : pas d'oscillation pendant le live). La scène indique sa fluidité réelle à la régie.
+// ?qualite=haute|moyenne|basse, ou auto (défaut) : démarre en haute et baisse d'un cran si l'écran reste sous 20 img/s
+// pendant 4 s (OBS réglé en 25 img/s ne déclenche rien ; jamais de remontée : pas d'oscillation pendant le live).
+// La scène indique sa fluidité réelle à la régie.
 export const QUALITES = {
   haute: {dpr: 1, aa: true, shadow: 2048},
   moyenne: {dpr: 0.8, aa: true, shadow: 1024},
@@ -71,8 +72,8 @@ function useQualite(): Qualite {
     const id = setInterval(() => {
       // onglet caché : le navigateur suspend l'affichage, la mesure ne veut rien dire
       if (document.visibilityState !== 'visible' || performance.now() - since < 6000) {low = 0; return;}
-      low = currentFps() < 26 ? low + 1 : 0;
-      if (low >= 3) {
+      low = currentFps() < 20 ? low + 1 : 0;
+      if (low >= 4) {
         low = 0; since = performance.now(); // laisse le temps au nouveau rendu de démarrer
         setQ((p) => (p === 'haute' ? 'moyenne' : 'basse'));
       }

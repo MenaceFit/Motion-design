@@ -242,8 +242,9 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   palier suivant, réglable depuis la régie), spectateurs en direct, bilan chiffré de fin de live (`out/lives/`).
 - **Robustesse** : chien de garde TikTok (connexion figée → relance), qualité d'image automatique (haute → moyenne → basse)
   et fluidité réelle de chaque écran affichée dans la régie, registre résistant aux verrous Windows, port occupé → message clair.
-- **88 tests** (+25) ; 3 nouveaux bugs trouvés : serveur « zombie » quand le port est occupé (erreur avalée par `ws`),
-  test livré cassé par `LICENCES.md`, bandeau de célébration sur deux lignes.
+- **88 tests** (+25) ; 5 nouveaux défauts trouvés et corrigés : serveur « zombie » quand le port est occupé (erreur avalée
+  par `ws`), test livré cassé par `LICENCES.md`, bandeau de célébration sur deux lignes, test trop strict sous Node 20,
+  seuil de qualité auto qui aurait gêné OBS en 25 img/s.
 - **Zip** `npm run zip` (sans node_modules, refuse toute clé API) validé par installation à blanc dans un chemin avec
   espaces et accents, Node 22 et Node 20. Pipeline vidéo rendu portable (navigateur Remotion téléchargé hors conteneur,
   `tools/` cherché dans le projet puis dans le dépôt).

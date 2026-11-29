@@ -104,7 +104,7 @@
         if (m.sante) {
           $('sante').textContent = `serveur : latence ${m.sante.lagP99ms} ms · ${m.sante.rssMo} Mo`;
           const a = m.sante.affichage ?? [];
-          $('ecran').innerHTML = a.length ? 'Écran : ' + a.map((e) => `<span class="${e.fps >= 28 ? 'ok' : 'ko'}">${e.fps} img/s</span> <small>(${esc(e.qualite)}${e.auto ? ', auto' : ''})</small>`).join(' · ')
+          $('ecran').innerHTML = a.length ? 'Écran : ' + a.map((e) => `<span class="${e.fps >= 24 ? 'ok' : 'ko'}">${e.fps} img/s</span> <small>(${esc(e.qualite)}${e.auto ? ', auto' : ''})</small>`).join(' · ')
             : '<span class="ko">Écran : aucune scène ouverte</span>';
           if (m.sante.tiktokSilenceS !== null && m.sante.tiktokSilenceS > 90 && last?.mode?.startsWith('TikTok')) $('ecran').innerHTML += ` · <span class="ko">TikTok muet depuis ${m.sante.tiktokSilenceS} s</span>`;
         }

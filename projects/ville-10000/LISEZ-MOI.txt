@@ -58,7 +58,7 @@ Les anciens abonnés écrivent !moi dans le chat pour passer aussi.
 
 5. CE QUI EST VÉRIFIÉ, CE QUI NE L'EST PAS
 -------------------------------------------
-  Vérifié automatiquement (100 tests, voir live/TESTS.md) : 1 000 abonnés d'affilée sans perte
+  Vérifié automatiquement (88 tests, voir live/TESTS.md) : 1 000 abonnés d'affilée sans perte
   ni doublon, plantage du PC sans perte, photos en panne, reconnexions, qualité d'image adaptée
   à la puissance du PC, installation à neuf depuis ce zip.
   À vérifier chez toi (impossible depuis l'atelier de fabrication) : la connexion réelle à TikTok

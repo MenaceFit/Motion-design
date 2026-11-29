@@ -290,7 +290,7 @@ const ecrans = () => [...clients].filter((c) => c.ecran && Date.now() - c.ecran.
 let lastSlowWarn = 0;
 setInterval(() => {
   const e = ecrans();
-  const slow = e.filter((x) => x.fps !== null && x.fps < 24);
+  const slow = e.filter((x) => x.fps !== null && x.fps < 20);
   if (slow.length && Date.now() - lastSlowWarn > 60000) {
     lastSlowWarn = Date.now();
     log(`⚠ écran lent : ${slow.map((x) => `${x.fps} img/s (${x.qualite})`).join(', ')} — active l'accélération matérielle (OBS) ou ferme les programmes lourds`);

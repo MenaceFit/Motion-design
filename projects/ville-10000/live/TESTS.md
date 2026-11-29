@@ -4,7 +4,8 @@ Dernière exécution complète : 2026-11-29, sur le code livré. **88 tests, 88 
 9 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces et des accents, installé de zéro par le lanceur, puis testé : diagnostic ✓, 79/79, endurance et navigateur
-9/9 avec Node 22 ; diagnostic ✓ et 79/79 avec Node 20.
+9/9 avec Node 22 ; diagnostic ✓ et 79/79 avec Node 20. npm a aussi résolu et téléchargé les modules compilés pour
+Windows x64 (DLL Windows de sharp), Mac Apple Silicon et Mac Intel (installations simulées `--os/--cpu`).
 
 ```bash
 npm test               # ~2 min : unitaires, contrats TikTok et Claude, intégration serveur, lanceur (79 tests)
@@ -34,7 +35,7 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
 | Mesure | Valeur |
 |---|---|
 | 1 000 abonnés (rythme d'essai accéléré) | 51 s, 0 perte, 0 doublon, ordre strict |
-| Latence du serveur en pointe (p99) | **28 ms** |
+| Latence du serveur en pointe (p99) | **28 ms** (42 ms sur l'installation à blanc, tests navigateur en parallèle) |
 | Mémoire serveur max | 460 Mo |
 | Portrait pochoir | 150–500 ms par photo, hors fil principal |
 | Diagnostic complet (essai à blanc compris) | ~2 s |
@@ -60,6 +61,10 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
     après la dernière exécution, était lu comme une image → le test ne lit plus que les images.
 15. **Bandeau « OBJECTIF ATTEINT ! » sur deux lignes** qui masquait la ligne suivante (revue visuelle) → taille ajustée,
     reste hors de la zone des boutons TikTok à droite.
+16. **Test du diagnostic trop strict** : il exigeait « ✓ » pour Node 20, qui donne volontairement un avertissement
+    (installation à blanc sous Node 20).
+17. **Seuil de qualité automatique** : 26 img/s aurait dégradé l'image à tort avec OBS réglé en 25 img/s → 20 img/s
+    pendant 4 s (revue de code).
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Windows et Mac** : tout a tourné sous Linux. Le code ne dépend d'aucune commande propre à Linux, les modules
