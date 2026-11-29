@@ -12,6 +12,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {monitorEventLoopDelay} from 'node:perf_hooks';
 import {WebSocketServer} from 'ws';
+import sharp from 'sharp';
 import {cleanPseudo, moderate, dedupKey, detect, GOAL} from '../shared/ingest.mjs';
 import {LiveQueue, RYTHMES} from './core/queue.mjs';
 import {prepare} from './core/artist.mjs';
@@ -48,7 +49,7 @@ const graffeurMode = claude ? `Claude (${MODEL})` : 'local (sans clé API)';
 
 // ------------------------------------------------------------------ journal
 const S = {mode: SIM ? 'simulation' : TEST ? 'test' : TIKTOK_USER && !flag('no-tiktok') ? `TikTok @${TIKTOK_USER}` : 'manuel', connected: SIM || TEST,
-  likes: 0, gifts: 0, log: [], started: Date.now(), lastActivity: null, lien: null};
+  likes: 0, gifts: 0, comments: 0, log: [], started: Date.now(), lastActivity: null, lien: null};
 // lien https du tunnel (donné par le lanceur) : affiché dans la régie, à coller dans LIVE Studio (source « Lien »)
 process.on('message', (m) => {if (m && typeof m.lien === 'string' && /^https:\/\/[a-z0-9.-]+$/i.test(m.lien)) {S.lien = m.lien; log(`🔗 lien pour LIVE Studio (source « Lien ») : ${S.lien}`);}});
 const session = new LiveSession({objectif: CFG.settings.objectif, palier: CFG.settings.palier, objectifLikes: CFG.settings.objectifLikes});
@@ -73,6 +74,24 @@ const portraits = new Map();          // n -> PNG en mémoire (jamais sur disque
 // la corde : les 10 derniers portraits peints restent affichés (EN MÉMOIRE seulement) ; jamais ceux effacés par la panique
 const GALLERY_MAX = 10;
 const gallery = new Map();            // n -> PNG, du plus ancien au plus récent
+// l'album du live : TOUS les croquis terminés de ce live (vignettes 192 px, EN MÉMOIRE seulement, jamais sur disque)
+const ALBUM_MAX = 600;
+const album = new Map();              // n -> {n, pseudo, png}
+const albumOut = () => ({total: album.size, items: [...album.values()].slice(-150).map(({n, pseudo}) => ({n, pseudo, src: `/album/${n}.png`}))});
+async function addToAlbum(n, pseudo, png) {
+  try {
+    const meta = await sharp(png).metadata();
+    const w = meta.width > meta.height ? Math.floor(meta.width / 2) : meta.width;   // atlas : moitié gauche = portrait couleur
+    const thumb = await sharp(png).extract({left: 0, top: 0, width: w, height: meta.height}).resize(192, 192).png({compressionLevel: 8}).toBuffer();
+    if (registry.find((x) => x.n === n)?.banni) return;
+    album.delete(n); album.set(n, {n, pseudo, png: thumb});
+    while (album.size > ALBUM_MAX) album.delete(album.keys().next().value);
+    pushState();
+  } catch (e) {log(`⚠ album N°${n} : ${e?.message ?? e}`);}
+}
+// voix du peintre (fichiers ElevenLabs découpés) : activée par défaut, coupée depuis la régie
+const VOIX_DIR = path.join(ROOT, 'voix/peintre');
+let voixOn = CFG.settings.voix !== false;
 const lag = monitorEventLoopDelay({resolution: 20}); lag.enable();
 const clients = new Set();
 const send = (ws, m) => {if (ws.readyState === 1) ws.send(JSON.stringify(m));};
@@ -84,7 +103,7 @@ const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseu
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
-    total: registry.size, goal: GOAL, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
+    total: registry.size, goal: GOAL, voix: voixOn, album: albumOut(), liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
     // les 60 premiers suffisent à l'écran et à la régie (un état léger, même avec 1 000 personnes en attente)
     queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})), queueTotal: q.waiting.length,
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
@@ -103,7 +122,7 @@ function onQueue(type, d) {
     session.peints++;
     registry.set(d.item.n, {peint: true}, ['_avatarUrl']);
     const png = portraits.get(d.item.n);
-    if (png && !d.item.retire) {gallery.delete(d.item.n); gallery.set(d.item.n, png); while (gallery.size > GALLERY_MAX) gallery.delete(gallery.keys().next().value);}
+    if (png && !d.item.retire) {gallery.delete(d.item.n); gallery.set(d.item.n, png); while (gallery.size > GALLERY_MAX) gallery.delete(gallery.keys().next().value); addToAlbum(d.item.n, d.item.pseudo, png);}
     portraits.delete(d.item.n);
   }
   pushState();
@@ -180,7 +199,7 @@ for (const r of registry.residents) {
 if (queue.waiting.length) log(`↺ reprise : ${queue.waiting.length} personne(s) remise(s) dans la file`);
 
 // ------------------------------------------------------------------ événements de foule (effets visuels seulement, jamais de priorité)
-let likeAcc = 0;
+let likeAcc = 0, lastComment = 0;
 setInterval(() => {if (likeAcc) {broadcast({type: 'likes', count: likeAcc}); likeAcc = 0;}}, 1000);
 function celebrate(g) {
   log(`🎉 OBJECTIF ATTEINT : ${g.abonnes} abonnés pendant ce live ! Prochain objectif : ${g.prochain}`);
@@ -195,6 +214,15 @@ const handlers = {
     return r;
   },
   chatCommand: (u, cmd) => (cmd.cmd === 'moi' ? enter({...u, texte: cmd.texte, via: 'chat'}) : null),
+  // n'importe quel commentaire : petite réaction à l'écran (pseudo seulement, jamais le texte du commentaire)
+  comment: (u) => {
+    const {display} = cleanPseudo(u?.nickname || u?.uniqueId || '');
+    if (!display || moderate(display) || moderate(u?.uniqueId ?? '')) return;
+    const now = Date.now();
+    if (now - lastComment < 700) return;          // au plus ~1,4 réaction par seconde, même si le chat s'emballe
+    lastComment = now; S.comments++;
+    broadcast({type: 'comment', pseudo: display});
+  },
   like: (n) => {
     S.likes += n; likeAcc += n;
     const g = session.like(n);
@@ -219,11 +247,14 @@ function command(m) {
     case 'pause': queue.paused ? queue.resume() : queue.pause(); log(queue.paused ? '⏸ pause' : '▶ reprise'); break;
     case 'skip': queue.skip(); break;
     case 'erase': if (queue.eraseNow()) {if (queue.current) gallery.delete(queue.current.item.n); log('🧽 effacement immédiat demandé par la régie (pas sur la corde)');} break;
+    case 'album': broadcast({type: 'album-show'}); log(`📚 album montré (${album.size} croquis)`); break;
+    case 'voix': voixOn = typeof m.on === 'boolean' ? m.on : !voixOn; log(voixOn ? '🗣 voix du peintre activée' : '🔇 voix du peintre coupée'); break;
+    case 'dire': if (/^[a-z]{2,12}$/.test(String(m.categorie ?? ''))) broadcast({type: 'dire', categorie: m.categorie}); break;
     case 'objectif': if (session.setObjectif(m.value)) log(`🎯 objectif du live : ${session.objectif} abonnés`); break;
     case 'objectifLikes': if (session.setObjectifLikes(m.value)) log(`❤️ objectif de likes : ${session.likesObjectif}`); break;
     case 'ban': {
       const r = registry.find((x) => x.n === Number(m.n));
-      if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); gallery.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
+      if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); gallery.delete(r.n); album.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
       break;
     }
   }
@@ -245,13 +276,13 @@ const server = http.createServer(async (req, res) => {
   let url;
   try {url = decodeURIComponent(new URL(req.url, 'http://x').pathname);} catch {res.writeHead(400); return res.end();}
   // tunnel public : la scène et ses fichiers seulement
-  if (isPublic(req) && (url === '/health' || url === '/control' || url.startsWith('/test/'))) {res.writeHead(403, {'content-type': 'text/plain; charset=utf-8'}); return res.end('réservé à ton ordinateur');}
+  if (isPublic(req) && (url === '/health' || url === '/control' || url === '/album' || url.startsWith('/test/'))) {res.writeHead(403, {'content-type': 'text/plain; charset=utf-8'}); return res.end('réservé à ton ordinateur');}
   if (url === '/health') {
     const q = queue.snapshot();
     return json(res, 200, {ok: true, pid: process.pid, mode: S.mode, connected: S.connected, graffeur: graffeurMode, enFile: q.waiting.length, enCours: q.current?.item.n ?? null,
       phase: q.current?.phase ?? null, habitants: registry.size, portraitsEnMemoire: portraits.size, clients: clients.size, liveFollows: session.abonnes,
       session: session.snapshot(), ecrans: ecrans(), port: PORT, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null,
-      galerie: gallery.size, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
+      galerie: gallery.size, album: album.size, voix: voixOn, commentaires: S.comments, lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
   }
   const pm = url.match(/^\/portrait\/(\d+)\.png$/);
   if (pm) {
@@ -270,6 +301,15 @@ const server = http.createServer(async (req, res) => {
     try {return json(res, 200, {messages: await replay.feed(Buffer.concat(chunks))});} catch (e) {return json(res, 400, {error: String(e?.message ?? e)});}
   }
   if (url === '/test/flush' && TEST) {registry.flush(); return json(res, 200, {ok: true});}
+  const am = url.match(/^\/album\/(\d+)\.png$/);
+  if (am) {
+    const e = album.get(Number(am[1]));
+    if (!e) {res.writeHead(404, {'cache-control': 'no-store'}); return res.end();}
+    res.writeHead(200, {'content-type': 'image/png', 'cache-control': 'no-store'});
+    return res.end(e.png);
+  }
+  if (url === '/album') return serveFile(res, path.join(ROOT, 'live/album.html'));
+  if (url.startsWith('/voix/')) {const name = url.slice(6); return serveFile(res, /^[a-z]+-\d{2}\.mp3$|^repliques\.json$/.test(name) ? path.join(VOIX_DIR, name) : null);}
   if (url === '/control') return serveFile(res, path.join(ROOT, 'live/control.html'));
   if (url.startsWith('/audio/')) {const f = path.join(ROOT, path.normalize(url)); return serveFile(res, inside(path.join(ROOT, 'audio'), f) ? f : null);}
   if (!fs.existsSync(DIST)) {res.writeHead(500, {'content-type': 'text/plain; charset=utf-8'}); return res.end('Scène non construite : lance « npm run live:build ».');}
@@ -328,7 +368,7 @@ setInterval(() => {
     log(`⚠ écran lent : ${slow.map((x) => `${x.fps} img/s (${x.qualite})`).join(', ')} — active l'accélération matérielle (OBS) ou ferme les programmes lourds`);
   }
   broadcast({type: 'log', lines: S.log.slice(-30), sante: {lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6),
-    ecrans: clients.size, portraits: portraits.size, affichage: e, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null}, lien: S.lien}, (c) => c.admin);
+    ecrans: clients.size, portraits: portraits.size, commentaires: S.comments, affichage: e, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null}, lien: S.lien}, (c) => c.admin);
 }, 2000);
 setInterval(() => pushState(), 1000); // re-synchronisation régulière des horloges des écrans
 

@@ -307,4 +307,84 @@ test('objectif de likes : la barre avance, feu d’artifice une fois atteint, r�
   } finally {c.close(); await srv.stop();}
 });
 
+test('likes : un feu d’artifice à CHAQUE palier (500, 1000, 1500…), même après un réglage de la régie', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  const c = await wsClient(srv.url);
+  try {
+    const fan = user(71);
+    for (let i = 0; i < 16; i++) await srv.frame(F.frame(F.like(fan, 100)));   // 1 600 likes, par paquets de 100
+    await waitFor(() => c.of('likes-objectif').length === 3, {timeout: 8000, what: '3 feux (500, 1000, 1500)'});
+    assert.deepEqual(c.of('likes-objectif').map((m) => m.atteint), [500, 1000, 1500]);
+    // la régie double l'objectif suivant (2000 -> 2500 : écart 1000), puis les paliers gardent cet écart
+    c.send({cmd: 'objectifLikes', value: 2500});
+    await waitFor(() => c.last('state')?.session?.likesObjectif === 2500, {what: 'objectif 2500'});
+    for (let i = 0; i < 20; i++) await srv.frame(F.frame(F.like(fan, 100)));   // 3 600
+    await waitFor(() => c.of('likes-objectif').length === 5, {timeout: 8000, what: 'feux 2500 et 3500'});
+    assert.deepEqual(c.of('likes-objectif').slice(3).map((m) => m.atteint), [2500, 3500]);
+  } finally {c.close(); await srv.stop();}
+});
+
+test('commentaires : petite réaction à l’écran (pseudo seulement, modéré, débit limité) ; voix et album servis ; régie voix/album/dire', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  const c = await wsClient(srv.url), scene = await wsClient(srv.url, {cle: null});
+  try {
+    await srv.frame(F.frame(F.chat(user(80), 'trop beau ce live'), F.chat(user(81), 'salut')));
+    await waitFor(() => scene.of('comment').length >= 1, {what: 'réaction au commentaire'});
+    assert.deepEqual(scene.of('comment')[0], {type: 'comment', pseudo: 'fan_80'}, 'le pseudo, jamais le texte');
+    await sleep(800);
+    await srv.frame(F.frame(F.chat(F.tiktokUser({id: 9001, nickname: 'connard', displayId: 'x9001'}), 'hello')));
+    await sleep(900);
+    assert.ok(!scene.of('comment').some((m) => /connard/.test(m.pseudo)), 'pseudo insultant : aucune réaction');
+    assert.ok(scene.of('comment').length <= 2, 'débit limité');
+    // voix du peintre : 43 répliques, fichiers servis, rien d'autre
+    const man = await (await fetch(`${srv.url}/voix/repliques.json`)).json();
+    assert.equal(man.repliques.length, 43);
+    for (const cat of ['debut', 'couleur', 'fin', 'croquis', 'calme', 'cadeau', 'feu', 'objectif', 'rush', 'efface']) assert.ok(man.repliques.some((r) => r.categorie === cat), cat);
+    for (const r of man.repliques) assert.ok(!/\[/.test(r.texte), 'pas de balise dans le texte affiché');
+    const mp3 = await fetch(`${srv.url}/voix/${man.repliques[0].fichier}`);
+    assert.equal(mp3.status, 200); assert.equal(mp3.headers.get('content-type'), 'audio/mpeg'); assert.ok((await mp3.arrayBuffer()).byteLength > 5000);
+    assert.equal((await fetch(`${srv.url}/voix/SCRIPT-ELEVENLABS.md`)).status, 404);
+    assert.equal((await fetch(`${srv.url}/voix/..%2F..%2Fpackage.json`)).status, 404);
+    // régie : voix coupée / remise, faire dire, montrer l'album
+    assert.equal(c.last('state').voix, true);
+    c.send({cmd: 'voix', on: false}); await waitFor(() => c.last('state')?.voix === false, {what: 'voix coupée'});
+    c.send({cmd: 'voix', on: true}); await waitFor(() => c.last('state')?.voix === true, {what: 'voix remise'});
+    c.send({cmd: 'dire', categorie: 'calme'}); c.send({cmd: 'dire', categorie: '../x'}); c.send({cmd: 'album'});
+    await waitFor(() => scene.of('dire').length === 1 && scene.of('album-show').length === 1, {what: 'dire + album'});
+    assert.equal(scene.of('dire')[0].categorie, 'calme');
+    scene.send({cmd: 'album'}); await sleep(300);
+    assert.equal(scene.of('album-show').length, 1, 'sans clé : refusé');
+  } finally {c.close(); scene.close(); await srv.stop();}
+});
+
+test('album du live : chaque croquis terminé y entre (vignette en mémoire), jamais ceux effacés par la panique ni les retirés', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  const c = await wsClient(srv.url);
+  try {
+    await srv.frame(F.frame(F.follow(user(91, {avatar: av.url('/ok/selfie.jpg')})), F.follow(user(92, {avatar: av.url('/ok/chat.webp')})), F.follow(user(93, {avatar: av.url('/ok/cafe.jpg')}))));
+    await waitFor(() => c.last('state')?.album?.total === 3, {timeout: 25000, what: '3 croquis dans l’album'});
+    const st = c.last('state').album;
+    assert.deepEqual(st.items.map((i) => [i.n, i.pseudo]), [[1, 'fan_91'], [2, 'fan_92'], [3, 'fan_93']]);
+    const r = await fetch(srv.url + st.items[0].src);
+    assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
+    const m = await sharp(Buffer.from(await r.arrayBuffer())).metadata();
+    assert.deepEqual([m.width, m.height], [192, 192]);
+    c.send({cmd: 'ban', n: 2});
+    await waitFor(() => c.last('state')?.album?.total === 2, {what: 'retiré de l’album'});
+    assert.equal((await fetch(`${srv.url}/album/2.png`)).status, 404);
+    // panique : jamais dans l'album
+    await srv.frame(F.frame(F.follow(user(94, {avatar: av.url('/ok/astronaute.jpg')}))));
+    await waitFor(async () => (await srv.health()).enCours === 4, {timeout: 15000, what: 'n°4 en cours'});
+    c.send({cmd: 'erase'});
+    await waitFor(async () => (await srv.health()).enCours === null, {timeout: 15000, what: 'fin du n°4'});
+    await sleep(500);
+    assert.equal(c.last('state').album.total, 2);
+    assert.equal((await (await fetch(`${srv.url}/health`)).json()).album, 2);
+    // page album : sur l'ordinateur oui, par le tunnel public non
+    assert.equal((await fetch(`${srv.url}/album`)).status, 200);
+    const pub = await fetch(`${srv.url}/album`, {headers: {'x-forwarded-for': '1.2.3.4'}});
+    assert.equal(pub.status, 403);
+  } finally {c.close(); await srv.stop();}
+});
+
 async function srv0(args, opts) {return startServer(args, opts);}

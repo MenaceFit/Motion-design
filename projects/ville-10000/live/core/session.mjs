@@ -35,7 +35,8 @@ export class LiveSession {
     const n = Math.round(Number(v));
     if (!Number.isFinite(n) || n < 10 || n > 10_000_000) return false;
     this.likesObjectif = Math.max(n, this.likes + 1);
-    this.likesPalier = n;            // l'objectif choisi en régie donne aussi le pas des paliers suivants
+    // le pas des paliers suivants = l'écart depuis le dernier palier atteint (500 -> 1000 -> 1500…, jamais 500 -> 1500 -> 3000)
+    this.likesPalier = Math.max(10, this.likesObjectif - (this.likesAtteints.at(-1)?.objectif ?? 0));
     return true;
   }
   /** Un abonnement du live. id = identifiant TikTok (null : toujours compté). Renvoie l'objectif atteint, sinon null. */
@@ -60,7 +61,7 @@ export class LiveSession {
     const n = Math.round(Number(v));
     if (!Number.isFinite(n) || n < 1 || n > 10000) return false;
     this.objectif = Math.max(n, this.abonnes + 1);
-    this.palier = n;
+    this.palier = Math.max(1, this.objectif - (this.atteints.at(-1)?.objectif ?? 0));
     return true;
   }
   viewers(n) {

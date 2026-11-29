@@ -16,6 +16,7 @@ export const DEFAULTS = Object.freeze({
   port: 8787,
   silenceMinutes: 3,     // sans aucun message de TikTok pendant ce temps : reconnexion automatique
   ouvrirNavigateur: true,
+  voix: true,            // voix du peintre (fichiers voix/peintre/*.mp3) ; coupable aussi depuis la régie
 });
 export const KEY_NAMES = ['ANTHROPIC_API_KEY', 'EULER_API_KEY', 'GRAFFEUR_MODEL'];
 export const KEY_FILES = ['cles.txt', 'cles.txt.txt', 'clés.txt', 'clés.txt.txt', '.env'];
@@ -91,6 +92,7 @@ export function normalizeSettings(raw = {}) {
     if (RYTHMES_REGLABLES.includes(raw.rythme)) s.rythme = raw.rythme;
     else warnings.push(`« rythme » doit être ${RYTHMES_REGLABLES.join(', ')} (reçu : ${JSON.stringify(raw.rythme)}) : auto utilisé.`);
   }
+  if (raw.voix !== undefined) s.voix = raw.voix !== false && raw.voix !== 'false';
   if (raw.ouvrirNavigateur !== undefined) s.ouvrirNavigateur = raw.ouvrirNavigateur !== false && raw.ouvrirNavigateur !== 'false';
   if (!s.palier) s.palier = s.objectif;
   return {settings: s, warnings};

@@ -288,3 +288,15 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Lien https pour la source « Lien » de LIVE Studio (tunnel Cloudflare gratuit, lanceur choix 3), régie protégée par
   une clé, scène seule accessible par le lien. Vrai tunnel non lançable depuis l'atelier (refus de sécurité) : testé
   avec un faux cloudflared. 113 tests.
+
+## 2026-11-29 (7) — Live : voix du peintre, réactions aux commentaires, album du live
+- Voix ElevenLabs v3 de l'utilisateur (prise unique de 1 min 43) découpée en 43 répliques (`voix/peintre/*.mp3` +
+  `repliques.json`) : silences + alignement durée/texte, vérifié sur la forme d'onde. Le peintre parle à chaque action
+  (probabilités par catégorie, pas de répétition, priorités), bulle = texte dit, bouche synchronisée sur le volume,
+  musique baissée pendant qu'il parle. Régie : voix on/off, « faire dire ».
+- Apprentissage : sur une prise TTS d'un seul bloc, `[long pause]` ne donne que ~0,35 s de silence, à peine plus que
+  les pauses internes : la détection de silences seule ne suffit pas, il faut l'aligner sur la longueur des phrases.
+- Chaque commentaire : petite bulle « 💬 pseudo » + hochement de tête (pseudo modéré seulement, débit limité).
+- Album du live : tous les croquis terminés (vignettes en mémoire, jamais sur disque), compteur à l'écran, album montré
+  quand c'est calme ou depuis la régie, page locale /album.
+- Bug corrigé : réglage de l'objectif depuis la régie qui faussait le pas des paliers suivants. 118 tests.

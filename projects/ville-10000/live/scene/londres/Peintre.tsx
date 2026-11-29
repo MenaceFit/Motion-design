@@ -13,6 +13,8 @@ export type PeintreProps = {
   cible: [number, number] | null;   // point visé par le pinceau (coordonnées du cadre 1080×1920)
   couleur: string;           // peinture au bout du pinceau
   regard?: [number, number] | null; // ce que regarde le peintre (sinon : le pinceau ou les spectateurs)
+  parle?: number;            // 0..1 : volume de la voix en ce moment (bouche synchronisée sur l'audio)
+  hoche?: number;            // 0..1 : petit hochement de tête (un commentaire vient d'arriver)
 };
 
 const BASE: [number, number] = [250, 1700];      // pieds
@@ -72,7 +74,7 @@ export const Peintre: React.FC<PeintreProps> = (p) => {
   const {t, etat, k, cible, couleur} = p;
   const {x, y, lean} = peintrePose(p);
   const breath = 1 + 0.012 * Math.sin(t * 2.2);
-  const bob = etat === 'peinture' ? 1.2 * Math.sin(t * 9) : 2.5 * Math.sin(t * Math.PI * 1.6);
+  const bob = (etat === 'peinture' ? 1.2 * Math.sin(t * 9) : 2.5 * Math.sin(t * Math.PI * 1.6)) + 7 * (p.hoche ?? 0) * Math.sin((p.hoche ?? 0) * Math.PI * 4);
   const blink = (t % 3.7) < 0.12 || (t % 11.3) < 0.1 ? 0.12 : 1;
   // cible du pinceau en repère local (y vers le haut négatif)
   const toLocal = (w: [number, number]): [number, number] => rot([w[0] - x, w[1] - y], -lean); // repère du corps (penché)
@@ -130,8 +132,10 @@ export const Peintre: React.FC<PeintreProps> = (p) => {
           <circle cx={0} cy={-690} r={82} fill="#f1c7a1" />
           {/* barbe */}
           <path d="M-74 -684 Q-70 -612 0 -600 Q70 -612 74 -684 Q60 -640 0 -636 Q-60 -640 -74 -684 Z" fill="#c4632d" />
-          {/* bouche */}
-          {joie
+          {/* bouche : synchronisée sur le volume de la voix quand il parle */}
+          {(p.parle ?? 0) > 0.04
+            ? <ellipse cx={0} cy={-650} rx={14 + 6 * Math.min(1, p.parle!)} ry={3 + 15 * Math.min(1, p.parle!)} fill="#5a1f2a" />
+            : joie
             ? <path d="M-26 -660 Q0 -618 26 -660 Z" fill="#5a1f2a" stroke="#5a1f2a" strokeWidth={3} strokeLinejoin="round" />
             : concentre
               ? <g><ellipse cx={4} cy={-648} rx={8} ry={6} fill="#5a1f2a" /><ellipse cx={14} cy={-644} rx={6} ry={4} fill="#ff8aa0" /></g>

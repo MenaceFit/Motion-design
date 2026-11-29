@@ -1,7 +1,7 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **113 tests, 113 réussis** : 98 dans `npm test` et
-15 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
+Dernière exécution complète : 2026-11-29, sur le code livré. **118 tests, 118 réussis** : 101 dans `npm test` et
+17 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
 **léger** (le live seul : 102 Mo sous Linux, ~89 Mo sous Windows, sans Remotion ni outil de construction) : diagnostic ✓
@@ -10,8 +10,8 @@ npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows 
 (installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (98 tests ; installation légère suffisante)
-npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 113 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation, lien https (101 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 118 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -100,6 +100,18 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
     pour une cible proche → poses proches calculées pour la main, pinceau orienté.
 26. **Bulle du peintre cachée derrière un cadre** de la galerie (revue visuelle) : ordre d'affichage corrigé.
 27. **Archive Mac de cloudflared jugée « trop petite »** (test du lien) : la taille était contrôlée avant décompression.
+
+28. **Paliers de likes qui s'emballaient après un réglage de la régie** (test de session) : « ×2 » donnait le pas
+    500 → 1 500 → 3 000 au lieu de 500 → 1 000 → 1 500 ; le pas est maintenant l'écart depuis le dernier palier atteint
+    (même correction pour l'objectif d'abonnés).
+
+Voix du peintre (ajout du 29/11) : la prise ElevenLabs unique (1 min 43) a été découpée en 43 fichiers par détection
+des silences + alignement sur la longueur attendue de chaque phrase, vérifié sur la forme d'onde (43 blocs nets) et
+par un comptage de syllabes par segment. Ce découpage est une mesure : écoute-les une fois depuis la régie
+(« Faire dire ») avant le premier live. Testés : 43 fichiers servis et décodés dans le navigateur, une réplique par
+action, bulle = texte dit, bouche synchronisée, voix coupable depuis la régie ; réactions aux commentaires (pseudo
+seul, modéré, débit limité) ; album (entrée à la fin de chaque croquis, jamais après la panique ni après un retrait,
+page locale seulement) ; feu d'artifice à 500, 1 000, 1 500 puis après réglage de la régie.
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Le vrai lien https** : ouvrir un tunnel public depuis mon atelier a été refusé par son contrôle de sécurité (et le

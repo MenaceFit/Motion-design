@@ -186,7 +186,7 @@ export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number}
 // ------------------------------------------------------------------ bulle du peintre
 export const Bulle: React.FC<{texte: string | null; x: number; y: number; age: number}> = ({texte, x, y, age}) => !texte ? null : (
   <div data-testid="bulle" style={{position: 'absolute', left: x, top: y, zIndex: 20, transform: `scale(${backOut(age * 4)})`, transformOrigin: '10% 100%', background: '#fffdf6', color: '#1d1832',
-    fontFamily: FONT, fontSize: 26, padding: '10px 18px', borderRadius: 22, border: '3px solid #1d1832', boxShadow: '0 6px 0 rgba(4,6,22,0.4)', whiteSpace: 'nowrap'}}>
+    fontFamily: FONT, fontSize: 26, padding: '10px 18px', borderRadius: 22, border: '3px solid #1d1832', boxShadow: '0 6px 0 rgba(4,6,22,0.4)', width: 'max-content', maxWidth: 620, lineHeight: 1.2}}>
     {texte}
     <div style={{position: 'absolute', left: 26, bottom: -18, width: 0, height: 0, borderLeft: '12px solid transparent', borderRight: '12px solid transparent', borderTop: '18px solid #1d1832'}} />
   </div>

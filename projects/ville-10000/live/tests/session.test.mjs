@@ -54,3 +54,15 @@ test('objectif de likes : la barre se remplit, une fête par palier (500 -> 1000
   assert.equal(s.setObjectifLikes(5000), true); assert.equal(s.likesObjectif, 5000);
   assert.deepEqual(s.bilan().objectifsLikesAtteints, [500, 1000]);
 });
+
+test('régie : changer l’objectif garde des paliers réguliers (pas de saut 500 -> 1500 -> 3000)', () => {
+  const s = new LiveSession({objectifLikes: 500, objectif: 20});
+  s.like(600);                       // feu à 500, prochain 1000
+  assert.ok(s.setObjectifLikes(1500)); // écart depuis 500 : 1000
+  assert.equal(s.like(900).atteint, 1500);
+  assert.equal(s.likesObjectif, 2500);
+  for (let i = 0; i < 20; i++) s.follow(`id${i}`);   // objectif 20 atteint -> 40
+  assert.ok(s.setObjectif(45));      // écart depuis 20 : 25
+  for (let i = 20; i < 45; i++) s.follow(`id${i}`);
+  assert.equal(s.objectif, 70);
+});

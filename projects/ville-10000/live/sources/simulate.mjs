@@ -31,6 +31,7 @@ export function simulate(h, {rate = 6} = {}) {
     else h.follow(u);
     setTimeout(next, rate * 1000 * (0.4 + Math.random() * 1.2));
   };
+  setInterval(() => {const p = `test_chat${Math.ceil(Math.random() * 40)}`; h.comment?.({uniqueId: p, nickname: p});}, 2300);
   setInterval(() => h.like(Math.ceil(Math.random() * 30)), 1500);
   setInterval(() => Math.random() < 0.3 && h.gift(`test_fan${i}`, Math.ceil(Math.random() * 5)), 9000);
   setTimeout(next, 1500);

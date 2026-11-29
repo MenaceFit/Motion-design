@@ -10,6 +10,8 @@ import {Peintre, pinceauMonde, type PeintreEtat} from './Peintre';
 import {Toile, brushUV} from './Toile';
 import {Enseigne, BarreLikes, PanneauFile, Galerie, Plaque, Bulle, ZONE} from './Panneaux';
 import {Feux, lancerFeux, feuxActifs} from './Feux';
+import {voix} from './voix';
+import {Album, Reactions} from './Album';
 import './londres.css';
 
 const BULLES = ['Brilliant !', 'Magnifique !', 'Quel style !', 'Chef-d’œuvre !', 'Lovely !', 'Superbe !'];
@@ -57,7 +59,8 @@ export const LondresApp: React.FC = () => {
     }, 2000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => sound.init(), []);
+  useEffect(() => {sound.init(); voix.init();}, []);
+  voix.actif = state?.voix !== false;
 
   // ---------------------------------------------------------------- phases (vraie peinture ou invitation)
   const realPh = phaseOf(paint);
@@ -94,7 +97,28 @@ export const LondresApp: React.FC = () => {
     if (ph.phase === 'peinture') sound.spray(shown.timings.peinture * 1000 * (1 - ph.k), 0.1 * g);
     if (ph.phase === 'pose') {sound.play(isDemo ? 'chime' : 'pop', g); if (!isDemo) {setTimeout(() => sound.play('boing', 0.6), 120); setTimeout(() => sound.play('tick', 0.8), 260);}}
     if (ph.phase === 'effacement') {sound.play('swish', 0.5 * g);}
+    // voix : une réplique par action (probabilités choisies pour qu'une même phrase revienne rarement)
+    if (isDemo) {if (ph.phase === 'approche') voix.dire('croquis', {proba: 0.6});}
+    else if (ph.phase === 'approche') {
+      if ((state?.queueTotal ?? state?.queue?.length ?? 0) >= 8 && performance.now() - lastRush.current > 90000 && voix.dire('rush', {prio: 2})) lastRush.current = performance.now();
+      else voix.dire('debut', {proba: 0.5, prio: 2});
+    }
+    else if (ph.phase === 'pose') voix.dire('fin', {proba: 0.7, prio: 2});
+    else if (ph.phase === 'effacement' && shown.item.retire) voix.dire('efface', {prio: 3});
   });
+  const lastRush = useRef(-1e9);
+  // passage aux couleurs (portrait en étapes) : 1 fois sur 3
+  const couleurDite = useRef(0);
+  useEffect(() => {
+    if (realActive && ph?.phase === 'peinture' && atlas && reveal > 0.56 && couleurDite.current !== shown!.item.n) {couleurDite.current = shown!.item.n; voix.dire('couleur', {proba: 0.33});}
+  });
+  // calme : rien de vrai à l'écran et personne n'a parlé depuis 14 s
+  useEffect(() => {
+    const id = setInterval(() => {if (!calmeRef.current) return; if (voix.depuis() > 14) voix.dire('calme');}, 1000);
+    return () => clearInterval(id);
+  }, []);
+  const calmeRef = useRef(false);
+  calmeRef.current = !realActive && online && !state?.paused;
 
   // ---------------------------------------------------------------- fêtes (objectifs, cadeaux)
   const party = fx.filter((x) => (x.kind === 'objectif' || x.kind === 'likes-objectif') && nowFrame() - x.at < 165).slice(-1)[0];
@@ -107,8 +131,26 @@ export const LondresApp: React.FC = () => {
       if (x.kind === 'likes-objectif') lancerFeux(14);
       if (x.kind === 'objectif') lancerFeux(8);
       if (x.kind === 'gift') lancerFeux(Math.min(5, 1 + Math.floor((x.count ?? 1) / 2)));
+      if (x.kind === 'likes-objectif') voix.dire('feu', {prio: 4});
+      if (x.kind === 'objectif') voix.dire('objectif', {prio: 4});
+      if (x.kind === 'gift' && performance.now() - lastGiftVoice.current > 8000 && voix.dire('cadeau', {prio: 3})) lastGiftVoice.current = performance.now();
+      if (x.kind === 'dire' && x.categorie) voix.dire(x.categorie, {prio: 5});
+      if (x.kind === 'comment') sound.play('blip', 0.25);
+      if (x.kind === 'album-show') albumAt.current = performance.now();
     }
   });
+  const lastGiftVoice = useRef(-1e9);
+  // album du live : depuis la régie, ou tout seul quand c'est calme (toutes les ~3 min, s'il y a au moins 3 croquis)
+  const albumAt = useRef(-1e9), albumAuto = useRef(performance.now());
+  const albumTotal = state?.album?.total ?? 0;
+  const ALBUM_S = Math.min(22, 9 + albumTotal * 0.25);
+  if (!realActive && albumTotal >= 3 && performance.now() - albumAuto.current > 180000 && performance.now() - albumAt.current > 180000) {albumAt.current = performance.now(); albumAuto.current = performance.now();}
+  const albumAge = (performance.now() - albumAt.current) / 1000;
+  const albumVisible = albumTotal > 0 && albumAge < ALBUM_S;
+  // réactions aux commentaires (3 s chacune, 5 au plus)
+  const reactions = fx.map((x, i) => ({x, i})).filter(({x}) => x.kind === 'comment' && nowFrame() - x.at < 90).slice(-5)
+    .map(({x}) => ({pseudo: x.pseudo ?? '', age: (nowFrame() - x.at) / FPS, i: x.at}));
+  const hoche = reactions.length ? Math.max(0, 1 - reactions[reactions.length - 1].age / 0.8) : 0;
   const recentGift = fx.filter((x) => x.kind === 'gift' && nowFrame() - x.at < 75).slice(-1)[0];
 
   // ---------------------------------------------------------------- le peintre
@@ -118,7 +160,7 @@ export const LondresApp: React.FC = () => {
   const uv = etat === 'peinture' ? brushUV(reveal, atlas) : null;
   const cible: [number, number] | null = uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
   const couleur = atlas && reveal < 0.55 ? '#1d1832' : it?.look?.tenue ?? '#ff4f8b';
-  const peintreProps = {t, etat, k: ek, cible, couleur};
+  const peintreProps = {t, etat, k: ek, cible, couleur, parle: sound.level() || (voix.parle && sound.ctxState !== 'running' ? 0.35 + 0.35 * Math.sin(t * 22) : 0), hoche};
   const tip = pinceauMonde(peintreProps);
 
   // bulle
@@ -131,6 +173,8 @@ export const LondresApp: React.FC = () => {
     if (ph.phase === 'effacement') bulle = isDemo ? null : 'Au suivant !';
     bulleAge = ph.k * shown!.timings[ph.phase as 'pose'];
   }
+  // la voix a priorité : la bulle affiche exactement ce que dit le peintre
+  if (voix.texte) {bulle = voix.texte; bulleAge = voix.age;}
   const {x: px} = {x: 250 + (etat === 'peinture' && cible ? clamp((cible[0] - 640) * 0.55, 0, 190) : 0)};
 
   const recent = [...(state?.recent ?? [])].reverse();
@@ -144,7 +188,7 @@ export const LondresApp: React.FC = () => {
     demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: !!portrait && !!it?.portrait && !portrait.failed && portrait.atlas,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
-    peintre: {etat, pinceau: tip}, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
+    peintre: {etat, pinceau: tip, parle: peintreProps.parle}, voix: voix.etat(), album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
   return (
@@ -175,6 +219,11 @@ export const LondresApp: React.FC = () => {
       <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} />
       <Galerie t={t} recent={recent} envol={envol} toile={T} />
       <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} />
+      <Reactions items={reactions} />
+      {albumTotal > 0 && <div data-testid="album-compteur" style={{position: 'absolute', left: ZONE.galerie.x + ZONE.galerie.w - 200, top: ZONE.galerie.y - 30, zIndex: 6,
+        background: '#3a2b6b', color: '#fff', borderRadius: 18, padding: '4px 16px', fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 22,
+        transform: `rotate(-3deg) scale(${1 + 0.04 * Math.sin(t * 2.4)})`}}>📚 {albumTotal} croquis</div>}
+      {albumVisible && <Album items={state!.album!.items} total={albumTotal} age={albumAge} duree={ALBUM_S} />}
       <Bulle texte={bulle} x={px + 60} y={852} age={bulleAge} />
       {hearts.map((h) => Array.from({length: Math.min(4, Math.ceil((h.count ?? 1) / 8))}, (_, i) => (
         <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 960 + i * 16, top: 1500, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>

@@ -347,6 +347,50 @@ test('Londres : décor animé, Big Ben à l’heure réelle, peintre dont le pin
   } finally {regie.close(); await page.close(); await srv.stop();}
 });
 
+test('Londres : la voix du peintre parle à chaque action (bulle = réplique, bouche synchronisée), réactions aux commentaires, album du live', {timeout: 240000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors, live} = await openScene(srv);
+  const regie = await wsClient(srv.url);
+  try {
+    await waitFor(async () => (await live()).voix?.decodees === 43, {timeout: 30000, what: '43 répliques décodées'});
+    assert.equal((await live()).sounds.state, 'running');
+    // la régie fait parler le peintre : bulle = texte de la réplique, bouche qui bouge avec le volume
+    regie.send({cmd: 'dire', categorie: 'calme'});
+    await waitFor(async () => (await live()).voix.derniere === 'calme', {timeout: 8000, what: 'réplique « calme »'});
+    const texte = (await live()).voix.texte;
+    assert.ok(texte && !texte.includes('['), texte);
+    assert.equal(await page.getByTestId('bulle').innerText(), texte);
+    let bouche = 0;
+    for (let i = 0; i < 20 && !bouche; i++) {if ((await live()).peintre.parle > 0.1) bouche++; await sleep(80);}
+    assert.ok(bouche, 'la bouche bouge pendant qu’il parle');
+    // des portraits : il parle pendant les actions (début, fin), sans jamais se couper la parole
+    await srv.frame(F.frame(...[1, 2, 3].map((i) => F.follow(user(300 + i, av.url('/ok/selfie.jpg'))))));
+    await waitFor(async () => (await live()).voix.dites >= 3, {timeout: 90000, what: 'au moins 2 répliques pendant les portraits'});
+    // un commentaire : le pseudo monte dans une petite bulle, le peintre hoche la tête
+    await srv.frame(F.frame(F.chat(user(320), 'coucou le peintre')));
+    await waitFor(async () => (await page.getByTestId('reaction').count()) > 0, {timeout: 8000, what: 'réaction au commentaire'});
+    assert.match(await page.getByTestId('reaction').first().innerText(), /e2e_320/);
+    assert.doesNotMatch(await page.getByTestId('reaction').first().innerText(), /coucou/, 'jamais le texte du commentaire');
+    // album : compteur à l'écran, puis l'album complet montré depuis la régie
+    await waitFor(async () => (await live()).album.total >= 2, {timeout: 90000, what: '2 croquis dans l’album'});
+    assert.match(await page.getByTestId('album-compteur').innerText(), /croquis/);
+    regie.send({cmd: 'album'});
+    await waitFor(() => page.getByTestId('album').isVisible(), {timeout: 8000, what: 'album à l’écran'});
+    await sleep(1500);
+    assert.ok((await page.getByTestId('album-carte').count()) >= 2);
+    const imgsOk = await page.evaluate(() => [...document.querySelectorAll('[data-testid=album-carte] img')].every((i) => i.complete && i.naturalWidth === 192));
+    assert.ok(imgsOk, 'vignettes chargées');
+    await page.screenshot({path: `${SHOTS}/londres-album.jpg`, type: 'jpeg', quality: 80});
+    // voix coupée depuis la régie : il ne parle plus
+    regie.send({cmd: 'voix', on: false});
+    await waitFor(async () => (await live()).voix.actif === false, {what: 'voix coupée'});
+    const n = (await live()).voix.dites;
+    regie.send({cmd: 'dire', categorie: 'fin'}); await sleep(1000);
+    assert.equal((await live()).voix.dites, n);
+    assert.deepEqual(errors, []);
+  } finally {regie.close(); await page.close(); await srv.stop();}
+});
+
 test('Londres, fenêtre plus petite que 1080×1920 : décor et panneaux remplissent le cadre 9:16 centré', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   try {

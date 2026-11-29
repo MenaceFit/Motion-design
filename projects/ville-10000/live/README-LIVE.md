@@ -15,6 +15,18 @@ au suivant. Pour choisir l'apparence de son petit personnage : `moi DJ violet`.
 - **la file d'attente** avec les médaillons des personnes (numérotés), l'objectif d'abonnés du live (🎯) et le nombre
   de portraits peints ;
 - **la galerie** des 4 derniers portraits, la **plaque** du nom sous la toile, les **bulles** du peintre ;
+- **la voix du peintre** (43 répliques ElevenLabs, dossier `voix/peintre/`) : une phrase à chaque action — début
+  d'un portrait (1 fois sur 2), passage aux couleurs (1 fois sur 3), fin (7 fois sur 10), croquis de bienvenue, invitation
+  quand c'est calme (toutes les 14 s s'il ne se passe rien), merci pour un cadeau, feu d'artifice, objectif atteint,
+  « il y a du monde ». Tirage au hasard sans répéter la même deux fois de suite ; la **bulle affiche exactement ce qu'il
+  dit**, sa **bouche bouge au rythme de la voix** et la musique baisse pendant qu'il parle ;
+- **chaque commentaire** fait monter une petite bulle « 💬 pseudo ✎ » et le peintre hoche la tête (le pseudo seulement,
+  jamais le texte du commentaire : rien d'insultant ne peut s'afficher) ;
+- **l'album du live** : le compteur « 📚 N croquis » au-dessus de la galerie, et l'album complet (tous les croquis de ce
+  live avec les pseudos) qui s'affiche tout seul quand c'est calme (toutes les ~3 min) ou depuis la régie. Sur ton
+  ordinateur, la page **http://localhost:8787/album** les montre tous (clic droit → enregistrer pour en garder un).
+  Les croquis restent **en mémoire** pendant le live et ne sont jamais écrits sur le disque ;
+- **likes** : feu d'artifice à **chaque** palier (500, 1 000, 1 500… avec `"objectifLikes": 500`) ;
 - quand personne n'attend, le peintre peint une **invitation** (« TON PORTRAIT ICI ? »), sans jamais créer de faux
   habitant, et un vrai spectateur passe aussitôt devant.
 
@@ -91,6 +103,9 @@ public existe). Ouvre-la toujours depuis le lanceur ou l'adresse qu'il affiche.
 | Retirer | enlève quelqu'un (troll, pseudo déplacé) de la file, de la galerie et des vidéos |
 | Ajouter à la main | si TikTok coupe le connecteur : tu tapes le pseudo, le live continue |
 | Objectif −5 / +5 · Likes ÷2 / ×2 | ajuste l'objectif d'abonnés et l'objectif de likes en direct |
+| 🗣 Voix : active / coupée | coupe ou remet la voix du peintre (ou `"voix": false` dans `reglages.json`) |
+| Faire dire : 👋 🎨 ✨ 🎁 🎆 ✏️ | le peintre dit tout de suite une réplique de cette catégorie (pour relancer le chat) |
+| 📚 Montrer l'album · voir l'album ici | affiche l'album à l'écran du live · ouvre la page de tous les croquis |
 | 🔗 lien · 👀 spectateurs · Écran | lien https à coller dans LIVE Studio ; spectateurs ; fluidité et taille réelle de la capture |
 
 ## 6. Règles TikTok : ce que fait le live pour éviter les sanctions, et ce que TU dois faire

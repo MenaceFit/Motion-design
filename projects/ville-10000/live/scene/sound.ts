@@ -5,6 +5,8 @@ let ctx: AudioContext | null = null;
 const buffers = new Map<string, AudioBuffer>();
 let master: GainNode | null = null;
 let failures = 0;
+let musicGain: GainNode | null = null;
+let voice: {src: AudioBufferSourceNode; an: AnalyserNode; data: Float32Array} | null = null;
 const muted = new URLSearchParams(location.search).get('son') === '0';
 
 async function load(name: string, url: string) {
@@ -23,9 +25,37 @@ export const sound = {
     load('music', '/audio/musique-nuit-96bpm-boucle20s.mp3').then(() => {
       const b = buffers.get('music'); if (!b || !ctx || !master) return;
       const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
-      const g = ctx.createGain(); g.gain.value = 0.3; src.connect(g).connect(master); src.start();
+      const g = ctx.createGain(); g.gain.value = 0.3; musicGain = g; src.connect(g).connect(master); src.start();
     });
   },
+  /** décode un fichier audio (voix) ; null si impossible */
+  async decode(url: string): Promise<AudioBuffer | null> {
+    if (!ctx) return null;
+    try {const r = await fetch(url); if (!r.ok) return null; return await ctx.decodeAudioData(await r.arrayBuffer());} catch {return null;}
+  },
+  /** joue une réplique : coupe la précédente, baisse la musique pendant qu'il parle, mesure le volume (bouche) */
+  say(b: AudioBuffer, gain = 1) {
+    if (!ctx || !master || ctx.state !== 'running') return false;
+    try {voice?.src.stop();} catch {}
+    const src = ctx.createBufferSource(); src.buffer = b;
+    const g = ctx.createGain(); g.gain.value = gain;
+    const an = ctx.createAnalyser(); an.fftSize = 512;
+    src.connect(g).connect(an).connect(master);
+    const t = ctx.currentTime;
+    if (musicGain) {musicGain.gain.cancelScheduledValues(t); musicGain.gain.setTargetAtTime(0.1, t, 0.08); musicGain.gain.setTargetAtTime(0.3, t + b.duration + 0.2, 0.4);}
+    const v = {src, an, data: new Float32Array(an.fftSize)}; voice = v;
+    src.onended = () => {if (voice === v) voice = null;};
+    src.start();
+    return true;
+  },
+  /** volume instantané de la voix, 0..1 */
+  level() {
+    if (!voice) return 0;
+    voice.an.getFloatTimeDomainData(voice.data);
+    let e = 0; for (const x of voice.data) e += x * x;
+    return Math.min(1, Math.sqrt(e / voice.data.length) * 5);
+  },
+  get ctxState() {return ctx?.state ?? 'absent';},
   loaded: () => ({ok: buffers.size, failed: failures, state: ctx?.state ?? (muted ? 'muet' : 'absent')}),
   get blocked() {return !!ctx && ctx.state === 'suspended';},
   resume() {ctx?.resume();},

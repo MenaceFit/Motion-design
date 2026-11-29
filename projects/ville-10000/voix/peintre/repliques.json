@@ -1,0 +1,263 @@
+{
+ "source": "ElevenLabs v3, prise unique découpée sur les silences (alignement durées/texte)",
+ "repliques": [
+  {
+   "fichier": "debut-01.mp3",
+   "categorie": "debut",
+   "texte": "À toi maintenant !",
+   "duree": 1.06
+  },
+  {
+   "fichier": "debut-02.mp3",
+   "categorie": "debut",
+   "texte": "Ne bouge plus… je te peins !",
+   "duree": 2.3
+  },
+  {
+   "fichier": "debut-03.mp3",
+   "categorie": "debut",
+   "texte": "Oh, quel beau visage !",
+   "duree": 1.94
+  },
+  {
+   "fichier": "debut-04.mp3",
+   "categorie": "debut",
+   "texte": "Ton portrait arrive !",
+   "duree": 1.17
+  },
+  {
+   "fichier": "debut-05.mp3",
+   "categorie": "debut",
+   "texte": "Installe-toi, c'est ton tour !",
+   "duree": 1.57
+  },
+  {
+   "fichier": "debut-06.mp3",
+   "categorie": "debut",
+   "texte": "Voyons voir… oui, j'ai une idée !",
+   "duree": 2.92
+  },
+  {
+   "fichier": "debut-07.mp3",
+   "categorie": "debut",
+   "texte": "Souris… c'est pour la galerie !",
+   "duree": 1.96
+  },
+  {
+   "fichier": "debut-08.mp3",
+   "categorie": "debut",
+   "texte": "Pinceau prêt… on y va !",
+   "duree": 1.68
+  },
+  {
+   "fichier": "couleur-01.mp3",
+   "categorie": "couleur",
+   "texte": "Et maintenant… un peu de couleur !",
+   "duree": 2.1
+  },
+  {
+   "fichier": "couleur-02.mp3",
+   "categorie": "couleur",
+   "texte": "Là, une touche de lumière…",
+   "duree": 2.01
+  },
+  {
+   "fichier": "couleur-03.mp3",
+   "categorie": "couleur",
+   "texte": "Ah, ça prend vie !",
+   "duree": 1.44
+  },
+  {
+   "fichier": "fin-01.mp3",
+   "categorie": "fin",
+   "texte": "Magnifique !",
+   "duree": 1.19
+  },
+  {
+   "fichier": "fin-02.mp3",
+   "categorie": "fin",
+   "texte": "Et voilà… un vrai chef-d'œuvre !",
+   "duree": 2.17
+  },
+  {
+   "fichier": "fin-03.mp3",
+   "categorie": "fin",
+   "texte": "Superbe, celui-là !",
+   "duree": 1.56
+  },
+  {
+   "fichier": "fin-04.mp3",
+   "categorie": "fin",
+   "texte": "Oh… je crois que c'est mon préféré.",
+   "duree": 2.69
+  },
+  {
+   "fichier": "fin-05.mp3",
+   "categorie": "fin",
+   "texte": "Brilliant ! Direction la galerie !",
+   "duree": 2.46
+  },
+  {
+   "fichier": "fin-06.mp3",
+   "categorie": "fin",
+   "texte": "Encadré… et accroché !",
+   "duree": 2.35
+  },
+  {
+   "fichier": "fin-07.mp3",
+   "categorie": "fin",
+   "texte": "Tu es superbe ! Va rejoindre la galerie !",
+   "duree": 2.46
+  },
+  {
+   "fichier": "fin-08.mp3",
+   "categorie": "fin",
+   "texte": "Même le roi n'a pas un portrait pareil !",
+   "duree": 2.61
+  },
+  {
+   "fichier": "croquis-01.mp3",
+   "categorie": "croquis",
+   "texte": "Bienvenue dans mon atelier !",
+   "duree": 1.42
+  },
+  {
+   "fichier": "croquis-02.mp3",
+   "categorie": "croquis",
+   "texte": "Petit croquis de bienvenue…",
+   "duree": 1.54
+  },
+  {
+   "fichier": "croquis-03.mp3",
+   "categorie": "croquis",
+   "texte": "Un petit dessin pour vous accueillir !",
+   "duree": 1.77
+  },
+  {
+   "fichier": "croquis-04.mp3",
+   "categorie": "croquis",
+   "texte": "Et ce portrait-là… ce sera peut-être le tien ?",
+   "duree": 2.56
+  },
+  {
+   "fichier": "calme-01.mp3",
+   "categorie": "calme",
+   "texte": "Écris le mot « moi » dans le chat… et je peins ton portrait !",
+   "duree": 3.24
+  },
+  {
+   "fichier": "calme-02.mp3",
+   "categorie": "calme",
+   "texte": "Bienvenue à Londres, dans mon atelier !",
+   "duree": 2.01
+  },
+  {
+   "fichier": "calme-03.mp3",
+   "categorie": "calme",
+   "texte": "Qui veut son portrait ? Écris « moi » dans le chat !",
+   "duree": 2.77
+  },
+  {
+   "fichier": "calme-04.mp3",
+   "categorie": "calme",
+   "texte": "Big Ben veille sur nous… et mon pinceau t'attend.",
+   "duree": 2.8
+  },
+  {
+   "fichier": "calme-05.mp3",
+   "categorie": "calme",
+   "texte": "Mes pinceaux s'ennuient… écris « moi » !",
+   "duree": 2.53
+  },
+  {
+   "fichier": "calme-06.mp3",
+   "categorie": "calme",
+   "texte": "Nouveaux arrivants, installez-vous ! Ici, chacun a son portrait.",
+   "duree": 3.51
+  },
+  {
+   "fichier": "calme-07.mp3",
+   "categorie": "calme",
+   "texte": "Si tu aimes l'atelier, abonne-toi… on se retrouve bientôt !",
+   "duree": 2.87
+  },
+  {
+   "fichier": "calme-08.mp3",
+   "categorie": "calme",
+   "texte": "Un commentaire… et ton visage finit dans la galerie !",
+   "duree": 3.25
+  },
+  {
+   "fichier": "cadeau-01.mp3",
+   "categorie": "cadeau",
+   "texte": "Merci beaucoup, c'est très gentil !",
+   "duree": 2.78
+  },
+  {
+   "fichier": "cadeau-02.mp3",
+   "categorie": "cadeau",
+   "texte": "Oh ! Merci, ça me touche !",
+   "duree": 1.49
+  },
+  {
+   "fichier": "cadeau-03.mp3",
+   "categorie": "cadeau",
+   "texte": "Oh, merci ! Tu es adorable !",
+   "duree": 2.54
+  },
+  {
+   "fichier": "feu-01.mp3",
+   "categorie": "feu",
+   "texte": "Regardez le ciel de Londres !",
+   "duree": 1.63
+  },
+  {
+   "fichier": "feu-02.mp3",
+   "categorie": "feu",
+   "texte": "Oh… que c'est beau !",
+   "duree": 2.48
+  },
+  {
+   "fichier": "feu-03.mp3",
+   "categorie": "feu",
+   "texte": "Merci pour les likes ! Big Ben n'en revient pas !",
+   "duree": 3.18
+  },
+  {
+   "fichier": "objectif-01.mp3",
+   "categorie": "objectif",
+   "texte": "Objectif atteint ! Merci à tous !",
+   "duree": 2.45
+  },
+  {
+   "fichier": "objectif-02.mp3",
+   "categorie": "objectif",
+   "texte": "On l'a fait ! Merci, merci !",
+   "duree": 2.61
+  },
+  {
+   "fichier": "rush-01.mp3",
+   "categorie": "rush",
+   "texte": "Il y a du monde ! Je peins plus vite !",
+   "duree": 2.17
+  },
+  {
+   "fichier": "rush-02.mp3",
+   "categorie": "rush",
+   "texte": "Ouh là… tout le monde veut son portrait !",
+   "duree": 2.62
+  },
+  {
+   "fichier": "efface-01.mp3",
+   "categorie": "efface",
+   "texte": "On passe au suivant.",
+   "duree": 1.14
+  },
+  {
+   "fichier": "efface-02.mp3",
+   "categorie": "efface",
+   "texte": "Petit coup de chiffon… et on continue.",
+   "duree": 2.34
+  }
+ ]
+}
