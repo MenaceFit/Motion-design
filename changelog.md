@@ -314,3 +314,9 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Correction : `preinstall.mjs --etat` vérifie TOUTES les dépendances et leur version (package-lock) et la partie
   compilée de sharp ; sinon suppression de node_modules et réinstallation, avec un 2e essai après nettoyage du cache.
   Fichier REPARER-L-INSTALLATION (.bat / .command). Cas réel rejoué de bout en bout : réparé sans intervention.
+
+## 2026-11-29 (10) — Live : source « Lien » de LIVE Studio nette en 9:16
+- Capture utilisateur : la source « Lien » s'ouvrait en paysage (1920 × 1080), scène petite au centre ; l'agrandir la
+  rend floue. Solution vérifiée (guide d'overlays TikTok) : « Résolution personnalisée » 1080 × 1920 dans la source.
+- La scène détecte une source paysage et affiche le mode d'emploi dans les bandes noires (jamais sur la scène) ; il
+  disparaît en 9:16 (1 pixel = 1 pixel, aucun agrandissement). Lanceur, régie, mode d'emploi mis à jour. 125 tests.

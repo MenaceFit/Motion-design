@@ -70,3 +70,6 @@ croquis, encre, couleurs, puis son portrait part dans la galerie. Likes -> feu d
 SI LE LIVE NE SE LANCE PAS ("Modules manquants") : double-clique sur REPARER-L-INSTALLATION
 (Windows : .bat, Mac : .command). Il supprime les modules et reinstalle tout proprement (internet requis).
 Le lanceur normal le fait aussi tout seul desormais des qu'un module manque ou est d'une ancienne version.
+
+LIEN DANS TIKTOK LIVE STUDIO : en ajoutant la source "Lien", ACTIVE "Resolution personnalisee"
+et mets Largeur 1080, Hauteur 1920. L'image est alors en 9:16, nette, sans rien agrandir.

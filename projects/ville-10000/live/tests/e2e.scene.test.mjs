@@ -418,6 +418,24 @@ test('Londres : engagement — vote du chat à l’écran, partage (avions + ban
   } finally {regie.close(); await page.close(); await srv.stop();}
 });
 
+test('source « Lien » de LIVE Studio laissée en paysage : mode d’emploi « Résolution personnalisée 1080 × 1920 » dans les bandes ; disparaît en 9:16', {timeout: 120000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors} = await openScene(srv, '?qualite=haute&demo=0', {width: 1920, height: 1080});
+  try {
+    const box = page.getByTestId('studio');
+    assert.ok(await box.isVisible(), 'mode d’emploi affiché en paysage');
+    assert.match(await box.innerText(), /Résolution personnalisée[\s\S]*1080[\s\S]*1920/);
+    const b = await box.boundingBox(), st = await page.evaluate(() => window.__stage());
+    assert.ok(b.x >= 1920 - st.x - 1, 'dans la bande noire, jamais sur la scène');
+    await page.screenshot({path: `${SHOTS}/lien-paysage.jpg`, type: 'jpeg', quality: 80});
+    await page.setViewportSize({width: 1080, height: 1920});
+    await waitFor(async () => !(await box.isVisible()), {what: 'mode d’emploi masqué en 9:16'});
+    const st2 = await page.evaluate(() => window.__stage());
+    assert.deepEqual([st2.x, st2.y, st2.k], [0, 0, 1], 'scène à taille réelle : 1 pixel = 1 pixel, aucun agrandissement');
+    assert.deepEqual(errors, []);
+  } finally {await page.close(); await srv.stop();}
+});
+
 test('Londres, fenêtre plus petite que 1080×1920 : décor et panneaux remplissent le cadre 9:16 centré', {timeout: 120000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   try {

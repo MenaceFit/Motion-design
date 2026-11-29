@@ -9,11 +9,24 @@
     #root{width:1080px;height:1920px;position:absolute;left:0;top:0;transform-origin:0 0;background:#050817}
     #hint{position:fixed;left:16px;bottom:16px;max-width:130px;font:13px/1.45 system-ui,sans-serif;color:#7b84b0;display:none}
     #hint b{color:#c9cff0}
+    .studio{position:fixed;top:50%;transform:translateY(-50%);box-sizing:border-box;padding:2vh 1.6vw;display:none;
+      font:600 clamp(11px,2.1vh,30px)/1.4 system-ui,sans-serif;color:#e8ecff;background:#141a3a;border:3px solid #ffc83d;border-radius:18px}
+    .studio h2{margin:0 0 1.2vh;font-size:1.35em;color:#ffc83d}
+    .studio ol{margin:0;padding-left:1.3em} .studio li{margin:.5vh 0}
+    .studio code{background:#ffc83d;color:#141a3a;border-radius:6px;padding:0 .3em;font-weight:900}
+    .studio small{display:block;margin-top:1.2vh;color:#9aa3cf;font-weight:500}
   </style>
 </head>
 <body>
   <div id="root"></div>
   <div id="hint"><b>Cadre 9:16</b><br>Capture seulement la zone centrale.<br><br><b>F</b> plein écran<br><b>R</b> recadrer la fenêtre</div>
+  <div class="studio" id="studio-g"><h2>⚠ Image pas en 9:16</h2>Cette source est en paysage (<span class="taille"></span>) : TikTok agrandit l'image et elle devient floue.<small>Instructions à droite →</small></div>
+  <div class="studio" id="studio-d" data-testid="studio"><h2>Régler la source « Lien » (1 fois)</h2><ol>
+    <li>Clic droit sur cette source → <b>Propriétés</b></li>
+    <li>Active <b>Résolution personnalisée</b></li>
+    <li>Largeur <code>1080</code> · Hauteur <code>1920</code></li>
+    <li>Clic droit → <b>Ajuster à l'écran</b> (pas « étirer »)</li></ol>
+    <small>Ce message disparaît tout seul quand c'est bon : la scène remplit alors tout le cadre, nette.</small></div>
   <script type="module" src="./main.tsx"></script>
 </body>
 </html>

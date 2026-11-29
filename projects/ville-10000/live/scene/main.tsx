@@ -21,7 +21,16 @@ const fit = () => {
   stage = {k, x: Math.round((innerWidth - W * k) / 2), y: Math.round((innerHeight - H * k) / 2)};
   root.style.transform = `translate(${stage.x}px, ${stage.y}px) scale(${k})`;
   // l'astuce ne s'affiche que s'il y a des bandes noires (donc hors du cadre capturé)
-  if (hint) hint.style.display = stage.x > 150 ? 'block' : 'none';
+  // source en paysage (ex. « Lien » de TikTok LIVE Studio sans résolution personnalisée) : mode d'emploi dans les bandes
+  const paysage = innerWidth > innerHeight * 1.1 && !q.has('fenetre');
+  for (const id of ['studio-g', 'studio-d']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.style.display = paysage && stage.x > 160 ? 'block' : 'none';
+    el.style.width = `${stage.x - 2 * Math.round(stage.x * 0.06)}px`;
+    el.style[id === 'studio-g' ? 'left' : 'right'] = `${Math.round(stage.x * 0.06)}px`;
+  }
+  for (const t of document.querySelectorAll('.studio .taille')) t.textContent = `${innerWidth} × ${innerHeight}`;
+  if (hint) hint.style.display = !paysage && stage.x > 150 ? 'block' : 'none';
 };
 addEventListener('resize', fit); fit();
 (window as unknown as {__stage: () => typeof stage}).__stage = () => stage;

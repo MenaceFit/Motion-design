@@ -176,7 +176,9 @@ async function main() {
       say(c(1, '  ┌──────────────────────────────────────────────────────────────'));
       say(c(1, `  │ LIEN POUR TIKTOK LIVE STUDIO : ${c(32, url)}`));
       say(c(1, `  │ ${copie ? 'déjà copié : ' : ''}LIVE Studio → Ajouter une source → « Lien » → colle-le (Ctrl+V)`));
-      say(c(1, '  │ Taille de la source : 1080 × 1920. Nouveau lien à chaque lancement.'));
+      say(c(1, `  │ ${c(33, 'IMPORTANT')} : active « Résolution personnalisée » → Largeur 1080, Hauteur 1920`));
+      say(c(1, '  │ puis Ajouter la source (ou clic droit → Propriétés si elle existe déjà) : image 9:16 nette, sans agrandir.'));
+      say(c(1, '  │ Nouveau lien à chaque lancement.'));
       say(c(1, '  └──────────────────────────────────────────────────────────────\n'));
     }});
   }

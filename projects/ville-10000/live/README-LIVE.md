@@ -87,7 +87,11 @@ une **fenêtre de capture 9:16** de la scène. Dans la régie, « Écran : … i
 **A. Le lien https pour TikTok LIVE Studio** (le plus simple) : lanceur, choix **3**. Le lanceur crée un lien
 `https://….trycloudflare.com` (tunnel gratuit de Cloudflare, sans compte ; l'outil `cloudflared` d'environ 40 Mo est
 téléchargé une seule fois). Le lien est **copié automatiquement** et affiché dans la régie (bouton « Copier »).
-Dans LIVE Studio : scène en **portrait** → **Ajouter une source → Lien** → colle le lien → taille **1080 × 1920**.
+Dans LIVE Studio : scène en **portrait** → **Ajouter une source → Lien** → colle le lien → **active « Résolution
+personnalisée » → Largeur 1080, Hauteur 1920** → Ajouter. Sans ce réglage, LIVE Studio ouvre la page en paysage :
+la scène est petite au milieu avec des bandes noires et, si tu l'agrandis à la main, floue. La scène le détecte et
+affiche le mode d'emploi dans les bandes ; il disparaît tout seul dès que la taille est bonne. Source déjà ajoutée :
+clic droit → Propriétés → même réglage, puis clic droit → Ajuster à l'écran (jamais « étirer »).
 - Le lien **change à chaque lancement** : recolle-le dans LIVE Studio à chaque live.
 - Par ce lien, **seule la scène** est visible : la régie, le journal et les commandes restent sur ton ordinateur.
 - C'est un service gratuit de Cloudflare, sans garantie de disponibilité : garde la solution B ou C en secours.
