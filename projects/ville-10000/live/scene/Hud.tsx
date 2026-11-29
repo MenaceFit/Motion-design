@@ -25,6 +25,11 @@ export const Hud: React.FC<{frame: number; state: LiveState | null; paint: Paint
     const pct = clamp(total / goal);
     const idle = !phase && queue.length === 0;
     const toast = fx.filter((x) => x.kind === 'toast' && nowFrame() - x.at < 120).slice(-1)[0];
+    // objectif du live : abonnés gagnés pendant CE live, barre du palier en cours ; célébration ~5 s quand il est atteint
+    const se = state?.session;
+    const party = fx.filter((x) => x.kind === 'objectif' && nowFrame() - x.at < 165).slice(-1)[0];
+    const pk = party ? (nowFrame() - party.at) / 165 : 0;
+    const goalPct = se ? clamp((se.abonnes - se.base) / Math.max(1, se.objectif - se.base)) : 0;
     const status: Record<string, React.ReactNode> = {
       approche: <>AU TOUR DE : <span style={{color: '#ffc24a'}}>{it?.pseudo}</span></>,
       peinture: <>🎨 EN PEINTURE : <span style={{color: '#ffc24a'}}>{it?.pseudo}</span></>,
@@ -34,21 +39,33 @@ export const Hud: React.FC<{frame: number; state: LiveState | null; paint: Paint
     return (
       <div data-testid="hud" style={{position: 'absolute', inset: 0, width: 1080, height: 1920, pointerEvents: 'none', fontFamily: FONT, color: '#fff'}}>
         <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 85% 70% at 50% 45%, rgba(0,0,0,0) 55%, rgba(2,4,18,0.6) 100%)'}} />
-        {line(232, <>
-          <div style={{fontSize: 104, color: '#ffc24a', lineHeight: 1, transform: `scale(${1 + 0.04 * Math.sin(f / 5)})`}}>ABONNE-TOI</div>
-          <div style={{fontSize: 40, marginTop: 12}}>LE GRAFFEUR PEINT TA PHOTO</div>
-          <div style={{fontSize: 40}}>DE PROFIL EN DIRECT 🎨</div>
+        {party ? line(226, <div data-testid="objectif-atteint" style={{transform: `scale(${pk < 0.08 ? 0.6 + 5 * pk : 1 + 0.03 * Math.sin(f / 3)})`}}>
+          <div style={{fontSize: 60, color: '#7dff8a', lineHeight: 1.1, whiteSpace: 'nowrap'}}>🎉 OBJECTIF ATTEINT{'\u00a0'}!</div>
+          <div style={{fontSize: 34, marginTop: 10, whiteSpace: 'nowrap'}}>{fmt(party.atteint ?? 0)} ABONNÉS PENDANT CE LIVE</div>
+          <div style={{fontSize: 30, color: '#ffc24a', whiteSpace: 'nowrap'}}>PROCHAIN OBJECTIF{'\u00a0'}: {fmt(party.prochain ?? 0)}</div>
+        </div>) : line(232, <>
+          <div style={{fontSize: 96, color: '#ffc24a', lineHeight: 1, transform: `scale(${1 + 0.04 * Math.sin(f / 5)})`}}>ABONNE-TOI</div>
+          <div style={{fontSize: 38, marginTop: 8}}>LE GRAFFEUR PEINT TA PHOTO</div>
+          <div style={{fontSize: 38}}>DE PROFIL EN DIRECT 🎨</div>
         </>)}
         {/* compteur */}
-        <div style={{position: 'absolute', top: 458, left: CX - 290, width: 580, background: 'rgba(8,12,36,0.7)', border: '3px solid rgba(255,194,74,0.6)',
-          borderRadius: 28, padding: '8px 22px 10px', textAlign: 'center', boxShadow: '0 10px 40px rgba(0,0,0,0.45)'}}>
+        <div style={{position: 'absolute', top: 440, left: CX - 290, width: 580, background: 'rgba(8,12,36,0.7)',
+          border: `3px solid ${party ? '#7dff8a' : 'rgba(255,194,74,0.6)'}`, borderRadius: 28, padding: '6px 22px 9px', textAlign: 'center',
+          boxShadow: party ? `0 0 ${30 + 20 * Math.sin(f / 3)}px rgba(125,255,138,0.7)` : '0 10px 40px rgba(0,0,0,0.45)'}}>
           <div style={{display: 'flex', justifyContent: 'center', alignItems: 'baseline', gap: 10}}>
-            <span data-testid="total" style={{fontSize: 58, color: '#ffc24a'}}>{fmt(total)}</span><span style={{fontSize: 36}}>/ {fmt(goal)}</span>
-            <span style={{fontSize: 22, letterSpacing: '0.2em', marginLeft: 6}}>HABITANTS</span>
+            <span data-testid="total" style={{fontSize: 52, color: '#ffc24a'}}>{fmt(total)}</span><span style={{fontSize: 32}}>/ {fmt(goal)}</span>
+            <span style={{fontSize: 21, letterSpacing: '0.2em', marginLeft: 6}}>HABITANTS</span>
           </div>
-          <div style={{height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.14)', marginTop: 6, overflow: 'hidden'}}>
+          <div style={{height: 7, borderRadius: 4, background: 'rgba(255,255,255,0.14)', marginTop: 3, overflow: 'hidden'}}>
             <div style={{width: `${Math.max(1, pct * 100)}%`, height: '100%', background: '#ffc24a'}} />
           </div>
+          {se && <div data-testid="objectif" style={{display: 'flex', alignItems: 'center', gap: 12, marginTop: 7}}>
+            <span style={{fontSize: 19, letterSpacing: '0.08em', whiteSpace: 'nowrap'}}>🎯 OBJECTIF DU LIVE</span>
+            <div style={{flex: 1, height: 12, borderRadius: 6, background: 'rgba(255,255,255,0.14)', overflow: 'hidden'}}>
+              <div style={{width: `${Math.max(2, goalPct * 100)}%`, height: '100%', background: 'linear-gradient(90deg, #ff4f8b, #ffc24a)', transition: 'width 0.6s'}} />
+            </div>
+            <span style={{fontSize: 26, color: '#ff8fb5', whiteSpace: 'nowrap'}}>{fmt(se.abonnes)}<span style={{fontSize: 20, color: '#fff'}}> / {fmt(se.objectif)}</span></span>
+          </div>}
         </div>
         {line(574, <span style={{fontSize: 26, color: '#cfd6ff'}}>DÉJÀ ABONNÉ ? ÉCRIS <span style={{color: '#ffc24a'}}>!moi</span> DANS LE CHAT</span>)}
         {phase && it && line(612, <span data-testid="status" style={{fontSize: 38}}>{status[phase]}</span>)}

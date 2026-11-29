@@ -1,58 +1,73 @@
 # Rapport de tests — live « La Grande Place »
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **63 tests, 63 réussis** : 56 dans `npm test` et
-7 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
-des commentaires. Les tests navigateur les plus sensibles (déroulé complet, pause) ont été rejoués 3 fois sans échec.
+Dernière exécution complète : 2026-11-29, sur le code livré. **88 tests, 88 réussis** : 79 dans `npm test` et
+9 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
+des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
+des espaces et des accents, installé de zéro par le lanceur, puis testé : diagnostic ✓, 79/79, endurance et navigateur
+9/9 avec Node 22 ; diagnostic ✓ et 79/79 avec Node 20.
 
 ```bash
-npm test               # ~1 min : unitaires, contrats TikTok et Claude, intégration serveur (56 tests)
-npm run test:complet   # ~6 min : + endurance 1 000 abonnés + navigateur réel (Chromium/WebGL) : 63 tests
+npm test               # ~2 min : unitaires, contrats TikTok et Claude, intégration serveur, lanceur (79 tests)
+npm run test:complet   # ~8 min : + endurance 1 000 abonnés + navigateur réel (Chromium/WebGL) : 88 tests
+npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
 
 ## Ce qui est testé
 | Fichier | Tests | Ce qui est vérifié |
 |---|---|---|
-| `entrants.test.mjs` | 5 | Utilisateurs TikTok v1 et v3, photo de profil, URL non http refusées, séries de cadeaux, `!moi` (majuscules, espaces, `！`) |
-| `queue.test.mjs` | 8 | Cycle complet aux durées exactes, ordre strict, secours après délai **compté depuis la tête de file**, accélération du rythme, pause et reprise exactes, bouton panique (même en pause), retrait, doublons, historique borné, **test aléatoire : 40 graines × 2 000 opérations** (personne peint deux fois, ordre toujours respecté) |
-| `registry.test.mjs` | 5 | **Plantage avant toute écriture : rien de perdu** (journal), ligne coupée, rejeu idempotent, fichier corrompu mis de côté sans écrasement, JSON toujours valide |
-| `portrait.test.mjs` | 9 | Vraies photos (jpg, webp, selfie) → pochoir 512 px < 1,5 s, déterminisme, entrées invalides (vide, texte, HTML, tronqué, 8×8), **bombe de décompression 40 000²** refusée, avatar gris par défaut → monogramme, PNG transparent, GIF, 6 000×6 000, toutes les pannes de téléchargement (404, 500, HTML, trop lourd, flux sans fin, lent, connexion refusée, `file://`) |
-| `portrait-pool.test.mjs` | 3 | Calcul en threads : résultat identique, fil principal jamais bloqué > 60 ms, thread qui ne démarre pas → pas de boucle infinie, repli |
-| `tiktok-contract.test.mjs` | 7 | **Vraies trames binaires TikTok** (protobuf v3 + gzip) passées par le **vrai décodeur** de la bibliothèque : abonnement, chat, partage ≠ abonnement, likes, séries de cadeaux, 200 événements dans l'ordre, trames corrompues sans effet ; reconnexion 5/10/20/40/60 s, pas de double reconnexion, arrêt propre |
-| `claude-contract.test.mjs` | 9 | Faux serveur de l'API Claude : requête exacte (modèle, bêta de repli, `fallbacks`, effort, schéma JSON, image PNG 256 px) ; photo refusée → monogramme ; refus du modèle ; valeurs hors vocabulaire, JSON tronqué, 500, 429, lenteur → le graffeur continue en local ; pas d'appel payant sans photo |
-| `server.integration.test.mjs` | 10 | Vrai serveur + trames rejouées : parcours nominal, réabonnement sans doublon, portrait servi **seulement** pendant sa peinture, modération (insultes, emojis seuls, pseudos trop longs, doublons), 9 types de photos en panne, régie (pause, effacement, retrait, ajout), écran qui se connecte en cours de peinture, **kill -9 en pleine file → reprise sans perte ni doublon, dans l'ordre**, sécurité (rejeu interdit hors test, traversée de répertoires, message de 200 Ko, JSON invalide), garde-fou registre réel, **aucune photo écrite sur disque** |
+| `config.test.mjs` | 7 | Fichier de clés tel qu'un humain l'écrit (BOM du Bloc-notes, CRLF, guillemets, `export`, `:`, clé collée seule, valeurs d'exemple ignorées, `cles.txt.txt`) ; pseudo TikTok (`@`, adresse complète) ; `reglages.json` cassé → ligne indiquée, valeurs par défaut ; priorités arguments > environnement > fichiers ; **un test n'utilise jamais la clé de l'utilisateur** |
+| `session.test.mjs` | 4 | Objectif du live : abonné unique (désabonnement/réabonnement compté une fois), une célébration par palier (20 → 40 → 60), objectif réglable sans fausse fête, spectateurs, bilan sans donnée personnelle |
+| `entrants.test.mjs` | 5 | Utilisateurs TikTok v1 et v3, photo de profil, URL non http refusées, séries de cadeaux, `!moi` |
+| `queue.test.mjs` | 8 | Cycle complet aux durées exactes, ordre strict, secours compté depuis la tête de file, rythme, pause, panique, retrait, doublons, **40 graines × 2 000 opérations aléatoires** |
+| `registry.test.mjs` | 6 | Plantage avant écriture : rien de perdu (journal), ligne coupée, rejeu idempotent, fichier corrompu mis de côté, JSON toujours valide, **fichier verrouillé sous Windows** (antivirus/OneDrive : réessais, copie, sinon journal gardé et rejoué) |
+| `portrait.test.mjs` | 9 | Vraies photos → pochoir 512 px, déterminisme, entrées invalides, bombe de décompression, avatar gris, PNG transparent, GIF, 6 000², toutes les pannes de téléchargement |
+| `portrait-pool.test.mjs` | 3 | Threads : résultat identique, fil principal jamais bloqué > 60 ms, thread qui ne démarre pas → repli |
+| `tiktok-contract.test.mjs` | 9 | **Vraies trames binaires TikTok** dans le **vrai décodeur** : abonnement, chat, partage, likes, cadeaux, 200 événements, trames corrompues, **nombre de spectateurs** ; reconnexion 5→60 s ; **chien de garde** : connexion figée 3 min → relance, seuil doublé si le live reste calme, remis à 3 min dès que ça reparle |
+| `claude-contract.test.mjs` | 9 | Faux serveur de l'API Claude : requête exacte, photo refusée, refus, sorties invalides, 500, 429, lenteur → graffeur local |
+| `server.integration.test.mjs` | 13 | Vrai serveur + trames rejouées : parcours nominal, portraits servis seulement pendant la peinture, modération, photos en panne, régie, écran qui se reconnecte, **kill -9 → reprise sans perte**, sécurité, garde-fou registre réel, aucune photo sur disque, **objectif du live** (célébration, réglage régie), **fluidité des écrans** remontée à la régie, **port déjà utilisé** → message clair, arrêt |
+| `lanceur.test.mjs` | 6 | **Diagnostic** sur cette machine (essai à blanc réel, rien laissé derrière) ; port pris / live déjà lancé / réglages cassés ; clé Claude refusée (401) / TikTok injoignable / compte en live ; **lanceur** sans aucune question ; live déjà ouvert → ouvre sa régie ; **serveur tué en pleine répétition → redémarré seul en 2 s** |
 | `soak.test.mjs` | 1 | **1 000 abonnés** en rafales de 100, flot de likes, 3 écrans dont un qui se reconnecte toutes les 2,5 s |
-| `e2e.scene.test.mjs` | 6 | Chromium réel : phases dans l'ordre, peinture et effacement sans retour en arrière, photo bien peinte, sons chargés, monogramme, pause qui fige l'écran, bouton panique, **serveur tué en plein live → l'écran l'indique, se reconnecte, la file reprend**, absence de fuite mémoire GPU, ville à 5 000 habitants |
+| `e2e.scene.test.mjs` | 8 | Chromium réel : phases dans l'ordre, peinture et effacement sans retour en arrière, photo bien peinte, monogramme, pause, panique, serveur tué en plein live, pas de fuite GPU, ville à 5 000 habitants, **qualité automatique** (haute → moyenne → basse sur machine lente, annoncée à la régie, sans erreur), **bandeau « OBJECTIF ATTEINT »** |
 
 ## Mesures (conteneur cloud, 4 CPU, sans carte graphique)
 | Mesure | Valeur |
 |---|---|
-| 1 000 abonnés (rythme d'essai accéléré) | 51 s, 0 perte, 0 doublon, ordre strict, 2 écrans identiques |
-| Latence du serveur en pointe (p99) | **35 ms** (240 ms avant le passage du calcul des portraits en threads) |
-| Mémoire serveur max | 407 Mo |
-| Portrait pochoir | 150–300 ms par photo, hors fil principal |
-| Mémoire GPU de la scène | plafonnée : 29 textures après 16 puis après 24 portraits ; tas JS stable à 10 Mo |
-| Images/s de la scène | 1 img/s en **rendu logiciel** (normal sans carte graphique) : **à mesurer chez toi avec `?fps`** (objectif ≥ 30) |
+| 1 000 abonnés (rythme d'essai accéléré) | 51 s, 0 perte, 0 doublon, ordre strict |
+| Latence du serveur en pointe (p99) | **28 ms** |
+| Mémoire serveur max | 460 Mo |
+| Portrait pochoir | 150–500 ms par photo, hors fil principal |
+| Diagnostic complet (essai à blanc compris) | ~2 s |
+| Installation à blanc depuis le zip (`npm ci`) | 11 s ici (cache réseau chaud) ; compter 2 à 5 min chez toi |
+| Images/s de la scène | 1 à 4 img/s en **rendu logiciel** (normal sans carte graphique) : **à lire dans la régie chez toi** (objectif ≥ 30) |
 
 ## Bugs trouvés et corrigés grâce à ces tests
-1. **Séries de cadeaux comptées plusieurs fois** : le format v3 de TikTok marque les cadeaux enchaînables avec `gift.type`, pas `giftDetails` (test de contrat).
-2. **Portrait affiché d'un coup puis disparaissant pendant la peinture** : `smoothstep` GLSL appelé avec des bornes inversées (revue visuelle).
-3. **Raison de secours** : `true` au lieu d'un texte (test de file) ; « pas de photo » au lieu de « HTTP 404 » (intégration) ; flux sans fin signalé « trop lent » au lieu de « trop lourd » (portrait).
+1. **Séries de cadeaux comptées plusieurs fois** : le format v3 marque les cadeaux enchaînables avec `gift.type` (contrat).
+2. **Portrait affiché d'un coup** : `smoothstep` GLSL avec des bornes inversées (revue visuelle).
+3. **Raisons de secours** imprécises (`true`, « pas de photo » au lieu de « HTTP 404 », « trop lent » au lieu de « trop lourd »).
 4. **Double reconnexion possible** : l'anti-doublon reposait sur la valeur du minuteur (contrat TikTok).
-5. **Pertes possibles en cas de plantage** : jusqu'à 250 ms d'abonnés non écrits → journal en ajout seul (registre).
-6. **Délai de secours compté depuis l'inscription** : en cas de pic, des photos pouvaient être remplacées par un monogramme sans raison (revue de code, puis test).
-7. **Latence de 240 ms en pointe** : calcul des portraits sur le fil principal → threads (endurance).
-8. **Boucle infinie** si un thread de calcul ne démarre pas (test du pool).
+5. **Pertes possibles en cas de plantage** → journal en ajout seul (registre).
+6. **Délai de secours compté depuis l'inscription** (revue de code, puis test).
+7. **Latence de 240 ms en pointe** → calcul des portraits en threads (endurance).
+8. **Boucle infinie** si un thread de calcul ne démarre pas (pool).
 9. **Pause** : l'écran ne se figeait pas et reculait (navigateur).
-10. **Fuite mémoire GPU** : texture libérée puis renvoyée au GPU par la scène 3D (second moteur React) et jamais relibérée, plus des étiquettes jamais libérées → libération différée et caches plafonnés (navigateur, prouvé par traçage).
-11. **Recul visuel de la peinture** lors des resynchronisations → règle « le départ estimé ne peut que reculer » (navigateur, rejoué 3 fois).
-12. **Tag masqué par le personnage** (perspective) et **fond noir du tag** (alpha ignoré) : revue visuelle.
+10. **Fuite mémoire GPU** : textures renvoyées au GPU par le second moteur React → libération différée + caches bornés.
+11. **Recul visuel de la peinture** lors des resynchronisations (navigateur, rejoué 3 fois).
+12. **Tag masqué par le personnage** et **fond noir du tag** (revue visuelle).
+13. **Port déjà utilisé : serveur « zombie »** : la bibliothèque WebSocket relayait l'erreur sans gestionnaire, l'exception
+    était avalée et le 2ᵉ serveur restait en vie sans écouter ni rien dire → gestionnaire branché avant, message clair, arrêt.
+14. **Un test de la livraison précédente échouait** : le fichier `LICENCES.md`, ajouté au dossier des photos d'exemple
+    après la dernière exécution, était lu comme une image → le test ne lit plus que les images.
+15. **Bandeau « OBJECTIF ATTEINT ! » sur deux lignes** qui masquait la ligne suivante (revue visuelle) → taille ajustée,
+    reste hors de la zone des boutons TikTok à droite.
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
+- **Windows et Mac** : tout a tourné sous Linux. Le code ne dépend d'aucune commande propre à Linux, les modules
+  compilés pour Windows/Mac sont bien référencés (sharp, esbuild, rollup), le lanceur `.bat` est en fins de ligne
+  Windows, le `.command` est exécutable dans le zip ; mais aucun des deux n'a pu être lancé ici.
+  → Double-clique sur le lanceur puis choix **3** : le diagnostic fait un essai à blanc complet sur ta machine.
 - **Connexion réelle à TikTok** : tiktok.com et le service de signature Euler Stream sont bloqués depuis ce conteneur.
   Le format des messages est validé avec le vrai décodeur de la bibliothèque, mais pas la connexion elle-même.
   → Fais un live de test de 10 minutes avec un deuxième compte qui s'abonne.
-- **Appels réels à Claude** : aucune clé dans le conteneur. Le contrat est validé avec un faux serveur qui suit le
-  format de l'API. → Avec ta clé, la régie doit afficher « Graffeur : Claude ».
-- **Fluidité sur ta machine** : ouvre la scène avec `?fps`.
-- **Capture TikTok LIVE Studio / OBS** et **son dans OBS**.
+- **Appels réels à Claude** : aucune clé dans le conteneur (contrat validé avec un faux serveur). → Choix 3 du lanceur.
+- **Fluidité sur ta machine** : « Écran : … img/s » dans la régie. **Capture OBS / LIVE Studio** et **son dans OBS**.

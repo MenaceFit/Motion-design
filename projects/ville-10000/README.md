@@ -9,4 +9,4 @@
 7. Résultat : `out/video-02.mp4`, `out/video-02-legende.txt`, stills de contrôle dans `out/video-02-stills/`.
 8. Relire les stills (dont `*-safe.jpg`) et les pseudos ; ne publier que si le QC affiche « OK » (jamais de faux habitant).
 9. Voix off : script dans `voix/video-01/SCRIPT-ELEVENLABS.md`, fichiers `v1…v7` dans ce dossier, puis `npm run episode -- --numero 1 --remix`.
-10. Live interactif : `live/README-LIVE.md` (`npm run live:sim` pour répéter, `npm run live -- --user <compte>` en direct). Détails : skills `.claude/skills/` (city-engine, character-rig, motion-design, hook-builder, render-pipeline, comments-ingest).
+10. Live interactif : double-clic sur `LANCER-LE-LIVE` (`.bat` Windows, `.command` Mac) — tout est dans `LISEZ-MOI.txt` et `live/README-LIVE.md`. Vidéos : Mac/Linux avec Python + ffmpeg. Détails : skills `.claude/skills/` (city-engine, character-rig, motion-design, hook-builder, render-pipeline, comments-ingest, tiktok-live).

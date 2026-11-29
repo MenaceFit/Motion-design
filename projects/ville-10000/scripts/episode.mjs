@@ -25,8 +25,12 @@ const ep = String(numero).padStart(2, '0');
 const OUT = arg('out', 'out');
 const TMP = path.join(OUT, `tmp-${ep}`);
 fs.mkdirSync(TMP, {recursive: true});
-const CHROMIUM = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell';
-const env = {...process.env, CHROMIUM_PATH: CHROMIUM};
+// Navigateur de rendu : celui du conteneur cloud s'il existe, sinon Remotion télécharge le sien au premier rendu (ton PC).
+const CONTAINER_CHROMIUM = '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell';
+const CHROMIUM = process.env.CHROMIUM_PATH || (fs.existsSync(CONTAINER_CHROMIUM) ? CONTAINER_CHROMIUM : '');
+const env = {...process.env, ...(CHROMIUM ? {CHROMIUM_PATH: CHROMIUM} : {})};
+// outils de finition et de QC : dans le zip (./tools) ou dans le dépôt Motion-design (../../tools)
+const TOOLS = [path.join(ROOT, 'tools'), path.join(REPO, 'tools')].find((d) => fs.existsSync(path.join(d, 'qc_check.py'))) ?? path.join(REPO, 'tools');
 const run = (cmd, args, opts = {}) => {
   console.log(`\n$ ${cmd} ${args.join(' ')}`);
   const r = spawnSync(cmd, args, {stdio: 'inherit', env, ...opts});
@@ -85,8 +89,8 @@ if (!flag('no-render')) {
   console.log(`Rendu : ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   const mux = path.join(TMP, 'mux.mov');
   run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'pcm_s24le', '-shortest', mux]);
-  run('bash', [path.join(REPO, 'tools/finish.sh'), mux, final]);
-  const qc = run('python3', [path.join(REPO, 'tools/qc_check.py'), final, '--fps', '30', '--target', flag('draft') ? '540x960' : '1080x1920', '--events', path.join(TMP, 'events.json')], {allowFail: true});
+  run('bash', [path.join(TOOLS, 'finish.sh'), mux, final]);
+  const qc = run('python3', [path.join(TOOLS, 'qc_check.py'), final, '--fps', '30', '--target', flag('draft') ? '540x960' : '1080x1920', '--events', path.join(TMP, 'events.json')], {allowFail: true});
   if (qc !== 0) console.error('⚠ QC en échec : ne pas publier avant correction (voir rapport ci-dessus).');
 }
 

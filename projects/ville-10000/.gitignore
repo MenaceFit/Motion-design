@@ -7,3 +7,9 @@ live/scene/dist/
 stills/live-e2e/
 stills/live-review/*
 !stills/live-review/planche-finale.jpg
+live/reglages.json
+live/cles.txt
+live/cles.txt.txt
+live/clés.txt
+live/clés.txt.txt
+live/.env

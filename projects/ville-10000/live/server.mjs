@@ -1,8 +1,9 @@
-// Live « La Grande Place » — serveur.
-//   npm run live -- --user <compte_tiktok>      live réel (connecteur TikTok non officiel)
+// Live « La Grande Place » — serveur. Le plus simple : double-clic sur LANCER-LE-LIVE (Windows / Mac / Linux).
+//   npm run live                                live réel : pseudo TikTok pris dans live/reglages.json (ou --user <compte>)
 //   npm run live:sim                            répétition : faux abonnés de TEST (registre out/live-sim/, jamais data/)
-// Options : --port 8787 --host 127.0.0.1 --sign-key <Euler> --registry <fichier> --rythme normal|soutenu|rush|test
-//           --test-mode (tests automatiques : rejeu de trames TikTok via POST /test/frame, registre out/live-test/)
+// Réglages : live/reglages.json (tiktok, objectif, palier, rythme, port, silenceMinutes) ; clés : live/cles.txt.
+// Options (prioritaires) : --user --port --objectif --host 127.0.0.1 --sign-key <Euler> --registry <fichier>
+//           --rythme normal|soutenu|rush|test  --test-mode (tests automatiques : rejeu de trames TikTok, registre out/live-test/)
 // Scène : http://localhost:8787/   Régie : /control   Santé : /health
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,36 +16,47 @@ import {LiveQueue, RYTHMES} from './core/queue.mjs';
 import {prepare} from './core/artist.mjs';
 import {Registry} from './core/registry.mjs';
 import {hasClaudeKey, makeClient, DEFAULT_MODEL} from './core/claude.mjs';
+import {loadConfig} from './core/config.mjs';
+import {LiveSession} from './core/session.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const arg = (k, d) => {const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d;};
 const flag = (k) => argv.includes(`--${k}`);
-const PORT = Number(arg('port', process.env.PORT || 8787));
-const HOST = arg('host', '127.0.0.1'); // régie sans mot de passe : local par défaut
 const SIM = flag('simulate');
 const TEST = flag('test-mode');
-const TIKTOK_USER = arg('user', process.env.TIKTOK_USER);
-const RYTHME = arg('rythme', null);
+// réglages : un test ne lit jamais les fichiers de l'utilisateur (ni sa clé API)
+const CFG = loadConfig({liveDir: path.join(ROOT, 'live'), argv, env: process.env, useFiles: !TEST});
+for (const [k, v] of Object.entries(CFG.env)) if (!process.env[k]) process.env[k] = v;
+const PORT = CFG.settings.port;
+const HOST = arg('host', '127.0.0.1'); // régie sans mot de passe : local par défaut
+const TIKTOK_USER = CFG.settings.tiktok || null;
+const RYTHME = arg('rythme', CFG.settings.rythme === 'auto' ? null : CFG.settings.rythme);
 if (RYTHME && !RYTHMES[RYTHME]) throw new Error(`--rythme inconnu : ${RYTHME}`);
 // Règle absolue : une répétition ou un test n'écrit JAMAIS dans le vrai registre.
 const REGISTRY = SIM ? path.join(ROOT, 'out/live-sim/residents.json')
   : TEST ? path.resolve(ROOT, arg('registry', 'out/live-test/residents.json'))
   : path.resolve(ROOT, arg('registry', 'data/residents.json'));
 if ((SIM || TEST) && path.resolve(REGISTRY) === path.resolve(ROOT, 'data/residents.json')) throw new Error('simulation/test interdits sur data/residents.json');
+// une répétition repart toujours d'une place vide (les faux abonnés d'une répétition précédente ne reviennent pas)
+if (SIM && !flag('reprise')) for (const f of ['residents.json', 'residents.json.journal', 'rejected.json']) fs.rmSync(path.join(path.dirname(REGISTRY), f), {force: true});
 const REJECTED = path.join(path.dirname(REGISTRY), (SIM || TEST) ? 'rejected.json' : 'rejected-live.json');
 const MODEL = process.env.GRAFFEUR_MODEL || DEFAULT_MODEL;
 const claude = hasClaudeKey() && process.env.GRAFFEUR !== 'local' ? makeClient(process.env.ANTHROPIC_BASE_URL ? {baseURL: process.env.ANTHROPIC_BASE_URL} : {}) : null;
 const graffeurMode = claude ? `Claude (${MODEL})` : 'local (sans clé API)';
 
 // ------------------------------------------------------------------ journal
-const S = {mode: SIM ? 'simulation' : TEST ? 'test' : TIKTOK_USER ? `TikTok @${TIKTOK_USER}` : 'manuel', connected: SIM || TEST, liveFollows: 0, likes: 0, gifts: 0, log: [], started: Date.now()};
+const S = {mode: SIM ? 'simulation' : TEST ? 'test' : TIKTOK_USER && !flag('no-tiktok') ? `TikTok @${TIKTOK_USER}` : 'manuel', connected: SIM || TEST,
+  likes: 0, gifts: 0, log: [], started: Date.now(), lastActivity: null};
+const session = new LiveSession({objectif: CFG.settings.objectif, palier: CFG.settings.palier});
 const log = (msg) => {S.log.push(`${new Date().toLocaleTimeString('fr-FR')} ${msg}`); if (S.log.length > 200) S.log.splice(0, S.log.length - 200); console.log(msg);};
 process.on('uncaughtException', (e) => {log(`⚠ erreur inattendue : ${e?.stack ?? e}`); try {registry.flush();} catch {}});
 process.on('unhandledRejection', (e) => log(`⚠ promesse rejetée : ${e?.stack ?? e}`));
 
+for (const w of CFG.warnings) log(`⚠ réglages : ${w}`);
+
 // ------------------------------------------------------------------ état
-const registry = new Registry(REGISTRY);
+const registry = new Registry(REGISTRY, {onWarn: (m) => log(m)});
 const portraits = new Map();          // n -> PNG en mémoire (jamais sur disque), supprimé après l'effacement
 const lag = monitorEventLoopDelay({resolution: 20}); lag.enable();
 const clients = new Set();
@@ -57,7 +69,7 @@ const itemOut = (it) => it && ({n: it.n, pseudo: it.pseudo, look: it.look ?? nul
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
-    total: registry.size, goal: GOAL, liveFollows: S.liveFollows, likes: S.likes,
+    total: registry.size, goal: GOAL, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(),
     queue: q.waiting.map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null})),
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
     recent: q.recent.map(itemOut)};
@@ -72,6 +84,7 @@ function onQueue(type, d) {
   }
   if (type === 'phase') broadcast({type: 'phase', phase: d.phase, n: d.item.n});
   if (type === 'done') {
+    session.peints++;
     registry.set(d.item.n, {peint: true}, ['_avatarUrl']);
     portraits.delete(d.item.n);
   }
@@ -151,18 +164,31 @@ if (queue.waiting.length) log(`↺ reprise : ${queue.waiting.length} personne(s)
 // ------------------------------------------------------------------ événements de foule (effets visuels seulement, jamais de priorité)
 let likeAcc = 0;
 setInterval(() => {if (likeAcc) {broadcast({type: 'likes', count: likeAcc}); likeAcc = 0;}}, 1000);
+function celebrate(g) {
+  log(`🎉 OBJECTIF ATTEINT : ${g.abonnes} abonnés pendant ce live ! Prochain objectif : ${g.prochain}`);
+  broadcast({type: 'objectif', ...g});
+}
 const handlers = {
-  follow: (u) => {S.liveFollows++; return enter({...u, via: SIM ? 'simulation' : 'follow'});},
+  follow: (u) => {
+    const g = session.follow(u.tiktokId ?? null);
+    const r = enter({...u, via: SIM ? 'simulation' : 'follow'});
+    if (g) celebrate(g);
+    pushState();
+    return r;
+  },
   chatCommand: (u, cmd) => (cmd.cmd === 'moi' ? enter({...u, texte: cmd.texte, via: 'chat'}) : null),
   like: (n) => {S.likes += n; likeAcc += n;},
   gift: (pseudo, count) => {S.gifts += count; broadcast({type: 'gift', pseudo, count});},
   status: (ok, msg) => {S.connected = ok; log(msg); pushState();},
   error: (msg) => log(`⚠ ${msg}`),
+  viewers: (n) => {const before = session.spectateurs; session.viewers(n); if (before !== session.spectateurs) pushState();},
+  activity: () => {S.lastActivity = Date.now();},
 };
 let replay = null;
 if (SIM) (await import('./sources/simulate.mjs')).simulate(handlers, {rate: Number(arg('rate', 6))});
 else if (TEST) replay = (await import('./sources/tiktok.mjs')).replaySource(handlers);
-else if (TIKTOK_USER && !flag('no-tiktok')) (await import('./sources/tiktok.mjs')).connectTikTok(TIKTOK_USER, handlers, {signApiKey: arg('sign-key', process.env.EULER_API_KEY)});
+else if (TIKTOK_USER && !flag('no-tiktok')) (await import('./sources/tiktok.mjs')).connectTikTok(TIKTOK_USER, handlers,
+  {signApiKey: arg('sign-key', process.env.EULER_API_KEY), silenceMs: CFG.settings.silenceMinutes * 60000});
 
 // ------------------------------------------------------------------ régie
 function command(m) {
@@ -171,6 +197,7 @@ function command(m) {
     case 'pause': queue.paused ? queue.resume() : queue.pause(); log(queue.paused ? '⏸ pause' : '▶ reprise'); break;
     case 'skip': queue.skip(); break;
     case 'erase': if (queue.eraseNow()) log('🧽 effacement immédiat demandé par la régie'); break;
+    case 'objectif': if (session.setObjectif(m.value)) log(`🎯 objectif du live : ${session.objectif} abonnés`); break;
     case 'ban': {
       const r = registry.find((x) => x.n === Number(m.n));
       if (r) {registry.set(r.n, {banni: true}, ['_avatarUrl']); queue.remove(r.n); portraits.delete(r.n); log(`⛔ N°${r.n} ${r.pseudo} retiré`);}
@@ -196,8 +223,9 @@ const server = http.createServer(async (req, res) => {
   try {url = decodeURIComponent(new URL(req.url, 'http://x').pathname);} catch {res.writeHead(400); return res.end();}
   if (url === '/health') {
     const q = queue.snapshot();
-    return json(res, 200, {ok: true, mode: S.mode, connected: S.connected, graffeur: graffeurMode, enFile: q.waiting.length, enCours: q.current?.item.n ?? null,
-      phase: q.current?.phase ?? null, habitants: registry.size, portraitsEnMemoire: portraits.size, clients: clients.size, liveFollows: S.liveFollows,
+    return json(res, 200, {ok: true, pid: process.pid, mode: S.mode, connected: S.connected, graffeur: graffeurMode, enFile: q.waiting.length, enCours: q.current?.item.n ?? null,
+      phase: q.current?.phase ?? null, habitants: registry.size, portraitsEnMemoire: portraits.size, clients: clients.size, liveFollows: session.abonnes,
+      session: session.snapshot(), ecrans: ecrans(), port: PORT, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null,
       lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), uptimeS: Math.round((Date.now() - S.started) / 1000), ecrituresRegistre: registry.writes});
   }
   const pm = url.match(/^\/portrait\/(\d+)\.png$/);
@@ -222,24 +250,82 @@ const server = http.createServer(async (req, res) => {
   const f = path.join(DIST, path.normalize(url === '/' ? '/index.html' : url));
   return serveFile(res, inside(DIST, f) && fs.existsSync(f) ? f : path.join(DIST, 'index.html'));
 });
+// erreur au démarrage (port occupé…) : message clair et arrêt. Branché AVANT le serveur WebSocket, qui relaie aussi
+// l'erreur : sans gestionnaire de son côté, l'exception partait dans uncaughtException et le serveur restait à moitié vivant.
+let listenFailed = false;
+function onListenError(e) {
+  if (listenFailed) return; listenFailed = true;
+  if (e.code === 'EADDRINUSE') console.error(`\n✗ Le port ${PORT} est déjà utilisé : un live tourne sans doute déjà dans une autre fenêtre (ferme-la),\n  ou choisis un autre port : « port » dans live/reglages.json, ou --port ${PORT + 1}.\n`);
+  else if (e.code === 'EACCES') console.error(`\n✗ Accès refusé au port ${PORT} : choisis un port entre 1024 et 65535.\n`);
+  else console.error(`\n✗ Démarrage impossible : ${e?.message ?? e}\n`);
+  try {registry.flush();} catch {}
+  process.exit(2);
+}
+server.on('error', onListenError);
 const wss = new WebSocketServer({server, path: '/ws', maxPayload: 64 * 1024});
+wss.on('error', onListenError);
 wss.on('connection', (ws) => {
   clients.add(ws);
   send(ws, publicState());
   const q = queue.snapshot();
   if (q.current) send(ws, {type: 'paint', item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, elapsed: q.current.elapsed});
   send(ws, {type: 'log', lines: S.log.slice(-60)});
-  ws.on('message', (buf) => {try {command(JSON.parse(String(buf)));} catch (e) {log(`⚠ commande illisible : ${e?.message}`);}});
+  ws.on('message', (buf) => {
+    let m;
+    try {m = JSON.parse(String(buf));} catch (e) {return log(`⚠ commande illisible : ${e?.message}`);}
+    if (m?.cmd === 'ecran') return void (ws.ecran = ecranReport(m));   // la scène indique sa fluidité réelle
+    try {command(m);} catch (e) {log(`⚠ commande : ${e?.message ?? e}`);}
+  });
   ws.on('close', () => clients.delete(ws));
   ws.on('error', () => clients.delete(ws));
 });
-setInterval(() => broadcast({type: 'log', lines: S.log.slice(-30), sante: {lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6), ecrans: clients.size, portraits: portraits.size}}), 2000);
+// fluidité réelle des écrans (scène dans OBS / navigateur) : images/s mesurées par la scène elle-même
+const QUALITES = ['haute', 'moyenne', 'basse'];
+function ecranReport(m) {
+  const fps = Math.round(Number(m.fps));
+  return {fps: Number.isFinite(fps) ? Math.max(0, Math.min(240, fps)) : null, qualite: QUALITES.includes(m.qualite) ? m.qualite : null,
+    auto: m.auto === true, at: Date.now()};
+}
+const ecrans = () => [...clients].filter((c) => c.ecran && Date.now() - c.ecran.at < 10000).map(({ecran: {fps, qualite, auto}}) => ({fps, qualite, auto}));
+let lastSlowWarn = 0;
+setInterval(() => {
+  const e = ecrans();
+  const slow = e.filter((x) => x.fps !== null && x.fps < 24);
+  if (slow.length && Date.now() - lastSlowWarn > 60000) {
+    lastSlowWarn = Date.now();
+    log(`⚠ écran lent : ${slow.map((x) => `${x.fps} img/s (${x.qualite})`).join(', ')} — active l'accélération matérielle (OBS) ou ferme les programmes lourds`);
+  }
+  broadcast({type: 'log', lines: S.log.slice(-30), sante: {lagP99ms: Math.round(lag.percentile(99) / 1e6), rssMo: Math.round(process.memoryUsage().rss / 1e6),
+    ecrans: clients.size, portraits: portraits.size, affichage: e, tiktokSilenceS: S.lastActivity ? Math.round((Date.now() - S.lastActivity) / 1000) : null}});
+}, 2000);
 setInterval(() => pushState(), 1000); // re-synchronisation régulière des horloges des écrans
 
-const shutdown = () => {log('Arrêt : registre enregistré.'); registry.flush(); process.exit(0);};
+// bilan chiffré du live (aucune donnée personnelle), pour suivre la progression vers 10 000
+function writeBilan() {
+  if (SIM || TEST || (!session.abonnes && !session.peints)) return null;
+  const b = {...session.bilan(), habitantsTotal: registry.size, likes: S.likes, cadeaux: S.gifts, mode: S.mode};
+  const dir = path.join(ROOT, 'out/lives');
+  fs.mkdirSync(dir, {recursive: true});
+  const f = path.join(dir, `bilan-${b.debut.slice(0, 16).replace(/[:T]/g, '-')}.json`);
+  fs.writeFileSync(f, JSON.stringify(b, null, 2) + '\n');
+  return {f, b};
+}
+let stopping = false;
+const shutdown = () => {
+  if (stopping) return; stopping = true;
+  registry.flush();
+  try {
+    const r = writeBilan();
+    if (r) log(`Bilan : ${r.b.abonnesPendantLeLive} abonnés pendant ce live, ${r.b.peints} portraits peints, ${r.b.habitantsTotal} habitants (${path.relative(ROOT, r.f)})`);
+  } catch (e) {log(`⚠ bilan non écrit : ${e?.message ?? e}`);}
+  log('Arrêt : registre enregistré.');
+  process.exit(0);
+};
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
+process.on('SIGHUP', shutdown); // fenêtre du terminal fermée (Windows : bouton X)
+if (process.platform === 'win32') process.on('SIGBREAK', shutdown);
 server.listen(PORT, HOST, () => {
-  log(`La Grande Place — ${S.mode} — graffeur : ${graffeurMode}`);
+  log(`La Grande Place — ${S.mode} — graffeur : ${graffeurMode} — objectif du live : ${session.objectif} abonnés`);
   log(`Scène : http://localhost:${PORT}/   Régie : http://localhost:${PORT}/control   Registre : ${path.relative(ROOT, REGISTRY)}`);
   if (process.send) process.send({ready: true, port: PORT});
 });

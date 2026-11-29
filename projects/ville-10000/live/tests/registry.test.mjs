@@ -55,3 +55,38 @@ test('écriture atomique : l’instantané est toujours un JSON valide', () => {
   r.flush();
   assert.equal(JSON.parse(fs.readFileSync(f, 'utf8')).residents.length, 300);
 });
+
+test('Windows : fichier verrouillé (antivirus, OneDrive, éditeur ouvert) -> réessais, puis copie, sinon journal gardé', () => {
+  const lock = (code) => Object.assign(new Error(code), {code});
+  // 1. verrou passager : deux refus puis succès
+  let fails = 2;
+  const f1 = tmp();
+  const a = new Registry(f1, {debounceMs: 60_000, rename: (x, y) => {if (fails-- > 0) throw lock('EPERM'); fs.renameSync(x, y);}, onWarn: () => {}});
+  a.add({n: 1, pseudo: 'a'});
+  assert.equal(a.flush(), true);
+  assert.equal(Registry.read(f1).residents.length, 1);
+  assert.equal(fs.existsSync(`${f1}.journal`), false);
+  // 2. renommage toujours refusé : copie directe
+  const warns = [];
+  const f2 = tmp();
+  const b = new Registry(f2, {debounceMs: 60_000, rename: () => {throw lock('EBUSY');}, onWarn: (m) => warns.push(m)});
+  b.add({n: 1, pseudo: 'b'});
+  assert.equal(b.flush(), true);
+  assert.equal(Registry.read(f2).residents[0].pseudo, 'b');
+  assert.match(warns.join(' '), /copie directe/);
+  assert.deepEqual(fs.readdirSync(path.dirname(f2)).filter((x) => x.endsWith('.tmp')), [], 'aucun fichier temporaire laissé');
+  // 3. tout est refusé : aucune exception, journal conservé, rien de perdu ; la fois suivante ça passe
+  let blocked = true;
+  const f3 = tmp();
+  const c = new Registry(f3, {debounceMs: 60_000, rename: (x, y) => {if (blocked) throw lock('EACCES'); fs.renameSync(x, y);},
+    copy: (x, y) => {if (blocked) throw lock('EACCES'); fs.copyFileSync(x, y);}, onWarn: () => {}});
+  c.add({n: 1, pseudo: 'c1'}); c.add({n: 2, pseudo: 'c2'});
+  assert.equal(c.flush(), false);
+  assert.equal(c.failures, 1);
+  assert.ok(fs.existsSync(`${f3}.journal`));
+  assert.deepEqual(Registry.load(f3).residents.map((r) => r.pseudo), ['c1', 'c2'], 'tout est relisible grâce au journal');
+  blocked = false;
+  assert.equal(c.flush(), true);
+  assert.equal(fs.existsSync(`${f3}.journal`), false);
+  assert.equal(Registry.read(f3).residents.length, 2);
+});

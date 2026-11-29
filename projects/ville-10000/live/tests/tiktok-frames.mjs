@@ -28,6 +28,7 @@ export const follow = (u) => ['WebcastSocialMessage', {common: common('WebcastSo
 export const share = (u) => ['WebcastSocialMessage', {common: common('WebcastSocialMessage', 'pm_mt_guidance_share'), user: u, action: '3'}];
 export const chat = (u, content) => ['WebcastChatMessage', {common: common('WebcastChatMessage'), user: u, content}];
 export const like = (u, count) => ['WebcastLikeMessage', {common: common('WebcastLikeMessage'), user: u, count, total: String(count)}];
+export const roomUser = (total) => ['WebcastRoomUserSeqMessage', {common: common('WebcastRoomUserSeqMessage'), total: String(total), totalUser: String(total * 3)}];
 export const gift = (u, {giftId = '5655', repeatCount = 1, repeatEnd = 1, streakable = false} = {}) =>
   ['WebcastGiftMessage', {common: common('WebcastGiftMessage'), user: u, giftId, repeatCount, repeatEnd, gift: {type: streakable ? 1 : 2, name: 'Rose', combo: streakable}}];
 

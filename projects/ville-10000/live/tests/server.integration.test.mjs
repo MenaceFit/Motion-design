@@ -41,7 +41,7 @@ test('parcours nominal : abonnements + !moi -> tous peints dans l’ordre, regis
     assert.ok(c.of('toast').some((t) => /déjà la ville : N°1/.test(t.text)));
     const h = await srv.health();
     assert.equal(h.portraitsEnMemoire, 0, 'aucun portrait gardé après effacement');
-    assert.equal(h.liveFollows, 4);
+    assert.equal(h.liveFollows, 3, 'le même compte réabonné ne compte qu’une fois pour l’objectif du live');
   } finally {c.close(); await srv.stop();}
 });
 
@@ -206,6 +206,57 @@ test('aucune photo de profil n’est écrite sur disque', async () => {
   }};
   walk(ROOT);
   assert.deepEqual(found, []);
+});
+
+test('objectif du live : abonnés uniques, célébration envoyée aux écrans, objectif réglable par la régie', async () => {
+  const srv = await srv0(['--rythme', 'test', '--objectif', '3']);
+  const c = await wsClient(srv.url);
+  try {
+    await waitFor(() => c.last('state')?.session?.objectif === 3, {what: 'état initial (objectif 3)'});
+    await srv.frame(F.frame(F.follow(user(31)), F.follow(user(32)), F.follow(user(31)), F.chat(user(40), '!moi')));
+    await waitFor(() => c.last('state')?.session?.abonnes === 2, {what: '2 abonnés'});
+    assert.equal(c.of('objectif').length, 0, '!moi et réabonnement ne comptent pas');
+    await srv.frame(F.frame(F.follow(user(33))));
+    await waitFor(() => c.of('objectif').length === 1, {what: 'célébration'});
+    assert.deepEqual(c.of('objectif')[0], {type: 'objectif', atteint: 3, prochain: 6, abonnes: 3});
+    c.send({cmd: 'objectif', value: 10});
+    await waitFor(() => c.last('state')?.session?.objectif === 10, {what: 'objectif réglé'});
+    c.send({cmd: 'objectif', value: 'n importe quoi'});
+    await sleep(100);
+    const h = await srv.health();
+    assert.equal(h.session.objectif, 10); assert.equal(h.session.abonnes, 3); assert.equal(h.session.atteints, 1);
+    assert.ok(srv.logs.some((l) => /OBJECTIF ATTEINT : 3 abonnés/.test(l)));
+  } finally {c.close(); await srv.stop();}
+});
+
+test('fluidité des écrans : la scène annonce ses images/s, la régie et /health les voient ; valeurs folles bornées', async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  const scene = await wsClient(srv.url), scene2 = await wsClient(srv.url), regie = await wsClient(srv.url);
+  try {
+    scene.send({cmd: 'ecran', fps: 58.6, qualite: 'haute', auto: true});
+    scene2.send({cmd: 'ecran', fps: 1e9, qualite: '<script>', auto: 'oui'});
+    await waitFor(async () => (await srv.health()).ecrans.length === 2, {what: '2 écrans'});
+    const e = (await srv.health()).ecrans;
+    assert.deepEqual(e[0], {fps: 59, qualite: 'haute', auto: true});
+    assert.deepEqual(e[1], {fps: 240, qualite: null, auto: false});
+    await waitFor(() => regie.last('log')?.sante?.affichage?.length === 2, {timeout: 5000, what: 'affichage dans la régie'});
+    scene.send({cmd: 'ecran', fps: 9, qualite: 'basse', auto: true});
+    await waitFor(() => srv.logs.some((l) => /écran lent : 9 img\/s \(basse\)/.test(l)), {timeout: 5000, what: 'alerte écran lent'});
+  } finally {scene.close(); scene2.close(); regie.close(); await srv.stop();}
+});
+
+test('port déjà utilisé : message clair en français et arrêt (code 2), sans toucher au registre', {timeout: 30000}, async () => {
+  const srv = await srv0(['--rythme', 'test']);
+  try {
+    const proc = fork(path.join(ROOT, 'live/server.mjs'), ['--test-mode', '--port', String(srv.port), '--registry', 'out/live-test/port-occupe/residents.json'],
+      {cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: {...process.env, ANTHROPIC_API_KEY: ''}});
+    let err = '';
+    proc.stderr.on('data', (d) => {err += d;});
+    const code = await new Promise((r) => proc.on('exit', r));
+    assert.equal(code, 2);
+    assert.match(err, /port \d+ est déjà utilisé/);
+    assert.equal((await srv.health()).ok, true, 'le premier serveur continue');
+  } finally {await srv.stop();}
 });
 
 async function srv0(args, opts) {return startServer(args, opts);}

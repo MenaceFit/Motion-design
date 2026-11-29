@@ -1,6 +1,6 @@
 # La Grande Place — live TikTok interactif (étude de conception)
 
-> **Construit et testé** (2026-11-29) : mode d'emploi `live/README-LIVE.md`, rapport de tests `live/TESTS.md`, skill `tiktok-live`.
+> **Construit et testé** (2026-11-29) : démarrage `LISEZ-MOI.txt` (lanceurs double-clic), mode d'emploi `live/README-LIVE.md`, rapport de tests `live/TESTS.md`, skill `tiktok-live`.
 > Concept final : le graffeur **peint la photo de profil** sur un mur, l'efface, passe au suivant (le texte ci-dessous est l'étude initiale).
 
 **Le concept** : en live, une grande place au centre de la ville. Chaque personne qui **s'abonne pendant le live**

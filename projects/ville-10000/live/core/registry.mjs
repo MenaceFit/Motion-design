@@ -7,8 +7,9 @@ import path from 'node:path';
 import {GOAL} from '../../shared/ingest.mjs';
 
 export class Registry {
-  constructor(file, {debounceMs = 250} = {}) {
+  constructor(file, {debounceMs = 250, rename = fs.renameSync, copy = fs.copyFileSync, onWarn = (m) => console.error(m)} = {}) {
     this.file = file; this.journal = `${file}.journal`; this.debounceMs = debounceMs; this.timer = null; this.writes = 0;
+    this.rename = rename; this.copy = copy; this.onWarn = onWarn; this.failures = 0;
     fs.mkdirSync(path.dirname(file), {recursive: true});
     this.data = Registry.read(file);
     this.replayed = this.replay();
@@ -62,12 +63,34 @@ export class Registry {
     this.save(); return r;
   }
   save() {clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), this.debounceMs);}
+  /**
+   * Écrit l'instantané. Ne lève JAMAIS : sous Windows, un antivirus, OneDrive/Dropbox ou un éditeur ouvert sur
+   * residents.json peut verrouiller le fichier (EPERM/EBUSY/EACCES). On réessaie, puis on copie ; si tout échoue,
+   * le journal est GARDÉ (rien n'est perdu : il est rejoué au prochain démarrage) et on réessaiera à la prochaine écriture.
+   * @returns {boolean} true si l'instantané est à jour
+   */
   flush() {
     clearTimeout(this.timer); this.timer = null;
     const tmp = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2) + '\n');
-    fs.renameSync(tmp, this.file);        // l'instantané contient tout le journal : on peut le vider
-    fs.rmSync(this.journal, {force: true});
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2) + '\n');
+      let done = false, last = null;
+      for (let i = 0; i < 6 && !done; i++) {
+        try {this.rename(tmp, this.file); done = true;} catch (e) {
+          last = e;
+          if (!['EPERM', 'EBUSY', 'EACCES', 'EEXIST'].includes(e?.code)) break;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15 * (i + 1)); // attente courte et synchrone
+        }
+      }
+      if (!done) {this.copy(tmp, this.file); fs.rmSync(tmp, {force: true}); this.onWarn(`⚠ registre : renommage impossible (${last?.code ?? last}), copie directe utilisée`);}
+    } catch (e) {
+      this.failures++;
+      try {fs.rmSync(tmp, {force: true});} catch {}
+      this.onWarn(`⚠ registre : écriture impossible (${e?.code ?? e?.message ?? e}). Le journal est conservé, rien n'est perdu ; nouvel essai à la prochaine écriture.`);
+      return false;
+    }
+    try {fs.rmSync(this.journal, {force: true});} catch {} // l'instantané contient tout le journal (rejeu idempotent sinon)
     this.writes++;
+    return true;
   }
 }

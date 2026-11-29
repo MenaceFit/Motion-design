@@ -12,7 +12,8 @@ const out = arg('out', 'stills');
 const fps = 30;
 const frames = arg('frames') ? arg('frames').split(',').map(Number) : arg('seconds', '0.5,2.5,5,9,13,16,19').split(',').map((s) => Math.round(Number(s) * fps));
 const props = { ...(arg('props') ? JSON.parse(fs.readFileSync(arg('props'), 'utf8')) : {}), safeZones: flag('safe') };
-const chromium = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell';
+const CONTAINER = '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell';
+const chromium = process.env.CHROMIUM_PATH || (fs.existsSync(CONTAINER) ? CONTAINER : undefined); // sinon : navigateur téléchargé par Remotion
 
 fs.mkdirSync(out, { recursive: true });
 const serveUrl = await bundle({ entryPoint: path.resolve('src/index.ts') });

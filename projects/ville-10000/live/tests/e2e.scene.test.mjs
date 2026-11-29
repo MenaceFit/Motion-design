@@ -17,7 +17,8 @@ before(async () => {
 });
 after(async () => {await browser?.close(); await av?.close();});
 
-async function openScene(srv, q = '') {
+// qualité FIXÉE par défaut : en rendu logiciel (1-4 img/s), le mode auto baisserait la qualité pendant les mesures
+async function openScene(srv, q = '?qualite=haute') {
   const page = await browser.newPage({viewport: {width: 1080, height: 1920}});
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -150,6 +151,39 @@ test('ville à 5 000 habitants : la scène se charge et affiche le bon compteur'
     console.log(`  5 000 habitants : ${l.fps} img/s en rendu LOGICIEL (sans carte graphique) · ${l.geometries} géométries · ${l.textures} textures`);
     assert.ok(l.fps >= 1, 'la scène s’anime');
     await page.screenshot({path: `${SHOTS}/ville-5000.jpg`, type: 'jpeg', quality: 80});
+    assert.deepEqual(errors, []);
+  } finally {await page.close(); await srv.stop();}
+});
+
+test('qualité automatique : machine lente -> la scène baisse d’elle-même (haute -> moyenne -> basse) et le dit à la régie', {timeout: 120000}, async () => {
+  const srv = await startServer(['--rythme', 'normal']);
+  const {page, errors, live} = await openScene(srv, '');
+  try {
+    assert.equal((await live()).qualiteAuto, true);
+    const seen = new Set();
+    await waitFor(async () => {const l = await live(); seen.add(l.qualite); return l.qualite === 'basse';}, {timeout: 90000, every: 500, what: 'passage en qualité basse'});
+    assert.ok(seen.has('haute'), 'démarre en haute');
+    const h = await waitFor(async () => {const x = await srv.health(); return x.ecrans.find((e) => e.qualite === 'basse') ? x : null;}, {timeout: 10000, what: 'régie informée'});
+    const e = h.ecrans.find((x) => x.qualite === 'basse');
+    assert.equal(e.auto, true); assert.ok(e.fps >= 0);
+    await srv.frame(F.frame(F.follow(user(80, av.url('/ok/chat.webp')))));
+    await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture après changement de qualité'});
+    assert.deepEqual(errors, [], 'recréer le rendu 3D ne provoque aucune erreur');
+    await page.screenshot({path: `${SHOTS}/qualite-basse.jpg`, type: 'jpeg', quality: 80});
+  } finally {await page.close(); await srv.stop();}
+});
+
+test('objectif du live : barre à l’écran, célébration visible quand il est atteint', {timeout: 120000}, async () => {
+  const srv = await startServer(['--rythme', 'normal', '--objectif', '2']);
+  const {page, errors} = await openScene(srv);
+  try {
+    await waitFor(async () => /0\s*\/\s*2/.test(await page.getByTestId('objectif').innerText()), {timeout: 30000, what: 'objectif 0 / 2 affiché'});
+    await srv.frame(F.frame(F.follow(user(91)), F.follow(user(92))));
+    await waitFor(() => page.getByTestId('objectif-atteint').isVisible(), {timeout: 30000, what: 'bandeau OBJECTIF ATTEINT'});
+    assert.match(await page.getByTestId('objectif-atteint').innerText(), /OBJECTIF ATTEINT[\s\S]*2 ABONNÉS[\s\S]*PROCHAIN OBJECTIF\s*: 4/);
+    await page.screenshot({path: `${SHOTS}/objectif-atteint.jpg`, type: 'jpeg', quality: 80});
+    await waitFor(async () => !(await page.getByTestId('objectif-atteint').count()), {timeout: 30000, what: 'fin de la célébration'});
+    assert.match(await page.getByTestId('objectif').innerText(), /2\s*\/\s*4/);
     assert.deepEqual(errors, []);
   } finally {await page.close(); await srv.stop();}
 });

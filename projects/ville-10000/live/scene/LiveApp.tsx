@@ -26,10 +26,11 @@ export const FPS = 30;
 export type Look = {tenue: string; accent: string; cheveux: string; accessoires: string[]; metier: string | null; compagnon: string};
 export type Item = {n: number; pseudo: string; look: Look | null; metier?: string | null; couleur?: string | null; portrait: string | null; secours: string | null; status?: string};
 export type Timings = {approche: number; peinture: number; pose: number; effacement: number};
+export type Session = {abonnes: number; objectif: number; base: number; atteints: number; peints: number; spectateurs: number | null};
 export type LiveState = {mode: string; connected: boolean; paused: boolean; graffeur: string; total: number; goal: number; liveFollows: number;
-  queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
+  session?: Session; queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
 export type Paint = {item: Item; timings: Timings; rythme: string; t0: number; frozenEl: number | null}; // frozenEl : temps écoulé figé (pause)
-export type Fx = {kind: 'likes' | 'gift' | 'toast'; at: number; count?: number; text?: string; pseudo?: string};
+export type Fx = {kind: 'likes' | 'gift' | 'toast' | 'objectif'; at: number; count?: number; text?: string; pseudo?: string; atteint?: number; prochain?: number};
 export const PHASES = ['approche', 'peinture', 'pose', 'effacement'] as const;
 
 // ------------------------------------------------------------------ horloge
@@ -51,6 +52,36 @@ const fpsSamples: number[] = [];
 (function loop(t: number) {fpsSamples.push(t); while (fpsSamples.length && t - fpsSamples[0] > 1000) fpsSamples.shift(); requestAnimationFrame(loop);})(performance.now());
 const currentFps = () => fpsSamples.length;
 
+// ------------------------------------------------------------------ qualité d'affichage
+// ?qualite=haute|moyenne|basse, ou auto (défaut) : démarre en haute et baisse d'un cran si l'écran reste sous 26 img/s
+// (jamais de remontée : pas d'oscillation pendant le live). La scène indique sa fluidité réelle à la régie.
+export const QUALITES = {
+  haute: {dpr: 1, aa: true, shadow: 2048},
+  moyenne: {dpr: 0.8, aa: true, shadow: 1024},
+  basse: {dpr: 0.6, aa: false, shadow: 0},
+} as const;
+export type Qualite = keyof typeof QUALITES;
+const qParam = new URLSearchParams(location.search).get('qualite');
+export const QUALITE_AUTO = !qParam || qParam === 'auto' || !(qParam in QUALITES);
+function useQualite(): Qualite {
+  const [q, setQ] = useState<Qualite>(QUALITE_AUTO ? 'haute' : (qParam as Qualite));
+  useEffect(() => {
+    if (!QUALITE_AUTO) return;
+    let low = 0, since = performance.now();
+    const id = setInterval(() => {
+      // onglet caché : le navigateur suspend l'affichage, la mesure ne veut rien dire
+      if (document.visibilityState !== 'visible' || performance.now() - since < 6000) {low = 0; return;}
+      low = currentFps() < 26 ? low + 1 : 0;
+      if (low >= 3) {
+        low = 0; since = performance.now(); // laisse le temps au nouveau rendu de démarrer
+        setQ((p) => (p === 'haute' ? 'moyenne' : 'basse'));
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  return q;
+}
+
 /** Phase locale d'une peinture : le serveur donne le rythme, l'écran anime ; re-synchronisé à chaque état. */
 export function phaseOf(p: Paint | null, nowMs = performance.now()) {
   if (!p) return null;
@@ -70,11 +101,13 @@ function useLive() {
   const [fx, setFx] = useState<Fx[]>([]);
   const [online, setOnline] = useState(false);
   const paintRef = useRef<Paint | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
   useEffect(() => {
     let ws: WebSocket; let closed = false;
     const setP = (p: Paint | null) => {paintRef.current = p; setPaint(p);};
     const connect = () => {
       ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+      wsRef.current = ws;
       ws.onopen = () => setOnline(true);
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data);
@@ -99,9 +132,10 @@ function useLive() {
             if (changed) setP({...p, item: m.current.item, timings: m.current.timings, t0, frozenEl});
           }
         }
-        if (m.type === 'likes' || m.type === 'gift' || m.type === 'toast') {
-          setFx((l) => [...l.filter((x) => nowFrame() - x.at < 150), {kind: m.type, at: nowFrame(), ...m}]);
+        if (m.type === 'likes' || m.type === 'gift' || m.type === 'toast' || m.type === 'objectif') {
+          setFx((l) => [...l.filter((x) => nowFrame() - x.at < 200), {kind: m.type, at: nowFrame(), ...m}]);
           if (m.type === 'gift') sound.play('shimmer', 0.7);
+          if (m.type === 'objectif') {sound.play('chime', 1); setTimeout(() => sound.play('shimmer', 0.9), 180); setTimeout(() => sound.play('boing', 0.7), 420);}
         }
       };
       ws.onclose = () => {setOnline(false); if (!closed) setTimeout(connect, 1200);};
@@ -109,7 +143,8 @@ function useLive() {
     connect();
     return () => {closed = true; ws?.close();};
   }, []);
-  return {state, paint, fx, online};
+  const send = (o: unknown) => {const w = wsRef.current; if (w && w.readyState === 1) w.send(JSON.stringify(o));};
+  return {state, paint, fx, online, send};
 }
 
 // ------------------------------------------------------------------ textures de portrait (préchargées, libérées après effacement)
@@ -263,6 +298,10 @@ const CrowdFx: React.FC<{frame: number; fx: Fx[]}> = ({frame, fx}) => (
         </sprite>
       ));
     })}
+    {fx.filter((x) => x.kind === 'objectif').flatMap((x) => Array.from({length: 9}, (_, b) => (
+      <Burst key={`o${x.at}-${b}`} x={((b * 37) % 9) - 4} y={5.5 + (b % 3) * 1.1} z={-5 - (b % 4) * 1.5} at={x.at + b * 9} frame={frame} n={22} radius={2.6}
+        color={['#ffc24a', '#ff4f8b', '#5fd3ff', '#7dff8a'][b % 4]} />
+    )))}
     {fx.filter((x) => x.kind === 'gift').flatMap((x, j) => [0, 1, 2].map((b) => (
       <Burst key={`${x.at}-${b}`} x={(b - 1) * 3 + (j % 2)} y={6.2 + b * 0.8} z={-6 - b * 2} at={x.at + b * 8} frame={frame} n={18} radius={2.2}
         color={['#ffc24a', '#ff4f8b', '#5fd3ff'][b]} />
@@ -282,7 +321,16 @@ declare global {interface Window {__live?: Record<string, unknown>}}
 // ------------------------------------------------------------------ application
 export const LiveApp: React.FC = () => {
   const f = useClock();
-  const {state, paint, fx, online} = useLive();
+  const {state, paint, fx, online, send} = useLive();
+  const qualite = useQualite();
+  const Q = QUALITES[qualite];
+  // fluidité réelle -> régie (toutes les 2 s)
+  const sendRef = useRef(send); sendRef.current = send;
+  const qualiteRef = useRef(qualite); qualiteRef.current = qualite;
+  useEffect(() => {
+    const id = setInterval(() => sendRef.current({cmd: 'ecran', fps: currentFps(), qualite: qualiteRef.current, auto: QUALITE_AUTO}), 2000);
+    return () => clearInterval(id);
+  }, []);
   const total = state?.total ?? 0;
   const rings = ringsFor(total);
   const city = useMemo(() => generateCity(Math.max(0, (2 * rings + 1) ** 2 * 4 - 8)) as City, [rings]);
@@ -341,18 +389,19 @@ export const LiveApp: React.FC = () => {
   // point d'observation pour les tests automatiques (lecture seule)
   window.__live = {online, phase: active ? ph?.phase : 'attente', k: ph?.k ?? 0, n: active ? it?.n : null, reveal, erase, tagReveal,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: !!portrait && !!it?.portrait && !portrait.failed, queue: state?.queue?.length ?? 0, total,
-    textures: glRef.current?.info.memory.textures ?? null, geometries: glRef.current?.info.memory.geometries ?? null, sounds: sound.loaded(), fps: currentFps(), labels: labelCacheSize(), portraitCache: portraitCacheSize,
+    qualite, qualiteAuto: QUALITE_AUTO, textures: glRef.current?.info.memory.textures ?? null, geometries: glRef.current?.info.memory.geometries ?? null, sounds: sound.loaded(), fps: currentFps(), labels: labelCacheSize(), portraitCache: portraitCacheSize,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
   return (
     <>
-      <Canvas style={{position: 'absolute', inset: 0, width: 1080, height: 1920}} dpr={1} shadows
-        gl={{antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05}}
+      {/* changer de qualité recrée le rendu 3D (l'anticrénelage se choisit à la création du contexte WebGL) */}
+      <Canvas key={qualite} style={{position: 'absolute', inset: 0, width: 1080, height: 1920}} dpr={Q.dpr} shadows={Q.shadow > 0}
+        gl={{antialias: Q.aa, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05}}
         camera={{fov: 30, near: 0.1, far: 900, position: [0, 10, 20]}}
         onCreated={({scene, gl}) => {scene.fog = new THREE.FogExp2(PALETTE.fog, 0.011); glRef.current = gl; if (location.search.includes('debug')) (window as unknown as {__three: unknown}).__three = {gl, scene, THREE};}}>
         <CameraRig state={cam} frame={f} />
         <Sky frame={f} />
-        <NightLights focus={cam.target} span={14} mapSize={2048} />
+        <NightLights focus={cam.target} span={14} mapSize={Q.shadow} />
         <CityScene city={city} heroLampId={-1} levels={{
           windowLevel: (n: number) => (n <= total ? 1 : 0),
           lampLevel: (id: number) => (city.lamps[id]?.nearLots.some((n: number) => n <= total) ? 1 : 0),

@@ -14,7 +14,9 @@ after(async () => {await av.close();});
 const isPng512 = async (png) => {const m = await sharp(png).metadata(); return m.format === 'png' && m.width === SIZE && m.height === SIZE;};
 
 test('vraies photos (jpg, webp, selfie) -> portrait 512×512, 7 couleurs, < 1,5 s', async () => {
-  for (const f of fs.readdirSync(FIX)) {
+  const photos = fs.readdirSync(FIX).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)); // LICENCES.md vit dans le même dossier
+  assert.ok(photos.length >= 4);
+  for (const f of photos) {
     const r = await makePortrait(fs.readFileSync(path.join(FIX, f)));
     assert.equal(r.secours, null, `${f} : ${r.secours}`);
     assert.ok(await isPng512(r.png), `${f} : PNG 512`);

@@ -39,6 +39,8 @@
   <span class="pill" id="graff">…</span>
   <span class="pill">Habitants <b id="total">0</b> / 10 000</span>
   <span class="pill">Abonnés du live <b id="follows">0</b></span>
+  <span class="pill" id="viewers" hidden>👀 <b id="nviewers">0</b> spectateurs</span>
+  <span class="pill" id="ecran" title="Images par seconde mesurées par la scène elle-même (OBS ou navigateur)">Écran : aucun</span>
   <span class="pill" id="sante">…</span>
   <button id="pause">⏸ Pause</button>
   <button id="skip">⏭ Passer</button>
@@ -50,6 +52,14 @@
     <h2>Sur le mur</h2>
     <div id="current" class="big">—</div>
     <div class="bar"><div id="prog"></div></div>
+    <h2 style="margin-top:16px">Objectif du live</h2>
+    <div class="row" style="border:0">
+      <span class="big" id="goaltxt" style="font-size:20px">—</span>
+      <span class="grow"></span>
+      <button id="goalminus" title="Baisser l'objectif">−5</button>
+      <button id="goalplus" title="Monter l'objectif">+5</button>
+    </div>
+    <div class="bar"><div id="goalbar" style="background:#ff4f8b"></div></div>
     <h2 style="margin-top:16px">File d'attente (<span id="qn">0</span>)</h2>
     <div id="queue"></div>
   </section>
@@ -78,6 +88,12 @@
         $('conn').innerHTML = m.connected ? '<span class="ok">● connecté</span>' : '<span class="ko">● non connecté</span>';
         $('total').textContent = m.total; $('follows').textContent = m.liveFollows; $('qn').textContent = m.queue.length;
         $('pause').textContent = m.paused ? '▶ Reprendre' : '⏸ Pause';
+        if (m.session) {
+          const se = m.session;
+          $('goaltxt').textContent = `${se.abonnes} / ${se.objectif} abonnés` + (se.atteints ? ` · ${se.atteints} objectif(s) atteint(s) 🎉` : '') + ` · ${se.peints} peint(s)`;
+          $('goalbar').style.width = `${Math.min(100, Math.max(0, (se.abonnes - se.base) / Math.max(1, se.objectif - se.base) * 100))}%`;
+          $('viewers').hidden = se.spectateurs === null; $('nviewers').textContent = se.spectateurs ?? 0;
+        }
         const c = m.current;
         $('current').innerHTML = c ? `N°${c.item.n} ${esc(c.item.pseudo)} <small>— ${PH[c.phase] ?? c.phase} · ${c.item.portrait ? '📷 photo' : '🔤 monogramme' + (c.item.secours ? ' (' + esc(c.item.secours) + ')' : '')}</small>` : '— <small>mur libre</small>';
         $('queue').innerHTML = m.queue.map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span>${statut(q)}<button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>vide</small>';
@@ -85,7 +101,13 @@
       }
       if (m.type === 'log') {
         $('log').textContent = m.lines.slice().reverse().join('\n');
-        if (m.sante) $('sante').textContent = `latence ${m.sante.lagP99ms} ms · ${m.sante.rssMo} Mo · ${m.sante.ecrans} écran(s)`;
+        if (m.sante) {
+          $('sante').textContent = `serveur : latence ${m.sante.lagP99ms} ms · ${m.sante.rssMo} Mo`;
+          const a = m.sante.affichage ?? [];
+          $('ecran').innerHTML = a.length ? 'Écran : ' + a.map((e) => `<span class="${e.fps >= 28 ? 'ok' : 'ko'}">${e.fps} img/s</span> <small>(${esc(e.qualite)}${e.auto ? ', auto' : ''})</small>`).join(' · ')
+            : '<span class="ko">Écran : aucune scène ouverte</span>';
+          if (m.sante.tiktokSilenceS !== null && m.sante.tiktokSilenceS > 90 && last?.mode?.startsWith('TikTok')) $('ecran').innerHTML += ` · <span class="ko">TikTok muet depuis ${m.sante.tiktokSilenceS} s</span>`;
+        }
       }
     };
     ws.onclose = () => {$('conn').innerHTML = '<span class="ko">● serveur injoignable</span>'; setTimeout(connect, 1500);};
@@ -100,6 +122,8 @@
   $('pause').onclick = () => cmd({cmd: 'pause'});
   $('skip').onclick = () => cmd({cmd: 'skip'});
   $('erase').onclick = () => cmd({cmd: 'erase'});
+  $('goalplus').onclick = () => last?.session && cmd({cmd: 'objectif', value: last.session.objectif + 5});
+  $('goalminus').onclick = () => last?.session && cmd({cmd: 'objectif', value: Math.max(1, last.session.objectif - 5)});
   $('add').onsubmit = (e) => { e.preventDefault(); cmd({cmd: 'add', pseudo: $('pseudo').value, texte: $('texte').value}); $('pseudo').value = ''; $('texte').value = ''; };
   document.body.addEventListener('click', (e) => {
     const n = e.target.dataset?.ban;

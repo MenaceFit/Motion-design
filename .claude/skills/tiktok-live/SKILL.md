@@ -1,6 +1,6 @@
 ---
 name: tiktok-live
-description: Live TikTok interactif « La Grande Place » — chaque nouvel abonné rejoint une file, le graffeur (robot) peint sa photo de profil en pochoir sur un mur, la laisse admirer, l'efface et passe au suivant ; régie web, répétition simulée, Claude en modération des photos, suite de tests complète. À utiliser pour lancer, modifier, tester ou dépanner un live interactif, ou pour brancher d'autres événements de live.
+description: Live TikTok interactif « La Grande Place » — chaque nouvel abonné rejoint une file, le graffeur (robot) peint sa photo de profil en pochoir sur un mur, la laisse admirer, l'efface et passe au suivant ; objectif d'abonnés par live, lanceurs double-clic Windows/Mac/Linux, diagnostic de machine, qualité d'image automatique, régie web, répétition simulée, Claude en modération des photos, suite de tests complète, zip livrable. À utiliser pour lancer, modifier, tester, empaqueter ou dépanner un live interactif, ou pour brancher d'autres événements de live.
 ---
 
 # tiktok-live — La Grande Place
@@ -9,13 +9,20 @@ Code : `projects/ville-10000/live/`. Mode d'emploi : `live/README-LIVE.md`. Rapp
 
 ## Commandes
 ```bash
-npm run live:build                      # construit la scène (live/scene/dist)
-npm run live:sim                        # répétition : faux abonnés avec photos d'exemple -> out/live-sim/ (jamais data/)
-npm run live -- --user <compte>         # live réel ; --sign-key <Euler> --host 0.0.0.0 --port --rythme --prep
-npm test                                # 56 tests (~1 min) ; npm run test:complet (+ endurance + navigateur, ~6 min)
+LANCER-LE-LIVE.bat / .command / ./lancer-le-live.sh   # utilisateur : double-clic -> npm ci si besoin -> live/lancer.mjs (menu)
+npm run lancer                          # menu : 1 répétition, 2 live, 3 diagnostic ; --mode sim|live|check --no-open --duree <s>
+npm run live:check                      # diagnostic machine + essai à blanc (portrait, serveur, file, registre) + réseau
+npm run live:build                      # construit la scène (live/scene/dist) ; le lanceur le fait seul si besoin
+npm run live:sim                        # répétition : faux abonnés -> out/live-sim/ (remis à zéro à chaque répétition, jamais data/)
+npm run live                            # live réel ; pseudo dans live/reglages.json ou --user ; --objectif --port --rythme --host
+npm test                                # 79 tests (~2 min) ; npm run test:complet (+ endurance + navigateur : 88, ~8 min)
+npm run zip                             # out/La-Ville-des-10000.zip (sans node_modules ; refuse s'il voit une clé API)
 npm run live:review                     # captures de chaque phase (rythme « lent »)
 ```
-Scène `?fps` (images/s), `?zones` (zones couvertes par l'interface TikTok), `?cam=dist,hauteur,profondeur,elevation`, `?son=0`, `?debug`.
+Scène `?qualite=auto|haute|moyenne|basse`, `?fps`, `?zones` (zones couvertes par l'interface TikTok),
+`?cam=dist,hauteur,profondeur,elevation`, `?son=0`, `?debug`.
+Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, port, silenceMinutes, ouvrirNavigateur) et
+`live/cles.txt` (ANTHROPIC_API_KEY, EULER_API_KEY) — tous deux gitignorés, créés au premier lancement, **ignorés en mode test**.
 
 ## Architecture (modules purs et testables)
 | Module | Rôle |
@@ -25,11 +32,14 @@ Scène `?fps` (images/s), `?zones` (zones couvertes par l'interface TikTok), `?c
 | `core/portrait.mjs` | téléchargement borné (5 s, 8 Mo, types, flux sans fin) ; pochoir 512 px : `normalise`, saturation ×1,35, médiane 5, flou 0,8, **k-means en Lab, centre ×3**, filtre majoritaire 5×5, contours Sobel > 150 dilatés ; avatar gris par défaut → monogramme ; `limitInputPixels` 40 Mpx |
 | `core/portrait-pool.mjs` | calcul en `worker_threads` (2) : fil principal libre (latence p99 240 → 35 ms) ; 3 redémarrages max puis repli |
 | `core/claude.mjs` | `client.beta.messages.parse`, `claude-opus-5-5`, effort `low`, `betaZodOutputFormat(Apparence)` avec `photo_ok`, `fallbacks: 'default'` + bêta `server-side-fallback-2026-07-01` ; refus → photo non diffusable |
+| `core/config.mjs` | réglages : défauts < fichiers < environnement < arguments ; lecture tolérante (BOM, CRLF, guillemets, `cles.txt.txt`, clé collée seule) |
+| `core/session.mjs` | `LiveSession` : abonnés uniques du live, objectif + palier, une célébration par palier, spectateurs, bilan chiffré (`out/lives/`) |
 | `core/artist.mjs` | ne lève jamais : photo → portrait (pool) + Claude (si clé) ; sinon couleurs locales ; raison de secours précise |
 | `core/registry.mjs` | **journal en ajout seul** (synchrone) + instantané atomique regroupé ; rejeu au démarrage ; `Registry.load` en lecture seule |
-| `sources/tiktok.mjs` | `attachHandlers`, `connectTikTok` (dépendances injectables, reconnexion 5→60 s, indicateur explicite), `replaySource` (trames binaires → vrai décodeur) |
+| `sources/tiktok.mjs` | `attachHandlers` (+ `roomUser` → spectateurs, `decodedData` → activité), `connectTikTok` (reconnexion 5→60 s, **chien de garde** : silence > `silenceMs` → relance, seuil ×2 jusqu'à ×5), `replaySource`, `isLive` (diagnostic) |
+| `check.mjs` / `lancer.mjs` | diagnostic (verdicts ok/info/warn/err + solution en clair, essai à blanc réel) ; lanceur (vérif rapide, construction, menu, **supervision : redémarre le serveur planté**, `--reprise`) |
 | `server.mjs` | file de préparation FIFO ×3, portraits **en mémoire** servis seulement pour l'item en cours et les 2 suivants (`no-store`), `/health`, `/test/frame` (mode test uniquement), reprise de la file au démarrage, 127.0.0.1 par défaut |
-| `scene/` | Vite + r3f : `Mural.tsx` (mur de briques, shader de peinture en zigzag + brouillard de bombe + buff avec coulures, tag), robot sur nacelle ciseaux qui vise le front de peinture, file de fantômes, HUD |
+| `scene/` | Vite + r3f ; **qualité** haute/moyenne/basse (dpr 1/0,8/0,6, ombres 2048/1024/0, AA) recréée par `key` sur le Canvas, auto : < 26 img/s pendant 3 s → un cran plus bas, jamais de remontée ; la scène envoie `{cmd:'ecran', fps, qualite}` toutes les 2 s ; HUD : barre « objectif du live » + bandeau de célébration ; `Mural.tsx` (mur de briques, shader de peinture en zigzag + brouillard de bombe + buff avec coulures, tag), robot sur nacelle ciseaux qui vise le front de peinture, file de fantômes, HUD |
 
 ## Leçons (toutes issues des tests)
 - **GLSL** : `smoothstep` exige des bornes croissantes (inversées = indéfini → le portrait s'affichait d'un coup sous SwiftShader).
@@ -45,6 +55,16 @@ Scène `?fps` (images/s), `?zones` (zones couvertes par l'interface TikTok), `?c
 - **Trames TikTok de test** : `tests/tiktok-frames.mjs`. Compléter les objets avec `T.decode(new Uint8Array())`.
   `createBaseWebcastPushFrame` renvoie un `BinaryWriter` déjà encodé (`.finish()`). Le type interne `Text` (displayText)
   n'est pas exporté sous ce nom : écrire l'objet complet (`pieces: []`).
+
+- **Port occupé** : `ws` (WebSocketServer sur un serveur http) relaie l'erreur `listen` sur `wss` ; sans gestionnaire sur `wss`,
+  l'exception part dans `uncaughtException` et le serveur reste vivant sans écouter. Brancher le gestionnaire sur `server` ET `wss`.
+- **Windows** : `.bat` en CRLF (`.gitattributes`), `call npm`, pas de parenthèses dans les `echo` d'un bloc, texte sans accents
+  (code page) ; `renameSync` peut échouer (EPERM/EBUSY/EACCES : antivirus, OneDrive) → réessais, copie, journal gardé ;
+  `SIGHUP` à la fermeture de la fenêtre. Mac : `.command` exécutable (bit Unix dans le zip), Gatekeeper → clic droit « Ouvrir ».
+- **Zip** : jamais `node_modules` (sharp est compilé par système) ; le lockfile doit contenir `@img/sharp-win32-x64`,
+  `@esbuild/win32-x64`, `@rollup/rollup-win32-x64-msvc` et leurs équivalents Mac (vérifié). Valider par une installation à
+  blanc dans un chemin avec espaces et accents, sous Node 22 et Node 20.
+- **Tests navigateur** : fixer `?qualite=haute`, sinon le mode auto change le rendu en pleine mesure (rendu logiciel lent).
 
 ## Règles
 Tout abonné du live est peint, dans l'ordre. Les cadeaux ne donnent jamais de priorité. Les photos restent en mémoire

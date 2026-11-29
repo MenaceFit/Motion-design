@@ -8,12 +8,15 @@
     "episode": "node scripts/episode.mjs",
     "stills": "node scripts/stills.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-ingest.mjs && node --test --test-concurrency=1 live/tests/entrants.test.mjs live/tests/queue.test.mjs live/tests/registry.test.mjs live/tests/portrait.test.mjs live/tests/portrait-pool.test.mjs live/tests/tiktok-contract.test.mjs live/tests/claude-contract.test.mjs live/tests/server.integration.test.mjs",
+    "test": "node scripts/test-ingest.mjs && node --test --test-concurrency=1 live/tests/config.test.mjs live/tests/session.test.mjs live/tests/entrants.test.mjs live/tests/queue.test.mjs live/tests/registry.test.mjs live/tests/portrait.test.mjs live/tests/portrait-pool.test.mjs live/tests/tiktok-contract.test.mjs live/tests/claude-contract.test.mjs live/tests/server.integration.test.mjs live/tests/lanceur.test.mjs",
     "live": "node live/server.mjs",
     "live:sim": "node live/server.mjs --simulate",
     "live:build": "vite build --config live/scene/vite.config.mjs",
     "test:complet": "npm run live:build && npm test && node --test --test-concurrency=1 live/tests/soak.test.mjs live/tests/e2e.scene.test.mjs",
-    "live:review": "node live/tests/visual-review.mjs"
+    "live:review": "node live/tests/visual-review.mjs",
+    "lancer": "node live/lancer.mjs",
+    "live:check": "node live/check.mjs --reseau",
+    "zip": "python3 scripts/make-zip.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -39,5 +42,8 @@
   "devDependencies": {
     "@types/react-dom": "^18.3.1",
     "playwright": "^1.63.0"
+  },
+  "engines": {
+    "node": ">=20.10"
   }
 }
