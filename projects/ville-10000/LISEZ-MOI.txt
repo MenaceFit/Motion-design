@@ -16,7 +16,10 @@ Les anciens abonnés écrivent !moi dans le chat pour passer aussi.
        Windows : LANCER-LE-LIVE.bat
        Mac     : LANCER-LE-LIVE.command
        Linux   : ./lancer-le-live.sh
-     Au premier lancement, il installe ce qu'il faut (2 à 5 minutes, internet nécessaire).
+     Au premier lancement, il installe ce qu'il faut : environ 110 Mo, 1 à 5 minutes,
+     internet nécessaire. Garde au moins 250 Mo libres sur le disque du dossier.
+     « Disque plein » ? Vide la Corbeille, supprime les zips et dossiers en double
+     (par exemple « La-Ville-des-10000 (1) »), ou dézippe sur un autre disque.
 
   Windows affiche « Windows a protégé votre ordinateur » ?
      -> clique sur « Informations complémentaires », puis « Exécuter quand même ».
@@ -60,7 +63,7 @@ Les anciens abonnés écrivent !moi dans le chat pour passer aussi.
 
 5. CE QUI EST VÉRIFIÉ, CE QUI NE L'EST PAS
 -------------------------------------------
-  Vérifié automatiquement (95 tests, voir live/TESTS.md) : 1 000 abonnés d'affilée sans perte
+  Vérifié automatiquement (101 tests, voir live/TESTS.md) : 1 000 abonnés d'affilée sans perte
   ni doublon, plantage du PC sans perte, photos en panne, reconnexions, qualité d'image adaptée
   à la puissance du PC, installation à neuf depuis ce zip.
   À vérifier chez toi (impossible depuis l'atelier de fabrication) : la connexion réelle à TikTok

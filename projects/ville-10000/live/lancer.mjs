@@ -34,7 +34,12 @@ async function ask(q) {
 
 async function buildScene() {
   say(c(36, '• Construction de la scène 3D (une seule fois, ~30 s)…'));
-  const {build} = await import('vite');
+  let build;
+  try {({build} = await import('vite'));} catch {
+    // installation légère (live seul) : l'outil de construction n'est pas installé ; la scène est livrée construite dans le zip
+    throw new Error('la scène 3D (live/scene/dist) manque et l’outil de construction n’est pas installé.\n'
+      + '  → Retélécharge le zip complet (la scène y est déjà construite), ou installe tout : « npm ci » puis « npm run live:build ».');
+  }
   await build({configFile: path.join(LIVE, 'scene/vite.config.mjs'), logLevel: 'warn'});
   say(c(32, '✓ Scène construite'));
 }

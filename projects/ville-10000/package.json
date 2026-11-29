@@ -1,14 +1,14 @@
 {
   "name": "ville-des-10000",
   "private": true,
-  "description": "La Ville des 10 000 — moteur d'épisodes 3D (Remotion + react-three-fiber)",
+  "description": "La Ville des 10 000 — live TikTok « La Grande Place » (dependencies : le live seul) + moteur d’épisodes vidéo 3D (devDependencies : Remotion, scène, tests)",
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "ingest": "node scripts/ingest.mjs",
     "episode": "node scripts/episode.mjs",
     "stills": "node scripts/stills.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-ingest.mjs && node --test --test-concurrency=1 live/tests/config.test.mjs live/tests/session.test.mjs live/tests/entrants.test.mjs live/tests/queue.test.mjs live/tests/registry.test.mjs live/tests/portrait.test.mjs live/tests/portrait-pool.test.mjs live/tests/tiktok-contract.test.mjs live/tests/claude-contract.test.mjs live/tests/server.integration.test.mjs live/tests/lanceur.test.mjs live/tests/fenetre.test.mjs",
+    "test": "node scripts/test-ingest.mjs && node --test --test-concurrency=1 live/tests/config.test.mjs live/tests/session.test.mjs live/tests/entrants.test.mjs live/tests/queue.test.mjs live/tests/registry.test.mjs live/tests/portrait.test.mjs live/tests/portrait-pool.test.mjs live/tests/tiktok-contract.test.mjs live/tests/claude-contract.test.mjs live/tests/server.integration.test.mjs live/tests/lanceur.test.mjs live/tests/fenetre.test.mjs live/tests/installation.test.mjs",
     "live": "node live/server.mjs",
     "live:sim": "node live/server.mjs --simulate",
     "live:build": "vite build --config live/scene/vite.config.mjs",
@@ -20,28 +20,28 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "sharp": "^0.33.5",
+    "tiktok-live-connector": "^2.5.0",
+    "ws": "^8.18.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
     "@fontsource/archivo-black": "5.1.0",
     "@react-three/drei": "9.117.3",
     "@react-three/fiber": "8.17.10",
     "@remotion/cli": "4.0.290",
     "@remotion/three": "4.0.290",
     "@types/react": "18.3.12",
+    "@types/react-dom": "^18.3.1",
     "@types/three": "0.171.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "^1.63.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "remotion": "4.0.290",
-    "sharp": "^0.33.5",
     "three": "0.171.0",
-    "tiktok-live-connector": "^2.5.0",
     "typescript": "5.6.3",
-    "vite": "^5.4.21",
-    "ws": "^8.18.0",
-    "zod": "^4.1.12"
-  },
-  "devDependencies": {
-    "@types/react-dom": "^18.3.1",
-    "playwright": "^1.63.0"
+    "vite": "^5.4.21"
   },
   "engines": {
     "node": ">=20.10"

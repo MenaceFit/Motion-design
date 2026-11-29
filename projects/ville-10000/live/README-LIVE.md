@@ -20,13 +20,16 @@ déborde jamais, même pendant un pic d'abonnements.
 1. Installe **Node.js LTS** (version 22 conseillée, 20.10 minimum) : https://nodejs.org/fr/download
 2. Dézippe le dossier dans « Documents » (pas dans « Program Files », ni dans un dossier OneDrive/Dropbox).
 3. **Double-clique** sur le lanceur : `LANCER-LE-LIVE.bat` (Windows), `LANCER-LE-LIVE.command` (Mac),
-   `./lancer-le-live.sh` (Linux). Au premier lancement, il installe les modules (2 à 5 min, internet nécessaire).
+   `./lancer-le-live.sh` (Linux). Au premier lancement, il vérifie la place sur le disque puis installe les modules du
+   live : **~110 Mo, tout dans ce dossier** (rien sur C: si le dossier est sur un autre disque) ; garde **250 Mo libres**.
+   Si le disque se remplit pendant l'installation, le lanceur s'arrête, nettoie et explique quoi faire.
    - Windows « a protégé votre ordinateur » : « Informations complémentaires » → « Exécuter quand même ».
    - Mac « développeur non identifié » : clic droit sur le fichier → « Ouvrir » → « Ouvrir ».
 4. Le lanceur affiche un menu : **1** répétition, **2** live TikTok, **3** vérifier ma machine, **4** quitter.
 
-En ligne de commande, c'est pareil : `npm ci`, puis `npm run lancer` (menu), `npm run live:sim`, `npm run live`,
-`npm run live:check`.
+En ligne de commande : `npm ci --omit=dev` (le live seul, ~110 Mo), puis `npm run lancer` (menu), `npm run live:sim`,
+`npm run live`, `npm run live:check`. Pour les vidéos d'épisodes, la reconstruction de la scène et les tests navigateur :
+`npm ci` (installation complète, ~500 Mo).
 
 ## 2. Réglages : `live/reglages.json` et `live/cles.txt`
 Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit (Mac).
@@ -127,6 +130,7 @@ d'habitude : `npm run episode -- --numero N` (Mac/Linux, voir `README.md`). Gard
 |---|---|
 | La scène est toute petite dans un coin | Version d'avant le 2026-11-29 (bug de mise à l'échelle) : prends le dernier zip. |
 | Capture noire dans LIVE Studio | Garde la fenêtre de capture ouverte (pas réduite) ; essaie une autre méthode de capture, ou OBS + caméra virtuelle (section 4 bis). |
+| `ENOSPC` / « disque plein » à l'installation | Libère de la place (Corbeille, anciens zips et dossiers en double « (1) ») ou dézippe le dossier sur un disque qui a de la place, puis relance. Il faut ~250 Mo libres. |
 | Quelque chose ne va pas | Lanceur, choix **3** (ou `npm run live:check`) : il dit quoi et comment corriger. |
 | « Le port 8787 est déjà utilisé » | Un live tourne déjà dans une autre fenêtre : ferme-la. Sinon mets `"port": 8788` dans `live/reglages.json`. |
 | « connexion impossible » | Vérifie que tu es bien en live et que le pseudo est le bon. Mets à jour : `npm install tiktok-live-connector@latest`. |
@@ -135,7 +139,7 @@ d'habitude : `npm run episode -- --numero N` (Mac/Linux, voir `README.md`). Gard
 | « Graffeur : local » alors que tu as une clé | Vérifie `live/cles.txt` (la ligne commence par `ANTHROPIC_API_KEY=sk-ant-`) ; le choix 3 du lanceur teste la clé. |
 | « Modules installés pour un autre ordinateur » | Supprime le dossier `node_modules` et relance le lanceur. Ne copie jamais `node_modules` d'un PC à l'autre. |
 | Moins de 30 img/s | Dans OBS : Paramètres → Avancé → accélération matérielle de la source navigateur ; ferme les onglets lourds. La scène baisse sa qualité seule. |
-| Vérifier que tout marche après une mise à jour | `npm test` (~2 min), `npm run test:complet` (avec endurance et navigateur, ~8 min ; `npx playwright install chromium` la première fois). |
+| Vérifier que tout marche après une mise à jour | `npm test` (~2 min, marche aussi avec l'installation légère) ; `npm ci` puis `npm run test:complet` (endurance et navigateur, ~10 min ; `npx playwright install chromium` la première fois). |
 
 ## 9. Règles (portée TikTok et confiance)
 - **Tout abonné du live est peint**, sans tirage au sort : la promesse affichée est toujours tenue.

@@ -13,3 +13,5 @@ live/cles.txt.txt
 live/clés.txt
 live/clés.txt.txt
 live/.env
+.npm-cache/
+installation-erreurs.txt

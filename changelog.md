@@ -259,3 +259,11 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - **Invitation** quand la file est vide : le robot peint « TON PORTRAIT ICI ? » + « ABONNE-TOI ! », l'efface, recommence
   (aucun faux habitant : rien n'est enregistré, un vrai abonné passe devant).
 - État technique (TikTok non connecté) retiré de l'écran diffusé (régie seulement). 95 tests.
+
+## 2026-11-29 (4) — Live : installation légère et disque plein (incident utilisateur)
+- Incident réel sous Windows : `npm ci` → `ENOSPC` (disque plein), et le lanceur `.bat` continuait (npm renvoie -4055,
+  invisible pour `if errorlevel 1`). Corrigé : `%errorlevel% neq 0`, vérification des modules, nettoyage et message clair.
+- **Installation légère** pour le live : 5 modules seulement (`dependencies`), Remotion/scène/tests en `devDependencies` ;
+  ~110 Mo au lieu de ~600 Mo (modules + cache), cache npm dans le dossier puis supprimé, place vérifiée avant de télécharger
+  (`live/preinstall.mjs`, 250 Mo) ; diagnostic : place sur le disque. Lanceur Mac/Linux testé avec un faux npm.
+- 101 tests ; installation légère validée à blanc depuis le zip (Node 22 et 20, 89/89).

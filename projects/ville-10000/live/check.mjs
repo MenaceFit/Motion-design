@@ -59,8 +59,9 @@ export async function runChecks({root = ROOT, configDir, env = process.env, essa
     const png = await sharp({create: {width: 8, height: 8, channels: 3, background: '#ffc24a'}}).png().toBuffer();
     sharpOk = png.length > 0;
   } catch (e) {missing.push(`sharp (${String(e?.message ?? e).split('\n')[0].slice(0, 120)})`);}
-  if (missing.length) add('modules', 'err', `Modules manquants ou installés pour un autre ordinateur : ${missing.join(', ')}`, null,
-    'Supprime le dossier « node_modules » puis relance LANCER-LE-LIVE (ou « npm ci »). Ne copie jamais node_modules d’un ordinateur à un autre.');
+  if (missing.length) add('modules', 'err', `Modules manquants : ${missing.join(', ')}`,
+    'l’installation n’est pas allée au bout (disque plein, coupure internet) ou les modules viennent d’un autre ordinateur',
+    'Supprime le dossier « node_modules » puis relance LANCER-LE-LIVE (ou « npm ci --omit=dev »). Ne copie jamais node_modules d’un ordinateur à un autre.');
   else add('modules', 'ok', 'Modules installés (traitement d’image sharp opérationnel)');
 
   // 4. Scène 3D construite
@@ -89,6 +90,14 @@ export async function runChecks({root = ROOT, configDir, env = process.env, essa
     if (st === 'libre') add('port', 'ok', `Port ${p} libre`);
     else add('port', 'err', `Le port ${p} est utilisé par un autre programme (${st})`, null, `Mets « "port": ${p + 1} » dans live/reglages.json.`);
   }
+
+  // 6 bis. Place sur le disque (installation, registre, bilans)
+  const {diskCheck} = await import('./preinstall.mjs');
+  const dk = diskCheck(root, deps.statfs ? {statfs: deps.statfs} : {});
+  if (dk.freeMb === null) add('place', 'info', 'Place libre sur le disque : inconnue');
+  else if (dk.freeMb < 100) add('place', 'err', `Disque ${dk.drive} presque plein : ${dk.freeMb} Mo libres`, 'le registre des habitants pourrait ne plus s’écrire', 'Vide la Corbeille ou supprime des fichiers inutiles (au moins 250 Mo libres conseillés).');
+  else if (!dk.ok) add('place', 'warn', `Peu de place sur le disque ${dk.drive} : ${dk.freeMb} Mo libres`, null, 'Libère de la place (250 Mo libres conseillés).');
+  else add('place', 'ok', `Place sur le disque ${dk.drive} : ${dk.freeMb >= 10000 ? `${Math.round(dk.freeMb / 1000)} Go` : `${dk.freeMb} Mo`} libres`);
 
   // 7. Écriture sur le disque (registre des habitants)
   for (const d of ['data', 'out']) {

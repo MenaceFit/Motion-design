@@ -1,15 +1,17 @@
 # Rapport de tests — live « La Grande Place »
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **95 tests, 95 réussis** : 83 dans `npm test` et
+Dernière exécution complète : 2026-11-29, sur le code livré. **101 tests, 101 réussis** : 89 dans `npm test` et
 12 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
-des espaces et des accents, installé de zéro par le lanceur, puis testé : diagnostic ✓, 79/79, endurance et navigateur
-9/9 avec Node 22 ; diagnostic ✓ et 79/79 avec Node 20. npm a aussi résolu et téléchargé les modules compilés pour
-Windows x64 (DLL Windows de sharp), Mac Apple Silicon et Mac Intel (installations simulées `--os/--cpu`).
+des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode
+**léger** (le live seul : 102 Mo sous Linux, ~89 Mo sous Windows, sans Remotion ni outil de construction) : diagnostic ✓
+et 89/89 avec Node 22 comme avec Node 20. L'installation complète (vidéos, tests navigateur) a passé endurance et navigateur.
+npm résout et télécharge les modules compilés pour Windows x64 (DLL Windows de sharp), Mac Apple Silicon et Mac Intel
+(installations simulées `--os/--cpu`).
 
 ```bash
-npm test               # ~2 min : unitaires, contrats TikTok et Claude, intégration serveur, lanceur (83 tests)
-npm run test:complet   # ~10 min : + endurance 1 000 abonnés + navigateur réel (Chromium/WebGL) : 95 tests
+npm test               # ~2 min : unitaires, contrats, intégration, lanceur, installation (89 tests ; installation légère suffisante)
+npm run test:complet   # ~10 min, installation complète (npm ci) : + endurance 1 000 abonnés + navigateur réel : 101 tests
 npm run live:check     # diagnostic de la machine + essai à blanc (~2 s) + réseau (Claude, TikTok)
 npm run live:review    # captures de chaque phase dans stills/live-review/ (revue visuelle humaine)
 ```
@@ -29,6 +31,7 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
 | `server.integration.test.mjs` | 13 | Vrai serveur + trames rejouées : parcours nominal, portraits servis seulement pendant la peinture, modération, photos en panne, régie, écran qui se reconnecte, **kill -9 → reprise sans perte**, sécurité, garde-fou registre réel, aucune photo sur disque, **objectif du live** (célébration, réglage régie), **fluidité des écrans** remontée à la régie, **port déjà utilisé** → message clair, arrêt |
 | `lanceur.test.mjs` | 6 | **Diagnostic** sur cette machine (essai à blanc réel, rien laissé derrière) ; port pris / live déjà lancé / réglages cassés ; clé Claude refusée (401) / TikTok injoignable / compte en live ; **lanceur** sans aucune question ; live déjà ouvert → ouvre sa régie ; **serveur tué en pleine répétition → redémarré seul en 2 s** |
 | `fenetre.test.mjs` | 4 | Fenêtre de capture : Chrome sinon Edge sous Windows, applications Mac, commandes Linux, navigateur imposé ; arguments (fenêtre d'application, profil dédié, son sans clic, rendu même caché) ; repli sur le navigateur par défaut |
+| `installation.test.mjs` | 6 | **Né d'un vrai incident chez l'utilisateur** (« ENOSPC », puis lanceur qui continuait) : place sur le disque (message, lecteur, mesure impossible), diagnostic disque presque plein, installation légère (tout ce que le live importe est installé sans les modules de développement ; binaires sharp Windows/Mac), **lanceur .bat vérifié ligne à ligne** (CRLF, ASCII, `%errorlevel% neq 0` et jamais `if errorlevel 1`, `call npm`, place vérifiée avant, pas de blocs entre parenthèses, toutes les étiquettes existent), **lanceur Mac/Linux exécuté avec un faux npm** : disque plein (nettoyage + arrêt), internet coupé, installation incomplète |
 | `soak.test.mjs` | 1 | **1 000 abonnés** en rafales de 100, flot de likes, 3 écrans dont un qui se reconnecte toutes les 2,5 s |
 | `e2e.scene.test.mjs` | 11 | Chromium réel : **fenêtres 723×850, 1280×720, 540×960 : la 3D remplit tout le cadre 9:16, centré, bandes noires** (pixels vérifiés) ; **invitation peinte quand la file est vide** (jamais enregistrée, interrompue par un vrai abonné) ; **vraie fenêtre de capture** Chrome lancée avec les arguments du lanceur sur un écran virtuel 1920×1080 (9:16, sans barre d'adresse, son actif sans clic) ; phases dans l'ordre, peinture et effacement sans retour en arrière, photo bien peinte, monogramme, pause, panique, serveur tué en plein live, pas de fuite GPU, ville à 5 000 habitants, **qualité automatique** (haute → moyenne → basse sur machine lente, annoncée à la régie, sans erreur), **bandeau « OBJECTIF ATTEINT »** |
 
@@ -75,6 +78,12 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
 19. **Test de fuite mémoire instable** : il supposait le cache d'étiquettes plein après 16 portraits, ce qui dépend de la
     vitesse de la machine (une fois 22 -> 28 sous charge, sans fuite) → lots enchaînés jusqu'au cache plein, puis un lot
     de plus ne doit rien ajouter (2 passages : 29 -> 29 et 28 -> 27).
+
+20. **Lanceur Windows qui continuait après un échec de npm** (vu chez l'utilisateur) : npm renvoie un code d'erreur
+    NÉGATIF (-4055, disque plein) que `if errorlevel 1` ne voit pas → `if %errorlevel% neq 0`, vérification des modules
+    après installation, nettoyage et message clair en cas de disque plein.
+21. **Installation trop lourde pour le live** (~470 Mo de modules + cache npm sur C:) : le live n'a besoin que de 5 modules
+    → installation légère `--omit=dev` (~110 Mo, cache dans le dossier puis supprimé), place vérifiée avant de télécharger.
 
 ## Ce qui ne peut PAS être testé ici (à vérifier chez toi)
 - **Windows et Mac** : tout a tourné sous Linux. Le code ne dépend d'aucune commande propre à Linux, les modules

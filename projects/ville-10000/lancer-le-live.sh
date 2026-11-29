@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # La Grande Place — lanceur Mac (double-clic sur LANCER-LE-LIVE.command) et Linux (./lancer-le-live.sh).
-# Au premier lancement, installe les modules (connexion internet nécessaire).
+# Au premier lancement, installe les modules du live (~110 Mo, connexion internet nécessaire), tout dans ce dossier.
 cd "$(dirname "$0")" || exit 1
 export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.volta/bin"
 if ! command -v node >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; fi
@@ -16,14 +16,27 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 if [ ! -f node_modules/sharp/package.json ] || [ ! -f node_modules/tiktok-live-connector/package.json ]; then
   echo
-  echo "  Première utilisation : installation des modules (2 à 5 minutes, connexion internet nécessaire)…"
+  echo "  Première utilisation : installation des modules du live (~110 Mo, 1 à 5 minutes, connexion internet nécessaire)…"
   echo
-  if ! npm ci --no-audit --no-fund; then
-    echo
-    echo "  L'installation a échoué. Vérifie ta connexion internet puis relance."
-    echo "  Si ça recommence : supprime le dossier node_modules, puis relance."
+  node live/preinstall.mjs || { fin; exit 1; }
+  log="$PWD/installation-erreurs.txt"   # dans ce dossier (le disque système est peut-être celui qui est plein)
+  if ! npm ci --omit=dev --no-audit --no-fund --loglevel=error --cache "$PWD/.npm-cache" 2>"$log" \
+     || [ ! -f node_modules/sharp/package.json ] || [ ! -f node_modules/tiktok-live-connector/package.json ]; then
+    if grep -q ENOSPC "$log" 2>/dev/null; then
+      rm -rf .npm-cache node_modules
+      node live/preinstall.mjs
+      echo "  Le disque s'est rempli pendant l'installation. Les fichiers à moitié installés ont été supprimés."
+      echo "  Fais de la place comme indiqué ci-dessus, puis relance."
+    else
+      cat "$log"
+      echo
+      echo "  L'installation a échoué. Vérifie ta connexion internet puis relance."
+      echo "  Si ça recommence : supprime le dossier node_modules, puis relance."
+    fi
     fin; exit 1
   fi
+  rm -rf .npm-cache "$log"
+  echo "  Installation terminée."
 fi
 node live/lancer.mjs "$@"
 code=$?

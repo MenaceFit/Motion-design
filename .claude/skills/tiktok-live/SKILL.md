@@ -69,6 +69,10 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 - **Windows** : `.bat` en CRLF (`.gitattributes`), `call npm`, pas de parenthèses dans les `echo` d'un bloc, texte sans accents
   (code page) ; `renameSync` peut échouer (EPERM/EBUSY/EACCES : antivirus, OneDrive) → réessais, copie, journal gardé ;
   `SIGHUP` à la fermeture de la fenêtre. Mac : `.command` exécutable (bit Unix dans le zip), Gatekeeper → clic droit « Ouvrir ».
+- **Installation chez l'utilisateur** : `dependencies` = les 5 modules du live (sdk Claude, sharp, tiktok-live-connector, ws,
+  zod) ; tout le reste (Remotion, three/r3f, vite, TypeScript, Playwright) en `devDependencies`. Les lanceurs font
+  `npm ci --omit=dev --cache <dossier>/.npm-cache` (~110 Mo, rien sur C:), après `live/preinstall.mjs` (250 Mo libres).
+  Sous Windows, npm peut sortir avec un code NÉGATIF (-4055 ENOSPC) : `if %errorlevel% neq 0`, jamais `if errorlevel 1`.
 - **Zip** : jamais `node_modules` (sharp est compilé par système) ; le lockfile doit contenir `@img/sharp-win32-x64`,
   `@esbuild/win32-x64`, `@rollup/rollup-win32-x64-msvc` et leurs équivalents Mac (vérifié). Valider par une installation à
   blanc dans un chemin avec espaces et accents, sous Node 22 et Node 20.
