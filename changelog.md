@@ -292,3 +292,8 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   (moteur « file » de `tts_voice.py`). Mots placés sur la zone voisée au prorata des syllabes (±120 ms).
 - Connecteur ElevenLabs : génération possible mais « free generations busy » aux heures chargées ; l'audio généré n'est
   pas téléchargeable depuis le conteneur (api.us.elevenlabs.io, elevenlabsusercontent.com bloqués) → passer par un fichier.
+
+## 2026-11-29 — Format « Devine la revente » (GuessResale.tsx)
+- Nouveau format court (29,5 s) : 4 pièces réelles, prix payé → roulette (22 crans, décélération quadratique) → vrai prix de revente, bénéfice croissant (+65 → +155 €), récap 105 € → 540 €, CTA commentaire puis groupe.
+- Rétention : pièce + « DEVINE LA REVENTE » visibles dès la frame 0, compteur 1/4, pièce 4 « personne ne trouve », pauses de suspense (0,55–0,75 s) insérées dans la voix avant chaque prix.
+- SFX : tick marimba doux par cran de roulette (timings recalculés à l'identique dans sfx_plan.py), cloche + impact à la révélation, heartbeat sur la pièce 4.
