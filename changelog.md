@@ -319,4 +319,4 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Capture utilisateur : la source « Lien » s'ouvrait en paysage (1920 × 1080), scène petite au centre ; l'agrandir la
   rend floue. Solution vérifiée (guide d'overlays TikTok) : « Résolution personnalisée » 1080 × 1920 dans la source.
 - La scène détecte une source paysage et affiche le mode d'emploi dans les bandes noires (jamais sur la scène) ; il
-  disparaît en 9:16 (1 pixel = 1 pixel, aucun agrandissement). Lanceur, régie, mode d'emploi mis à jour. 125 tests.
+  disparaît en 9:16 (1 pixel = 1 pixel, aucun agrandissement). Lanceur, régie, mode d'emploi mis à jour. 124 tests.
