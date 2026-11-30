@@ -280,6 +280,14 @@ export const LondresApp: React.FC = () => {
           border: '14px solid #e2b13c', borderRadius: 6, boxShadow: `0 0 ${20 + 30 * g}px rgba(255,200,61,${0.7 * g}), inset 0 0 0 3px #8a6416`, opacity: g,
           transform: `scale(${1.25 - 0.25 * backOut(g)})`, pointerEvents: 'none', zIndex: 4}} /> : null;
       })()}
+      {/* vernis : un reflet de lumière balaie le tableau fini (une fois, pendant la signature) */}
+      {active && !isDemo && ph?.phase === 'pose' && ph.k > 0.18 && ph.k < 0.62 && (() => {
+        const p = (ph.k - 0.18) / 0.44;
+        return <div data-testid="vernis" style={{position: 'absolute', left: T.x, top: T.y, width: T.size, height: T.size, overflow: 'hidden', pointerEvents: 'none', zIndex: 3}}>
+          <div style={{position: 'absolute', top: -T.size * 0.3, height: T.size * 1.6, width: T.size * 0.34, left: -T.size * 0.5 + p * T.size * 1.9, transform: 'rotate(22deg)',
+            background: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,250,230,0.55) 50%, rgba(255,255,255,0))', mixBlendMode: 'screen'}} />
+        </div>;
+      })()}
       <Eclaboussures tip={etat === 'peinture' && !signe ? pinceauMonde(peintreProps) : null} couleur={couleur} t={t} />
       {idle && <Invitation t={t} appel={state?.appel ?? 'commentaire'} />}
       <Foule fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />

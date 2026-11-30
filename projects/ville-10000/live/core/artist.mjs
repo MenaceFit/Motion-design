@@ -44,8 +44,9 @@ export async function prepare(who, {claude = null, model, fetchTimeoutMs = 5000,
   // pinceau par coup de pinceau dans la scène). En mémoire seulement, comme le portrait.
   let peinture = null;
   if (photoOk && portrait.png && buf) {
-    peinture = await sharp(buf, {limitInputPixels: 40_000_000, animated: false}).rotate().resize(384, 384, {fit: 'cover', position: 'attention'})
-      .flatten({background: '#f3ead6'}).modulate({saturation: 1.3, brightness: 1.03}).median(3).jpeg({quality: 82}).toBuffer().catch(() => null);
+    // 640 px : le dernier passage du pinceau révèle la photo, nette sur la grande toile (référence ref11)
+    peinture = await sharp(buf, {limitInputPixels: 40_000_000, animated: false}).rotate().resize(640, 640, {fit: 'cover', position: 'attention', kernel: 'lanczos3'})
+      .flatten({background: '#f3ead6'}).modulate({saturation: 1.2, brightness: 1.03}).median(3).sharpen({sigma: 0.7}).jpeg({quality: 88}).toBuffer().catch(() => null);
   }
   return {png: photoOk ? portrait.png : null, peinture, secours, look, photoOk, source, ms: Date.now() - t0, erreurs};
 }

@@ -7,9 +7,9 @@
 
 export const PHASES = ['approche', 'peinture', 'pose', 'effacement'];
 export const RYTHMES = {
-  normal: {approche: 1.0, peinture: 5.0, pose: 3.0, effacement: 1.6},
-  soutenu: {approche: 0.8, peinture: 3.2, pose: 1.8, effacement: 1.0},
-  rush: {approche: 0.5, peinture: 2.0, pose: 1.1, effacement: 0.6},
+  normal: {approche: 0.8, peinture: 4.0, pose: 2.6, effacement: 1.3},    // 8,7 s par spectateur (avant : 10,6 s)
+  soutenu: {approche: 0.6, peinture: 2.8, pose: 1.6, effacement: 0.9},
+  rush: {approche: 0.45, peinture: 1.8, pose: 1.0, effacement: 0.55},
   eclair: {approche: 0.005, peinture: 0.01, pose: 0.005, effacement: 0.005}, // tests d'endurance uniquement
   test: {approche: 0.05, peinture: 0.1, pose: 0.05, effacement: 0.05},
   lent: {approche: 6, peinture: 30, pose: 16, effacement: 12},   // revues visuelles (captures lentes en rendu logiciel)

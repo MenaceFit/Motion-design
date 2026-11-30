@@ -14,8 +14,13 @@ import {randomFace} from '../live/sources/simulate.mjs';
 
 const OUT = path.join(ROOT, 'out/demo'); fs.mkdirSync(OUT, {recursive: true});
 const IMG = path.join(OUT, 'images'); fs.rmSync(IMG, {recursive: true, force: true}); fs.mkdirSync(IMG);
+// photos de test libres (domaine public NASA / CC0, live/tests/fixtures) pour les portraits peints, visages dessinés sinon
 const faces = await Promise.all(Array.from({length: 8}, () => randomFace()));
-const av = http.createServer((req, res) => {const i = Number((req.url.match(/(\d+)/) ?? [])[1]) % faces.length; res.writeHead(200, {'content-type': 'image/png'}); res.end(faces[i]);});
+const FIX = path.join(ROOT, 'live/tests/fixtures');
+const photos = {2: fs.readFileSync(path.join(FIX, 'selfie.jpg')), 3: fs.readFileSync(path.join(FIX, 'cafe.jpg')), 4: fs.readFileSync(path.join(FIX, 'chat.webp'))};
+const av = http.createServer((req, res) => {const i = Number((req.url.match(/(\d+)/) ?? [])[1]);
+  if (photos[i]) {res.writeHead(200, {'content-type': i === 4 ? 'image/webp' : 'image/jpeg'}); res.end(photos[i]); return;}
+  res.writeHead(200, {'content-type': 'image/png'}); res.end(faces[i % faces.length]);});
 await new Promise((r) => av.listen(0, '127.0.0.1', r));
 const u = (i, nom) => F.tiktokUser({id: 8000 + i, nickname: nom, displayId: `d${i}`, avatar: `http://127.0.0.1:${av.address().port}/face/${i}.png`});
 

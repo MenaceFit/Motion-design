@@ -61,6 +61,9 @@ Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau te
 - `BulleBD` (Panneaux.tsx) : toute parole dans une bulle posée dans `ZONE.parole` (bande libre au-dessus de la toile),
   queue jusqu'à la bouche (`teteMonde()` = même transformation que le dessin de la tête), texte écrit au rythme de la
   voix (`voix.duree`). Test e2e : texte complet = réplique, pointe de la queue à < 45 px de la bouche.
+- Peinture (30/11 soir) : `PARTS` = 5 couches de touches (55 % du temps, UN passage chacune) + glacis (45 %, aller-retour)
+  qui révèle la photo (640 px) par touches douces le long de `chemin()`, puis voile uniforme 72 % à la fin. Rythme normal
+  4 s. Anticipation du bras = 2·v/w avec la raideur réelle (`rig.wm`) : écart pinceau/peinture sous la limite du test.
 - Cadrage : `<div data-testid="scene">` en `scale(0.9)` depuis (540, 196) : coordonnées internes inchangées (pinceau,
   cibles, bulle) ; zones TikTok visibles avec `?zones` ; `scripts/cadrage.mjs` = captures avec zones.
 - Tableau peint (`Peinture.tsx`) : 5 couches de touches, `posees(1)` = toutes (piège : somme des parts ≠ 1 en flottant).

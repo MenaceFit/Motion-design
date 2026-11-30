@@ -413,3 +413,13 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   la moitié du temps de capture (17 i/s avec, 36 sans) : filmer dans une fenêtre 720×1280 (la scène s'y ajuste) = 28 i/s
   réelles ; (3) un `deviceScaleFactor` n'est PAS appliqué au flux d'images : on ne filme que le coin haut-gauche (vu sur
   la planche de contrôle, refait avant livraison).
+
+## 2026-11-30 (18) — Live : peinture plus rapide et plus fidèle (référence ref11), bulles plus rapides, vernis
+- Mesure de la référence ref11 (live du même genre) : lisible en ~1 s, quasi la photo vers 3,5 s. Avant : 5 s de
+  touches, résultat final fait de touches floues. Maintenant : 4 s, grosses touches couvrant la toile dès 0,25 s, et un
+  GLACIS (45 % du temps) où le pinceau révèle la vraie photo, envoyée en 640 px au lieu de 384 (planche des étapes
+  vérifiée sur deux photos libres : portrait et tasse de café). Cycle par spectateur 8,7 s au lieu de 10,6 s.
+- Le test « le pinceau touche la peinture » a échoué (écart médian 66 px > 45) avec le rythme plus rapide : un seul
+  passage par couche de touches (au lieu d'un aller-retour) et anticipation 2·v/w avec la vraie raideur du bras ->
+  test repassé.
+- Bulles : texte écrit à ≥ 55 lettres/s (fini au tiers de la réplique). Reflet de vernis qui balaie le tableau signé.

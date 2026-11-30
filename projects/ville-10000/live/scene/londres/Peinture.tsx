@@ -1,7 +1,9 @@
 // Le tableau : la photo ENTIÈRE repeinte coup de pinceau par coup de pinceau (canvas 2D).
 // Principe (référence ref11) : toile beige -> grosses touches de la couleur moyenne -> touches moyennes -> fines,
 // chaque touche prend la couleur de la photo à cet endroit et suit les formes ; le pinceau du peintre balaie la toile
-// en zigzag (il suit vraiment la touche en cours). L'ordre et la forme des touches dépendent du numéro du portrait
+// en zigzag (il suit vraiment la touche en cours). Vitesse de la référence : lisible en ~1 s (grosses touches dès 7 %
+// du temps), puis un dernier passage, le GLACIS, révèle la vraie photo là où passe le pinceau : le tableau fini est net
+// et ressemble à la personne, avec la texture des touches encore visible. L'ordre et la forme des touches dépendent du numéro du portrait
 // (déterministe) ; seule la couleur vient de l'image. Effacement : grandes touches couleur papier.
 import React, {useEffect, useMemo, useRef} from 'react';
 
@@ -16,7 +18,9 @@ const COUCHES = [
   {n: 1150, l: [0.022, 0.042], w: [0.012, 0.017], rangs: 26},
   {n: 1400, l: [0.012, 0.024], w: [0.007, 0.010], rangs: 36},
 ];
-export const PARTS = [0.10, 0.20, 0.24, 0.24, 0.22];   // part du temps de peinture de chaque couche (gros -> fin)
+export const PARTS = [0.06, 0.11, 0.14, 0.14, 0.10, 0.45];   // part du temps de chaque couche (gros -> fin), puis le glacis
+const GLACIS = 1 - PARTS[PARTS.length - 1];                    // début du glacis (la photo apparaît sous le pinceau)
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
  * Trajet du pinceau pendant la peinture (r = 0..1) : pour chaque couche, deux balayages en zigzag (haut puis bas,
@@ -27,10 +31,14 @@ export function chemin(r: number): [number, number] {
   let acc = 0;
   for (let i = 0; i < PARTS.length; i++) {
     if (r <= acc + PARTS[i] || i === PARTS.length - 1) {
-      const s = Math.min(1, Math.max(0, (r - acc) / PARTS[i])), j = s < 0.5 ? 0 : 1, w = s * 2 - j;
+      const s = Math.min(1, Math.max(0, (r - acc) / PARTS[i]));
+      const glacis = i === PARTS.length - 1;
+      // couches de touches (courtes) : UN seul passage, alterné haut / bas et gauche / droite d'une couche à l'autre
+      // (vitesse du bras raisonnable) ; glacis (long) : aller en haut puis retour en bas
+      const j = glacis ? (s < 0.5 ? 0 : 1) : i % 2, w = glacis ? s * 2 - j : s;
       const e = w * w * (3 - 2 * w) * 0.35 + w * 0.65;               // départ et arrivée un peu adoucis
       const u = 0.1 + 0.8 * (j === 0 ? e : 1 - e);
-      const v = (j === 0 ? 0.3 : 0.7) + 0.15 * Math.sin(Math.PI * 2 * 1.5 * w + i);   // une ondulation ample et lente
+      const v = (j === 0 ? 0.32 : 0.68) + (glacis ? 0.15 : 0.2) * Math.sin(Math.PI * 2 * (glacis ? 1.5 : 1) * w + i);
       return [u, Math.min(0.93, Math.max(0.07, v))];
     }
     acc += PARTS[i];
@@ -98,7 +106,7 @@ function angle(E: Echantillon, t: Touche) {
 export const Peinture: React.FC<{source: CanvasImageSource | null; cle: string; seed: number; reveal: number; erase: number; size: number; onCouleur?: (c: string) => void; n?: number | null}> =
   ({source, cle, seed, reveal, erase, size, onCouleur, n = null}) => {
   const ref = useRef<HTMLCanvasElement>(null);
-  const st = useRef({cle: '', faites: 0, effacees: 0, E: null as Echantillon | null});
+  const st = useRef({cle: '', faites: 0, effacees: 0, E: null as Echantillon | null, photo: null as HTMLCanvasElement | null, brosse: null as HTMLCanvasElement | null, glace: 0, uni: 0});
   const R = 2;   // résolution interne ×2 : net même si la scène est affichée plus grande
   const T = useMemo(() => touches(seed), [seed]);
   useEffect(() => {
@@ -106,7 +114,15 @@ export const Peinture: React.FC<{source: CanvasImageSource | null; cle: string; 
     const x = cv.getContext('2d')!; const S = size * R;
     const s = st.current;
     if (s.cle !== cle || reveal < 0.0001 && s.faites > 0) {
-      s.cle = cle; s.faites = 0; s.effacees = 0; s.E = source ? echantillonner(source) : null;
+      s.cle = cle; s.faites = 0; s.effacees = 0; s.E = source ? echantillonner(source) : null; s.glace = GLACIS; s.uni = 0;
+      // la photo à la taille de la toile (couleurs à peine ravivées) : c'est elle que le glacis révèle
+      s.photo = null;
+      if (source) {
+        const p = document.createElement('canvas'); p.width = p.height = S;
+        const px = p.getContext('2d')!; px.imageSmoothingQuality = 'high'; px.filter = 'saturate(1.08) contrast(1.04)';
+        px.drawImage(source, 0, 0, S, S); s.photo = p;
+        const D = Math.round(S * 0.4), b = document.createElement('canvas'); b.width = b.height = D; s.brosse = b;
+      }
       x.fillStyle = PAPIER; x.fillRect(0, 0, S, S);
       // grain de la toile
       const g = rng(seed);
@@ -129,9 +145,25 @@ export const Peinture: React.FC<{source: CanvasImageSource | null; cle: string; 
       x.beginPath(); x.moveTo(cx - dx * 0.8 - dy * 0.18, cy - dy * 0.8 + dx * 0.18); x.lineTo(cx + dx * 0.6 - dy * 0.18, cy + dy * 0.6 + dx * 0.18); x.stroke();
       last = col;
     }
+    // glacis : touches larges et douces de la VRAIE photo, le long du trajet du pinceau, puis un voile uniforme à la fin
+    if (s.photo && s.brosse && reveal > GLACIS && erase === 0) {
+      const D = s.brosse.width, b = s.brosse.getContext('2d')!;
+      for (let r = s.glace; r < Math.min(1, reveal); r += 0.003) {
+        const [u, v] = chemin(r), cx = u * S, cy = v * S;
+        b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, D, D);
+        b.drawImage(s.photo, cx - D / 2, cy - D / 2, D, D, 0, 0, D, D);
+        const g = b.createRadialGradient(D / 2, D / 2, D * 0.18, D / 2, D / 2, D / 2);
+        g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        b.globalCompositeOperation = 'destination-in'; b.fillStyle = g; b.fillRect(0, 0, D, D);
+        x.globalAlpha = 0.13; x.drawImage(s.brosse, cx - D / 2, cy - D / 2);
+      }
+      s.glace = Math.max(s.glace, Math.min(1, reveal));
+      const W = 0.72 * clamp01((reveal - 0.93) / 0.07);           // voile final : la photo partout (bords compris)
+      if (W > s.uni + 0.004) {x.globalAlpha = (W - s.uni) / (1 - s.uni); x.drawImage(s.photo, 0, 0, S, S); s.uni = W;}
+    }
     x.globalAlpha = 1;
     if (last && onCouleur) onCouleur(last);
-    if (n !== null && s.faites >= T.length && erase === 0 && !tableaux.has(n)) {
+    if (n !== null && s.faites >= T.length && reveal >= 0.999 && erase === 0 && !tableaux.has(n)) {   // après le glacis
       try {
         const v = document.createElement('canvas'); v.width = v.height = 232;
         v.getContext('2d')!.drawImage(cv, 0, 0, 232, 232);

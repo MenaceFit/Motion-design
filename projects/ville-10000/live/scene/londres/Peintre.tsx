@@ -68,7 +68,7 @@ function suivre(r: Ressort, but: number, w: number, dt: number) {
 export type PoseRig = {x: number; y: number; lean: number; e: [number, number]; hand: [number, number]; tip: [number, number]; ang: number;
   pas: number; marche: number; chapeau: number; mainG: [number, number]; eG: [number, number]; jambes: {genou: [number, number]; cheville: [number, number]; leve: number}[]};
 const rig = {vc: [0, 0] as [number, number], pc: null as [number, number] | null, t: -1, x: R0(230), lean: R0(0), hx: R0(150), hy: R0(-420), ang: R0(70), pas: 0, marche: R0(0), chapeau: R0(0),
-  pose: null as PoseRig | null, trace: [] as {x: number; y: number; t: number}[], dernierPas: 0, pasJoues: 0};
+  pose: null as PoseRig | null, trace: [] as {x: number; y: number; t: number}[], dernierPas: 0, pasJoues: 0, wm: 30};
 /** pas posés (pour le son des pas) : compteur qui augmente à chaque pied qui touche le sol */
 export const pasPoses = () => rig.pasJoues;
 
@@ -143,13 +143,14 @@ export function animer(p: PeintreProps): PoseRig {
     if (rig.pc && dt > 0) {const k = 0.35; rig.vc = [rig.vc[0] * (1 - k) + (p.cible[0] - rig.pc[0]) / dt * k, rig.vc[1] * (1 - k) + (p.cible[1] - rig.pc[1]) / dt * k];}
     rig.pc = p.cible;
     const sp = Math.hypot(rig.vc[0], rig.vc[1]), cap = sp > 2500 ? 2500 / sp : 1;   // un saut (nouvelle couche) n'est pas une vitesse
-    const av = 2 / 30 * cap;
+    const av = 2 / rig.wm * cap;                                        // retard d'un ressort amorti à vitesse constante : 2·v/w
     pa = {...p, cible: [p.cible[0] + rig.vc[0] * av, p.cible[1] + rig.vc[1] * av]};
   } else {rig.pc = null; rig.vc = [0, 0];}
   const v = voulu(pa, rig.x.v, y, rig.lean.v);
   // réactif quand la main suit le trait, plus doux quand elle doit aller loin (nouvelle couche, changement d'action)
   const loinMain = Math.hypot(v.hand[0] - rig.hx.v, v.hand[1] - rig.hy.v);
   const wm = etat === 'peinture' && p.cible ? 13 + 17 * clamp(1 - (loinMain - 70) / 90) : v.w;   // continu : jamais d'à-coup
+  rig.wm = wm;
   suivre(rig.hx, v.hand[0], wm, dt); suivre(rig.hy, v.hand[1], wm, dt); suivre(rig.ang, v.ang, v.w * 0.9, dt);
   const gc = geste(t), chapeauGeste = etat === 'repos' && gc.n === 3 && gc.u > 0.22 && gc.u < 0.7 ? 1 : 0;
   suivre(rig.chapeau, etat === 'salut' ? 1 : etat === 'fete' ? 0.6 : chapeauGeste, 7, dt);

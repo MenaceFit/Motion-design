@@ -240,8 +240,8 @@ export const BulleBD: React.FC<{texte: string | null; age: number; duree: number
   const fin = clamp((duree - age) / 0.25);                                     // sortie : fondu + petit envol
   const pop = backOut(clamp(age / 0.28));
   const lettres = [...texte];
-  // le texte s'écrit au rythme de la voix (fini à 80 % de la réplique), jamais plus lentement que 22 lettres/s
-  const vitesse = Math.max(22, lettres.length / Math.max(0.6, duree * 0.8));
+  // le texte s'écrit vite (fini au plus tard au tiers de la réplique, au moins 55 lettres/s) : on lit pendant qu'il parle
+  const vitesse = Math.max(55, lettres.length / Math.max(0.35, duree * 0.33));
   const n = Math.min(lettres.length, Math.ceil(age * vitesse) + 1);
   const left = Math.min(Math.max(Z.x, chapeau[0] + 92), Z.x + Z.w - 300);      // à droite du chapeau, dans la bande
   const maxW = Z.x + Z.w - left;
