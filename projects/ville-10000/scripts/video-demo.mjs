@@ -21,8 +21,11 @@ const u = (i, nom) => F.tiktokUser({id: 8000 + i, nickname: nom, displayId: `d${
 
 const srv = await startServer(['--rythme', 'normal']);
 const regie = await wsClient(srv.url);
-const b = await chromium.launch({args: ['--window-size=1080,1920', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars']});
-const ctx = await b.newContext({viewport: {width: 1080, height: 1920}});
+// la machine de tournage n'a pas de carte graphique : la scène (mise en page 1080×1920 inchangée) est rendue en 720×1280
+// pour filmer ~30 images/s réelles, puis agrandie en 1080×1920 (sur un vrai PC, elle tourne en 1080×1920 à 60 i/s)
+const ECH = 2 / 3;
+const b = await chromium.launch({args: [`--window-size=${Math.round(1080 * ECH)},${Math.round(1920 * ECH)}`, '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars']});
+const ctx = await b.newContext({viewport: {width: 1080, height: 1920}, deviceScaleFactor: ECH});
 // tout ce qui sort vers les haut-parleurs est aussi envoyé à un enregistreur (le son exact de la scène)
 await ctx.addInitScript(() => {
   const connect = AudioNode.prototype.connect;
@@ -50,7 +53,7 @@ const audioT0 = await p.evaluate(() => new Promise((ok) => {
   window.__chunks = []; rec.ondataavailable = (e) => window.__chunks.push(e.data); window.__rec = rec;
   rec.onstart = () => ok(Date.now() / 1000); rec.start(500);
 }));
-await cdp.send('Page.startScreencast', {format: 'jpeg', quality: 92, maxWidth: 1080, maxHeight: 1920, everyNthFrame: 1});
+await cdp.send('Page.startScreencast', {format: 'jpeg', quality: 94, maxWidth: 720, maxHeight: 1281, everyNthFrame: 1});
 const t0 = Date.now();
 const live = () => p.evaluate(() => window.__live);
 const frame = (...m) => srv.frame(F.frame(...m));
@@ -59,19 +62,20 @@ const log = (m) => console.log(`  ${((Date.now() - t0) / 1000).toFixed(1).padSta
 log('attente : gestes du gentleman');
 await sleep(1500); regie.send({cmd: 'dire', categorie: 'calme'}); log('il parle (bulle)');
 await sleep(6500); await frame(F.chat(u(1, 'Max'), 'trop beau')); log('commentaire');
-await sleep(9000); regie.send({cmd: 'dire', categorie: 'calme'}); log('il parle encore');
+await sleep(8000); regie.send({cmd: 'dire', categorie: 'calme'}); log('il parle encore');
 await sleep(5000);
 await frame(F.chat(u(2, 'Lea_ldn'), 'moi')); log('Lea_ldn écrit « moi »');
 await sleep(1200); await frame(F.chat(u(3, 'Ines'), 'moi stp'), F.like(u(9, 'fan'), 8));
-await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture'}); log('il peint');
-await sleep(3000); await frame(F.follow(u(4, 'Jade'))); log('Jade s’abonne');
+await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture'}); log('il peint Lea_ldn');
+await sleep(2500); await frame(F.follow(u(4, 'Jade'))); log('Jade s’abonne');
 await waitFor(async () => (await live()).phase === 'pose', {timeout: 30000, what: 'pose'}); log('signature + bulle');
 await waitFor(async () => (await live()).phase === 'effacement', {timeout: 30000, what: 'salut'}); log('coup de chapeau, envol');
-await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: '2e portrait'}); log('2e portrait');
-await sleep(2500); await frame(F.like(u(9, 'fan'), 60)); log('objectif de likes -> rideau');
+await waitFor(async () => (await live()).n === 2 && (await live()).phase === 'peinture', {timeout: 30000, what: '2e portrait'}); log('il peint Ines');
+await waitFor(async () => (await live()).n === 2 && (await live()).phase === 'pose', {timeout: 40000, what: 'pose 2'}); log('2e signature');
+await waitFor(async () => (await live()).phase === 'attente', {timeout: 30000, what: 'retour au repos'}); log('file vide : gestes');
+await sleep(4000); await frame(F.like(u(9, 'fan'), 60)); log('objectif de likes -> feu d’artifice, rideau');
 await waitFor(async () => (await live()).scene === 'coucher' && (await live()).rideau === 0, {timeout: 15000, what: 'coucher'}); log('nouvelle scène');
-await waitFor(async () => (await live()).phase === 'pose', {timeout: 40000, what: 'pose 2'}); log('2e signature');
-await sleep(5000); log('fin');
+await sleep(7000); log('fin');
 await cdp.send('Page.stopScreencast');
 const audioB64 = await p.evaluate(() => new Promise((ok) => {window.__rec.onstop = async () => {
   const buf = await new Blob(window.__chunks, {type: 'audio/webm'}).arrayBuffer(); let s = ''; const a = new Uint8Array(buf);
@@ -82,11 +86,11 @@ fs.writeFileSync(path.join(OUT, 'son.webm'), Buffer.from(audioB64, 'base64'));
 
 // images -> vidéo 30 i/s (images manquantes interpolées en parallèle), puis son calé sur la première image
 const taille = await sharp(images[5].f).metadata();
-if (Math.abs(taille.width - 1080) > 12 || Math.abs(taille.height - 1920) > 20) throw new Error(`images en ${taille.width}×${taille.height}`);
+if (Math.abs(taille.width - 720) > 12 || Math.abs(taille.height - 1280) > 20) throw new Error(`images en ${taille.width}×${taille.height}`);
 const liste = images.map((im, i) => `file '${im.f}'\nduration ${((images[i + 1]?.t ?? im.t + 1 / 30) - im.t).toFixed(4)}`).join('\n') + `\nfile '${images.at(-1).f}'\n`;
 fs.writeFileSync(path.join(OUT, 'images.txt'), liste);
 console.log(`  ${images.length} images en ${(images.at(-1).t - images[0].t).toFixed(1)} s`);
-const r = spawnSync('python3', [path.join(ROOT, 'scripts/assembler-rush.py'), '--liste', path.join(OUT, 'images.txt'), '--sortie', path.join(OUT, 'image.mp4')], {stdio: 'inherit'});
+const r = spawnSync('python3', [path.join(ROOT, 'scripts/assembler-rush.py'), '--liste', path.join(OUT, 'images.txt'), '--sortie', path.join(OUT, 'image.mp4'), '--interp-natif'], {stdio: 'inherit'});
 if (r.status) throw new Error('assemblage');
 const decalage = images[0].t - audioT0;           // le son a commencé avant la première image : on en coupe le début
 const brut = path.join(OUT, 'demo-brut.mp4');

@@ -32,7 +32,9 @@ def main():
     p.add_argument('--morceaux', type=int, default=os.cpu_count() or 4)
     p.add_argument('--liste', default=os.path.join(OUT, 'images.txt'))
     p.add_argument('--sortie', default=os.path.join(OUT, 'rush.mp4'))
+    p.add_argument('--interp-natif', action='store_true', help='interpoler à la taille capturée, agrandir ensuite (plus rapide)')
     a = p.parse_args()
+    filtre = FILTRE if not a.interp_natif else FILTRE.replace('scale=1080:1920:flags=lanczos,', '').replace(',format=yuv420p', ',scale=1080:1920:flags=lanczos,format=yuv420p')
     images, durees = lire(a.liste)
     total = sum(durees)
     n = max(1, a.morceaux)
@@ -52,7 +54,7 @@ def main():
                     f.write(f"file '{images[i]}'\nduration {durees[i]:.4f}\n")
                 f.write(f"file '{images[hi - 1]}'\n")
             mp4 = os.path.join(tmp, f'm{j}.mp4')
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-vf', FILTRE,
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-vf', filtre,
                             '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-threads', '1', mp4], check=True)
             return mp4
         t0 = time.time()
