@@ -50,6 +50,13 @@ transitions pinceau/rideau/flash, `camera.ts` = caméra virtuelle bornée).
   (impact d'un titre, frappe du « moi », coup de pinceau des transitions, rideau, « ting » du monocle).
 - Voix : répliques du gentleman (ElevenLabs, `voix/peintre/`) ; la musique baisse sous la voix.
 
+## Légendes proposées (à adapter, avec l'heure du prochain live)
+- V1 : « Écris "moi" pendant mon live et je peins ta photo de profil 🎩🎨 Prochain live : …h » 
+- V2 : « Ta photo de profil… en tableau ?! 🖼️ Viens en live et écris "moi" dans le chat »
+- V3 : « Tu l'avais trouvé en 3 secondes ? 👀 Réponds en commentaire, puis viens jouer en live »
+- V4 : « Sur mon live, vos likes changent Londres 🌇❄️ Qui veut voir la neige ce soir ? »
+Mots-clés : #portrait #peinture #dessin #live #londres #art (quelques-uns suffisent).
+
 ## Avant de publier
 - Légende conseillée : une question qui fait commenter (« Tu veux ton portrait ? Écris moi 👇 ») + l'heure du
   prochain live. Pas de promesse de gain, pas de faux chiffres (aucun compteur inventé dans les vidéos).

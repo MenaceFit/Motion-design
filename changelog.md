@@ -384,7 +384,10 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - `tools/musique_promo.py` : musique originale 128 BPM dans l'univers de l'atelier (coup d'orchestre à 0 s, groove,
   montée, accord final) ; tempo mesuré 127,8 BPM.
 - `promo/fabriquer.py` : 4 montages (V1 « Psst, toi là ! », V2 « Ta photo de profil en tableau ?! », V3 « Devine le
-  dessin », V4 « Tes likes changent Londres »), rendu, finition −14 LUFS, QC.
+  dessin », V4 « Tes likes changent Londres »), rendu, finition −14 LUFS, QC. Résultat : 4 × QC OK (1080×1920, 60 i/s,
+  −14,0/−14,1 LUFS, crête −1,3/−1,4 dBTP, synchro A/V médiane 13–22 ms, max 39 ms). Tournage : 96,5 % d'images
+  uniques après interpolation (78 % avant). minterpolate tue une tâche de fond de 30 min (mono-cœur, ~40 min) ->
+  `scripts/assembler-rush.py` coupe en 4 morceaux parallèles (~15 min).
 - Apprentissages : le calque doré (background-clip: text) ne couvre pas les accents au-dessus de la ligne -> le
   déborder (padding) ; titres trop larges -> ajustement automatique mesuré (canvas) ; étapes illisibles sur le décor
   chargé -> plaque sombre bordée d'or + voile en haut d'écran ; chemins des sons faux invisibles sur les images de
