@@ -1,6 +1,8 @@
 // « pseudo rejoint la file » : un portrait encadré d'or qui descend au bout d'un cordon, se balance, montre la photo
 // (version peinte dès qu'elle est prête), le pseudo, un ruban de velours et un sceau de cire « n° », puis s'envole
 // vers sa place dans le panneau de la file. Une carte à la fois ; s'il en arrive beaucoup, elles accélèrent.
+// Rythme rapide (un portrait toutes les ~4 s) : carte compacte (0,58) qui descend AU-DESSUS de la file, puis s'y range
+// en 2,2 s — elle ne cache ni l'enseigne ni la toile.
 import React, {useRef} from 'react';
 import type {Fx, Item} from '../LiveApp';
 import {sound} from '../sound';
@@ -22,7 +24,7 @@ export const CarteRejoint: React.FC<{fx: Fx[]; t: number; queue: Item[]}> = ({fx
     if (s.vues.has(id)) continue;
     s.vues.add(id);
     const attente = s.file.filter((c) => c.t0 + c.d > t).length;
-    const d = attente >= 2 ? 1.9 : 3.6;
+    const d = attente >= 2 ? 1.2 : 2.2;
     const t0 = Math.max(t, s.fin);
     s.file.push({x, t0, d}); s.fin = t0 + d;
   }
@@ -31,14 +33,15 @@ export const CarteRejoint: React.FC<{fx: Fx[]; t: number; queue: Item[]}> = ({fx
   if (!c) return null;
   const a = t - c.t0, D = c.d, n = c.x.n ?? 0, rang = c.x.rang ?? 1, pseudo = c.x.pseudo ?? '';
   const son = (nom: string, at: number, g: number) => {const k = `${c.x.at}:${nom}`; if (a >= at && !s.sons.has(k)) {s.sons.add(k); sound.play(nom, g); if (s.sons.size > 200) s.sons.clear();}};
-  son('harpe', 0, 0.55); son('cadre', 0.42, 0.6); son('whoosh_long', D - 0.8, 0.3);
+  son('harpe', 0, 0.5); son('cadre', 0.35, 0.5); son('whoosh_long', D - 0.6, 0.25);
   // descente (ressort), balancement amorti, puis envol vers la file
-  const chute = backOut(clamp(a / 0.5));
+  const chute = backOut(clamp(a / 0.4));
   const swing = 12 * Math.exp(-2.4 * a) * Math.cos(a * 8.5);
-  const kv = clamp((a - (D - 0.8)) / 0.8), ev = kv * kv * (3 - 2 * kv);
+  const kv = clamp((a - (D - 0.6)) / 0.6), ev = kv * kv * (3 - 2 * kv);
   const [sx, sy] = placeFile(rang);
-  const cx = X + W / 2 + (sx - (X + W / 2)) * ev, cy = Y - 520 * (1 - chute) + (sy - Y - 140) * ev - 160 * Math.sin(Math.PI * ev);
-  const scale = 1 - 0.78 * ev;
+  const hx = Math.min(880, Math.max(300, sx)), hy = 236;                 // accroché au-dessus de la file, près de sa case
+  const cx = hx + (sx - hx) * ev, cy = hy - 420 * (1 - chute) + (sy - hy - 60) * ev - 50 * Math.sin(Math.PI * ev);
+  const scale = 0.58 * (1 - 0.6 * ev);
   const it = queue.find((q) => q.n === n);
   const photo = it?.peinture ?? null;
   return (

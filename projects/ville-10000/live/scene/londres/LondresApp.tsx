@@ -112,16 +112,16 @@ export const LondresApp: React.FC = () => {
     if (isDemo) {if (ph.phase === 'approche') voix.dire('croquis', {proba: 0.6});}
     else if (ph.phase === 'approche') {
       if ((state?.queueTotal ?? state?.queue?.length ?? 0) >= 8 && performance.now() - lastRush.current > 90000 && voix.dire('rush', {prio: 2})) lastRush.current = performance.now();
-      else voix.dire('debut', {proba: 0.5, prio: 2});
+      else voix.dire('debut', {proba: 0.35, prio: 2});
     }
-    else if (ph.phase === 'pose') voix.dire('fin', {proba: 0.7, prio: 2});
+    else if (ph.phase === 'pose') voix.dire('fin', {proba: 0.5, prio: 2});
     else if (ph.phase === 'effacement' && shown.item.retire) voix.dire('efface', {prio: 3});
   });
   const lastRush = useRef(-1e9);
   // passage aux couleurs (portrait en étapes) : 1 fois sur 3
   const couleurDite = useRef(0);
   useEffect(() => {
-    if (realActive && ph?.phase === 'peinture' && photo && reveal > 0.4 && couleurDite.current !== shown!.item.n) {couleurDite.current = shown!.item.n; voix.dire('couleur', {proba: 0.33});}
+    if (realActive && ph?.phase === 'peinture' && photo && reveal > 0.4 && couleurDite.current !== shown!.item.n) {couleurDite.current = shown!.item.n; voix.dire('couleur', {proba: 0.2});}
   });
   // calme : rien de vrai à l'écran et personne n'a parlé depuis 14 s
   useEffect(() => {
@@ -207,7 +207,7 @@ export const LondresApp: React.FC = () => {
   {
     const G = geste.current;
     if (etat === 'peinture') {
-      const b = Math.floor(clamp(reveal, 0, 0.9999) * 10 * (signe ? 0 : 1));       // 10 balayages par portrait (5 couches × aller-retour)
+      const b = Math.floor(clamp(reveal, 0, 0.9999) * 6 * (signe ? 0 : 1));        // un frottement par demi-passage du pinceau
       if (b !== G.balayage) {G.balayage = b; sound.play(['pinceau1', 'pinceau2', 'pinceau3'][G.n++ % 3], 0.42);}
     } else G.balayage = -1;
     const p = pasPoses();
@@ -219,10 +219,11 @@ export const LondresApp: React.FC = () => {
   if (etat === 'fete') {bulle = party?.kind === 'likes-objectif' ? 'Merci pour les likes !' : 'Merci à tous !'; bulleAge = ek * 2.5;}
   else if (recentGift) {bulle = `Merci ${recentGift.pseudo || ''} !`.replace('  ', ' '); bulleAge = (nowFrame() - recentGift.at) / FPS;}
   else if (active && ph && it) {
-    if (ph.phase === 'approche') bulle = isDemo ? null : `À toi, ${[...it.pseudo].slice(0, 14).join('')} !`;
+    if (ph.phase === 'approche' || ph.phase === 'peinture' && ph.k < 0.45) bulle = isDemo ? null : `À toi, ${[...it.pseudo].slice(0, 14).join('')} !`;
     if (ph.phase === 'pose') bulle = isDemo ? 'Écris « moi » !' : BULLES[it.n % BULLES.length];
     if (ph.phase === 'effacement') bulle = isDemo ? null : 'Au suivant !';
     bulleAge = ph.k * shown!.timings[ph.phase as 'pose']; bulleDuree = shown!.timings[ph.phase as 'pose'] ?? 2.6;
+    if (ph.phase === 'peinture' && ph.k < 0.45) {bulleAge = shown!.timings.approche + ph.k * shown!.timings.peinture; bulleDuree = shown!.timings.approche + 0.45 * shown!.timings.peinture;}
   }
   // la voix a priorité : la bulle affiche exactement ce que dit le peintre
   if (voix.texte) {bulle = voix.texte; bulleAge = voix.age; bulleDuree = voix.duree;}
@@ -322,6 +323,7 @@ export const LondresApp: React.FC = () => {
           {dernier !== undefined && <img data-testid="tableau-galerie" src={tableaux.get(dernier)} alt="" style={{width: 34, height: 34, borderRadius: 6, objectFit: 'cover', border: '2px solid #e2b13c'}} />}
           📚 {albumTotal} portrait{albumTotal > 1 ? 's' : ''}</div>;})()}
       {albumVisible && <Album items={state!.album!.items} total={albumTotal} age={albumAge} duree={ALBUM_S} />}
+      <Pile fx={fx} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       <RubanAbonne fx={fx} t={t} />
       <CarteRejoint fx={fx} t={t} queue={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       {/* la parole passe devant tout le reste (cartes, rubans) */}
@@ -388,6 +390,32 @@ const Eclaboussures: React.FC<{tip: [number, number] | null; couleur: string; t:
     <svg width={1080} height={1920} style={{position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 5}}>
       {gouttes.map((g, i) => {const a = t - g.t0; return <circle key={i} cx={g.x + g.vx * a} cy={g.y + g.vy * a + 420 * a * a} r={g.r * (1 - a * 0.6)} fill={g.c} opacity={1 - a / 0.9} />;})}
     </svg>
+  );
+};
+
+// À gauche (live de référence) : les trois derniers arrivés, photo + pseudo, le plus récent en haut (glisse en place)
+const AVC = ['#ff4b4b', '#3d8bff', '#36c96b', '#ffc83d', '#ff6fb5', '#9b6bff', '#2ec4b6', '#f08a2c'];
+const Pile: React.FC<{fx: import('../LiveApp').Fx[]; items: Item[]}> = ({fx, items}) => {
+  const Z = ZONE.pile, now = nowFrame();
+  const pile = fx.filter((x) => x.kind === 'place').slice(-3).reverse();
+  if (!pile.length) return null;
+  return (
+    <div data-testid="pile" style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, zIndex: 8}}>
+      {pile.map((x, i) => {
+        const a = (now - x.at) / FPS, pop = i === 0 ? backOut(clamp(a / 0.3)) : 1;
+        const photo = items.find((w) => w.n === x.n)?.peinture, nom = [...(x.pseudo ?? '')].slice(0, 13).join('');
+        return (
+          <div key={x.at} style={{display: 'flex', alignItems: 'center', gap: 7, height: 38, marginBottom: 6, padding: '0 12px 0 3px', width: 'fit-content', maxWidth: Z.w,
+            background: 'linear-gradient(#2a1630, #160b1c)', borderRadius: 20, border: '2px solid #e2b13c', color: '#fff3cf', fontFamily: '"Playfair Display", Georgia, serif',
+            fontWeight: 900, fontSize: 19, boxShadow: '0 4px 10px rgba(0,0,0,0.45)', opacity: (1 - i * 0.15) * pop, transform: `translateX(${(1 - pop) * -50}px)`, whiteSpace: 'nowrap', overflow: 'hidden'}}>
+            {photo ? <img src={photo} alt="" style={{width: 30, height: 30, borderRadius: '50%', objectFit: 'cover', flex: 'none', border: '2px solid #f6ecd0'}} />
+              : <span style={{width: 30, height: 30, borderRadius: '50%', background: AVC[(x.n ?? 0) % AVC.length], color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 15, flex: 'none', border: '2px solid #fff'}}>{[...nom][0]?.toUpperCase() ?? '?'}</span>}
+            {nom}
+          </div>
+        );
+      })}
+    </div>
   );
 };
 

@@ -37,3 +37,4 @@ Notes :
 | ref11 | Live portraits peints en direct (enregistrement d'écran) | [analyse](analyses/ref11/analyse.md) | touches de pinceau, signature, file à gauche |
 | ref12 | Promo d'un live dessin de profil (format « apostrophe + étapes ») | [analyse](analyses/ref12/analyse.md) | hook « toi » 0,5 s, étapes ①②③, urgence, badge LIVE |
 | ref13 | Promo narrative d'un live dessin de profil (karaoké) | [analyse](analyses/ref13/analyse.md) | sous-titres mot à mot, accéléré du dessin, carte de fin |
+| ref14 | Live portraits peints (même créateur que ref11, Noël) — enregistrement d'écran | [analyse](analyses/ref14/analyse.md) | un spectateur / 4 s, néon abonnement en haut, file 2 rangées, pile à gauche |

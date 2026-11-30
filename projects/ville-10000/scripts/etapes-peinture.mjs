@@ -19,10 +19,11 @@ try {
   await srv.frame(F.frame(F.chat(F.tiktokUser({id: 4242, nickname: 'Photo_test', displayId: 'pt', avatar: `http://127.0.0.1:${av.address().port}/a.jpg`}), 'moi')));
   await waitFor(async () => (await p.evaluate(() => window.__live)).phase === 'peinture', {timeout: 30000, what: 'peinture'});
   const t0 = Date.now(), vus = [];
-  for (const s of [0.4, 0.8, 1.3, 2.0, 2.7, 3.3, 3.9]) {
+  const DUREE = Number(process.env.DUREE ?? 2);   // durée de la peinture au rythme normal (core/queue.mjs)
+  for (const s of [0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 0.97].map((f) => f * DUREE)) {
     while (Date.now() - t0 < s * 1000) await sleep(20);
     const el = await p.$('[data-testid=peinture]');
-    const f = path.join(OUT, `etape-${s.toFixed(1)}.png`); await el.screenshot({path: f}); vus.push(f);
+    const f = path.join(OUT, `etape-${s.toFixed(2)}.png`); await el.screenshot({path: f}); vus.push(f);
   }
   await waitFor(async () => (await p.evaluate(() => window.__live)).phase === 'pose', {timeout: 10000, what: 'pose'});
   await sleep(1600);

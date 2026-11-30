@@ -120,8 +120,8 @@ lignes sont simplement ignorées (avertissement au lancement).
 au-dessus de la toile, avec une **queue qui va jusqu'à sa bouche** et le suit (marche, saut, penché). Le texte s'écrit
 vite (au plus tard au tiers de la réplique) : on lit pendant qu'il parle. Quand il parle au public, il **regarde la caméra**.
 
-**Peinture (version du 30/11, soir — vitesse et qualité de la référence ref11)** : un portrait se peint en **4 s** (cycle
-complet 8,7 s au lieu de 10,6 s ; plus vite encore quand la file s'allonge). Grosses touches lisibles en moins d'une
+**Peinture (version du 30/11, soir — vitesse et qualité des références ref11/ref14)** : un portrait se peint en **2 s**,
+un spectateur passe **toutes les 4 s** (3,15 s puis 2,45 s quand la file s'allonge), le gentleman reste au chevalet. Grosses touches lisibles en moins d'une
 seconde, touches de plus en plus fines, puis le **glacis** : le pinceau repasse et révèle la vraie photo (envoyée en
 640 px au lieu de 384) là où il passe : le tableau fini est **net et ressemble à la personne**, avec la texture des
 touches encore visible. Pendant la signature, un **reflet de vernis** balaie le tableau. Planche des étapes :
@@ -164,7 +164,7 @@ Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit
 | `objectifLikes` | `500` | objectif de likes de la barre (puis +500 à chaque fois ; réglable en direct dans la régie) |
 | `objectif` | `20` | objectif d'abonnés pendant le live (🎯 dans le panneau de la file) |
 | `palier` | (absent) | de combien l'objectif d'abonnés monte une fois atteint ; absent = de sa valeur de départ |
-| `rythme` | `"auto"` | `auto` (normal 8,7 s par portrait, soutenu dès 4 en attente, rush dès 11), `normal`, `soutenu` ou `rush` |
+| `rythme` | `"auto"` | `auto` (normal 4 s par spectateur, soutenu 3,15 s dès 4 en attente, rush 2,45 s dès 11), `normal`, `soutenu` ou `rush` |
 | `port` | `8787` | à changer seulement si le lanceur dit qu'il est occupé |
 | `silenceMinutes` | `3` | sans aucun message de TikTok pendant ce temps : reconnexion automatique |
 | `ouvrirNavigateur` | `true` | ouvre la régie et la fenêtre de capture au démarrage |

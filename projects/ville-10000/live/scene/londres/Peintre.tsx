@@ -75,9 +75,10 @@ export const pasPoses = () => rig.pasJoues;
 /** où se tient le gentleman (x des pieds), selon ce qu'il fait */
 function station({t, etat, k, cible}: PeintreProps) {
   if (etat === 'peinture' && cible) return 285 + clamp((cible[0] - 560) * 0.35, 0, 120);
-  if (etat === 'accueil') return 300;
-  if (etat === 'admire') return 300 - 105 * ease(k * 3);          // recule de quelques pas pour admirer
-  if (etat === 'salut') return 235;
+  if (etat === 'accueil') return 330;
+  // rythme rapide (un portrait toutes les ~4 s) : il reste devant la toile, il ne fait plus d'allers-retours
+  if (etat === 'admire') return 330 - 14 * ease(k * 3);           // se redresse à peine pour admirer
+  if (etat === 'salut') return 330;
   if (etat === 'fete') return 250;
   const g = geste(t);
   return g.n === 0 ? [205, 280, 230, 265][Math.floor(t / GESTE) % 4] : 250 + 12 * g.n;   // au repos : cent pas, puis un geste sur place

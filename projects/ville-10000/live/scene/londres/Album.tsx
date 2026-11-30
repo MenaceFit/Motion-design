@@ -69,7 +69,7 @@ export const Reactions: React.FC<{items: Annonce[]}> = ({items}) => (
 export const PanneauVote: React.FC<{vote: {options: {mot: string; couleur: string}[]; compte: Record<string, number>; resteS: number; dureeS: number}; t: number}> = ({vote, t}) => {
   const tot = Math.max(1, vote.options.reduce((a, o) => a + (vote.compte[o.mot] ?? 0), 0));
   return (
-    <div data-testid="vote" style={{position: 'absolute', left: ZONE.file.x, top: ZONE.file.y, width: ZONE.file.w, height: ZONE.abonne.y + ZONE.abonne.h - ZONE.file.y, zIndex: 25, borderRadius: 26, boxSizing: 'border-box',
+    <div data-testid="vote" style={{position: 'absolute', left: ZONE.file.x, top: ZONE.file.y, width: ZONE.file.w, height: ZONE.enseigne.y + ZONE.enseigne.h - ZONE.file.y, zIndex: 25, borderRadius: 26, boxSizing: 'border-box',
       background: 'rgba(18,14,44,0.94)', border: '6px solid #ffc83d', padding: '16px 26px', color: '#fff', fontFamily: 'system-ui, sans-serif',
       boxShadow: `0 0 ${30 + 14 * Math.sin(t * 4)}px rgba(255,200,61,0.6)`}}>
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline'}}>

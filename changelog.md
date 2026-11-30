@@ -429,3 +429,13 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   essais, déplacement max 58–62 px/image, écart pinceau/peinture médian 26–27 px. (Essai écarté : arrêt complet aux
   demi-tours, qui accélère le milieu des passages et donne plus de pics.)
 - Bulles : texte écrit à ≥ 55 lettres/s (fini au tiers de la réplique). Reflet de vernis qui balaie le tableau signé.
+
+## 2026-11-30 (19) — Live au rythme du live de référence ref14 (un portrait toutes les ~4 s) + son organisation
+- Mesuré sur l'enregistrement : toile vierge -> touches -> image en ~2 s, signature 0,5 s, cadre, suivant : ~4 s par
+  spectateur, peintre immobile au chevalet. Nôtre : 8,7 s -> normal 4,0 s (approche 0,25 · peinture 2 · pose 1,3 ·
+  effacement 0,45), soutenu 3,15 s, rush 2,45 s. Pinceau : serpentin de 4 grands passages (le bras suit : 0 pic, écart
+  médian 31 px) ; le peintre ne recule plus pour admirer ; bulle « À toi, pseudo ! » prolongée sur le début de la
+  peinture ; moins de répliques (cycles courts).
+- Organisation reprise (principes, nos propres éléments) : appel à l'abonnement en néon arc-en-ciel tout en haut, file
+  sur deux rangées (16 cases), enseigne compacte, barre de likes fine, pile des 3 derniers arrivés à gauche, carte
+  « rejoint la file » compacte qui se pose au-dessus de la file (elle couvrait l'enseigne et la toile).
