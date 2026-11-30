@@ -396,3 +396,20 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   un recalcul de styles et une repeinte du décor à chaque image. Étoiles, nuages et neige passés en calques composés
   par le GPU, le reste animé par groupes : 46 -> 27 ms par image (CPU ralenti ×4), 19 -> 26 i/s. Test garde-fou
   (≤ 60 animations dans le décor) + test de la petite foule de spectateurs.
+
+## 2026-11-30 (17) — Live : sans mini-jeu, recadré pour TikTok, bulles de BD, gestes d'attente ; vidéo de démonstration
+- À la demande de l'utilisateur : mini-jeu « Devine le dessin » et croquis d'attente RETIRÉS (serveur, régie, scène,
+  réglages ignorés avec avertissement, tests, promo V3 retirée, tournage). File vide = toile prête + gestes du gentleman
+  (cent pas, salue, montre la toile, coup de chapeau, moustache), transitions par les ressorts.
+- Bulles de BD : toute parole dans une bulle posée au-dessus de la toile, queue jusqu'à la bouche (`teteMonde`, même
+  transformation que le dessin), texte écrit au rythme de la voix ; il regarde le public quand il parle.
+- Cadrage : scène (hors décor) réduite à 0,9 sous l'enseigne, file sur une rangée, panneau abonné compact, bande libre pour
+  la parole ; plus rien dans les bords rognés (≈ 9 %) ni sous les commentaires ; `?zones` et `scripts/cadrage.mjs`.
+- Fluidité du bras : raideur continue (plus d'à-coup au changement de couche), tapotements 3,4 Hz × 6 px au lieu de
+  4,2 Hz × 9 px (vitesse du tremblement −46 %).
+- Vidéo de démonstration (`scripts/video-demo.mjs`) : vrai son de la page enregistré dans le navigateur (MediaRecorder
+  sur tout ce qui va aux haut-parleurs), calé sur l'image. Leçons : (1) deux serveurs de test orphelins (captures plantées)
+  mangeaient 40 % du processeur -> toujours `srv.stop()` dans un `finally` ; (2) sans carte graphique, le décor coûte
+  la moitié du temps de capture (17 i/s avec, 36 sans) : filmer dans une fenêtre 720×1280 (la scène s'y ajuste) = 28 i/s
+  réelles ; (3) un `deviceScaleFactor` n'est PAS appliqué au flux d'images : on ne filme que le coin haut-gauche (vu sur
+  la planche de contrôle, refait avant livraison).

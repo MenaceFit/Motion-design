@@ -1,6 +1,14 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Exécution du 2026-11-30 (décor allégé pour la fluidité, petite foule) : **140 / 141 réussis**. Le seul échec est le
+Exécution du 2026-11-30 (après-midi : mini-jeu « Devine le dessin » et croquis d'attente retirés, scène recadrée,
+bulles de BD, gestes d'attente) : **132 / 134 réussis** — `npm test` 112/113, endurance 1/1, navigateur 20/21. Les deux
+échecs viennent de la machine de test : le seuil « 15 portraits < 500 ms » (603 ms ; la version d'avant donne la même
+chose ici) et la capture d'écran de la ville 3D à 5 000 habitants (délai de 30 s dépassé pendant l'enchaînement ; le test
+passe quand il est relancé seul). Tests retirés avec le mini-jeu : `devine.test.mjs`, 2 tests d'intégration, 1 test
+navigateur. Tests nouveaux ou réécrits : file vide (aucun croquis, 3 gestes d'attente différents, un vrai spectateur passe
+aussitôt), bulle (texte complet = réplique, pointe de la queue à < 45 px de la bouche).
+
+Exécution du 2026-11-30 (matin, décor allégé pour la fluidité, petite foule) : **140 / 141 réussis**. Le seul échec est le
 seuil de vitesse « 15 portraits d'affilée < 500 ms » (545 ms) : la machine de test a changé (conteneur relancé, plus
 lent) et la version précédente du code, rejouée sur cette machine, donne la même valeur (546 ms) : le traitement des
 photos n'a pas été modifié. Le test « décor animé » vérifie désormais que chaque élément vivant (étoiles, nuages,
