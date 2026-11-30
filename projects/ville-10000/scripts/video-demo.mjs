@@ -25,7 +25,9 @@ const regie = await wsClient(srv.url);
 // pour filmer ~30 images/s réelles, puis agrandie en 1080×1920 (sur un vrai PC, elle tourne en 1080×1920 à 60 i/s)
 const ECH = 2 / 3;
 const b = await chromium.launch({args: [`--window-size=${Math.round(1080 * ECH)},${Math.round(1920 * ECH)}`, '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars']});
-const ctx = await b.newContext({viewport: {width: 1080, height: 1920}, deviceScaleFactor: ECH});
+// (la scène s'ajuste d'elle-même à la fenêtre : 720×1280 = toute la scène, réduite ; un deviceScaleFactor, lui, ne serait
+//  pas appliqué au flux d'images : on ne filmerait que le coin haut-gauche)
+const ctx = await b.newContext({viewport: {width: Math.round(1080 * ECH), height: Math.round(1920 * ECH)}});
 // tout ce qui sort vers les haut-parleurs est aussi envoyé à un enregistreur (le son exact de la scène)
 await ctx.addInitScript(() => {
   const connect = AudioNode.prototype.connect;
