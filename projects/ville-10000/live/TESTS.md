@@ -1,6 +1,13 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
-Dernière exécution complète : 2026-11-29, sur le code livré. **141 tests, 141 réussis** : 118 dans `npm test` et
+Exécution du 2026-11-30 (décor allégé pour la fluidité, petite foule) : **140 / 141 réussis**. Le seul échec est le
+seuil de vitesse « 15 portraits d'affilée < 500 ms » (545 ms) : la machine de test a changé (conteneur relancé, plus
+lent) et la version précédente du code, rejouée sur cette machine, donne la même valeur (546 ms) : le traitement des
+photos n'a pas été modifié. Le test « décor animé » vérifie désormais que chaque élément vivant (étoiles, nuages,
+roue, bus, taxi, Tamise, guirlande, fenêtres) est animé, au lieu d'exiger plus de 100 animations (le décor en a
+volontairement ~60 de moins : calques GPU et animations groupées).
+
+Exécution complète précédente : 2026-11-29, sur le code livré. **141 tests, 141 réussis** : 118 dans `npm test` et
 23 d'endurance et navigateur en plus dans `npm run test:complet`, auxquels s'ajoute le script de tests de l'ingestion
 des commentaires. **Installation à blanc** : le zip livré a été dézippé dans un dossier vierge dont le nom contient
 des espaces, des accents et des parenthèses (« La-Ville-des-10000 (1) »), puis installé de zéro par le lanceur en mode

@@ -313,8 +313,15 @@ test('Londres : décor animé, Big Ben à l’heure réelle, peintre dont le pin
     assert.equal((await live()).decor, 'londres');
     assert.match(await page.getByTestId('appel').innerText(), /ÉCRIS\s*«\s*MOI\s*»/, 'appel par commentaire (règles TikTok)');
     // animations en cours (CSS) : étoiles, nuages, grande roue, bus, Tamise, guirlande, enseigne, textes
-    const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
-    assert.ok(anims > 100, `${anims} animations en cours`);
+    // (fluidité : animations groupées / calques GPU -> on ne compte plus des centaines d'animations, on vérifie que
+    //  chaque élément vivant du décor est bien animé)
+    const vivants = await page.evaluate(() => {
+      const en = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getAnimations().some((a) => a.playState === 'running'));
+      return {etoiles: en('.ldn-star'), nuages: en('.ldn-cloud'), roue: en('.ldn-eye'), bus: en('.ldn-bus'), taxi: en('.ldn-cab'),
+        tamise: en('.ldn-shim'), guirlande: en('.ldn-bulb'), fenetres: en('.ldn-win'), total: document.getAnimations().filter((a) => a.playState === 'running').length};
+    });
+    for (const [k, v] of Object.entries(vivants)) if (k !== 'total') assert.ok(v, `décor : ${k} immobile`);
+    assert.ok(vivants.total >= 30, `${vivants.total} animations en cours`);
     // Big Ben donne l'heure réelle (aiguille des minutes)
     const ang = await page.evaluate(() => {const l = document.querySelectorAll('[data-testid=bigben-aiguilles] line')[1];
       return (Math.atan2(+l.getAttribute('x2') - +l.getAttribute('x1'), -(+l.getAttribute('y2') - +l.getAttribute('y1'))) * 180 / Math.PI + 360) % 360;});
