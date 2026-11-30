@@ -424,4 +424,8 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   test repassé. Puis, dans la suite complète, « pinceau qui saute » (7 sauts > 6) : le trajet sautait d'un bord à l'autre
   entre deux couches -> SERPENTIN continu (passages alternés gauche/droite, hauteur qui glisse d'un passage au suivant) :
   pas maximal 41 px par image à 60 i/s, médiane 12 px, plus aucun saut.
+- Pics de vitesse du pinceau aux demi-tours (4 à 9 selon la charge, limite 6) : l'anticipation du bras (2·v/w) s'inversait
+  d'un coup quand le trajet change de sens -> avance plafonnée à 70 px et vitesse plus lissée : 0 à 2 pics sur trois
+  essais, déplacement max 58–62 px/image, écart pinceau/peinture médian 26–27 px. (Essai écarté : arrêt complet aux
+  demi-tours, qui accélère le milieu des passages et donne plus de pics.)
 - Bulles : texte écrit à ≥ 55 lettres/s (fini au tiers de la réplique). Reflet de vernis qui balaie le tableau signé.

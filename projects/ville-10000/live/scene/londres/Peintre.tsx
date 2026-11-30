@@ -140,11 +140,13 @@ export function animer(p: PeintreProps): PoseRig {
   // anticipation : la main vise là où sera le point peint (un ressort amorti traîne de 2·v/w derrière une cible qui avance)
   let pa = p;
   if (etat === 'peinture' && p.cible) {
-    if (rig.pc && dt > 0) {const k = 0.35; rig.vc = [rig.vc[0] * (1 - k) + (p.cible[0] - rig.pc[0]) / dt * k, rig.vc[1] * (1 - k) + (p.cible[1] - rig.pc[1]) / dt * k];}
+    if (rig.pc && dt > 0) {const k = 0.22; rig.vc = [rig.vc[0] * (1 - k) + (p.cible[0] - rig.pc[0]) / dt * k, rig.vc[1] * (1 - k) + (p.cible[1] - rig.pc[1]) / dt * k];}
     rig.pc = p.cible;
     const sp = Math.hypot(rig.vc[0], rig.vc[1]), cap = sp > 2500 ? 2500 / sp : 1;   // un saut (nouvelle couche) n'est pas une vitesse
     const av = 2 / rig.wm * cap;                                        // retard d'un ressort amorti à vitesse constante : 2·v/w
-    pa = {...p, cible: [p.cible[0] + rig.vc[0] * av, p.cible[1] + rig.vc[1] * av]};
+    // avance plafonnée : au demi-tour, la vitesse s'inverse et une avance non bornée ferait bondir la main
+    let ax = rig.vc[0] * av, ay = rig.vc[1] * av; const la = Math.hypot(ax, ay); if (la > 70) {ax *= 70 / la; ay *= 70 / la;}
+    pa = {...p, cible: [p.cible[0] + ax, p.cible[1] + ay]};
   } else {rig.pc = null; rig.vc = [0, 0];}
   const v = voulu(pa, rig.x.v, y, rig.lean.v);
   // réactif quand la main suit le trait, plus doux quand elle doit aller loin (nouvelle couche, changement d'action)
