@@ -37,7 +37,8 @@ transitions pinceau/rideau/flash, `camera.ts` = caméra virtuelle bornée).
 - La capture du navigateur plafonne à ~26–31 images/s en 1080×1920 (le live, lui, tourne à 59). Les images
   manquantes sont recréées par interpolation à compensation de mouvement (ffmpeg `minterpolate`) : plus aucune
   image en double dans le tournage (avant : 22 % de doublons = petites saccades). Le simple fondu a été écarté :
-  il dédouble les textes en mouvement.
+  il dédouble les textes en mouvement. minterpolate n'utilisant qu'un cœur (~40 min pour 110 s), le tournage est coupé
+  en morceaux interpolés en parallèle puis recollés (`scripts/assembler-rush.py`, ~10 min sur 4 cœurs).
 - Rendu en 60 images/s : caméra, zooms et textes bougent deux fois plus finement.
 - Caméra : courbes douces (départ et arrêt progressifs), zoom interpolé en logarithme (vitesse perçue constante),
   respiration « caméra à l'épaule » légère, pulsation sur les temps, jamais de bord noir (bornage automatique).

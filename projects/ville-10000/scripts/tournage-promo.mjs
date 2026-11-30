@@ -102,15 +102,15 @@ await sleep(500);
 // vidéo à cadence fixe : chaque image dure jusqu'à la suivante (horodatage du navigateur). La capture plafonne à ~26-31 i/s
 // (encodage des images 1080×1920) : les images manquantes sont recréées par interpolation à compensation de mouvement
 // (pas de doublons = pas de saccades ; le fondu simple, lui, dédouble les textes en mouvement).
-const INTERPOLE = 'scale=1080:1920:flags=lanczos,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,format=yuv420p';
 const T0 = images[0].t;
 const taille = await sharp(images[5].f).metadata();
 // le navigateur rend parfois quelques pixels de moins (1076×1912) : toléré, remis à 1080×1920 par ffmpeg
 if (Math.abs(taille.width - 1080) > 12 || Math.abs(taille.height - 1920) > 20) throw new Error(`images en ${taille.width}×${taille.height} au lieu de 1080×1920`);
 const liste = images.map((im, i) => `file '${im.f}'\nduration ${((images[i + 1]?.t ?? im.t + 1 / 30) - im.t).toFixed(4)}`).join('\n') + `\nfile '${images.at(-1).f}'\n`;
 fs.writeFileSync(path.join(OUT, 'images.txt'), liste);
-await new Promise((r, j) => spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(OUT, 'images.txt'), '-vf', INTERPOLE,
-  '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', path.join(OUT, 'rush.mp4')], {stdio: 'inherit'}).on('exit', (c) => (c ? j(new Error('ffmpeg ' + c)) : r())));
+// interpolation en parallèle (un morceau par cœur) : scripts/assembler-rush.py
+await new Promise((r, j) => spawn('python3', [path.join(path.dirname(new URL(import.meta.url).pathname), 'assembler-rush.py')], {stdio: 'inherit'})
+  .on('exit', (c) => (c ? j(new Error('assembler-rush ' + c)) : r())));
 const duree = images.at(-1).t - T0;
 console.log(`  ${images.length} images en ${duree.toFixed(1)} s = ${(images.length / duree).toFixed(1)} images/s rendues`);
 // les moments sont mesurés depuis t0 (horloge du script) ; on les recale sur le début du flux d'images
