@@ -421,5 +421,7 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   vérifiée sur deux photos libres : portrait et tasse de café). Cycle par spectateur 8,7 s au lieu de 10,6 s.
 - Le test « le pinceau touche la peinture » a échoué (écart médian 66 px > 45) avec le rythme plus rapide : un seul
   passage par couche de touches (au lieu d'un aller-retour) et anticipation 2·v/w avec la vraie raideur du bras ->
-  test repassé.
+  test repassé. Puis, dans la suite complète, « pinceau qui saute » (7 sauts > 6) : le trajet sautait d'un bord à l'autre
+  entre deux couches -> SERPENTIN continu (passages alternés gauche/droite, hauteur qui glisse d'un passage au suivant) :
+  pas maximal 41 px par image à 60 i/s, médiane 12 px, plus aucun saut.
 - Bulles : texte écrit à ≥ 55 lettres/s (fini au tiers de la réplique). Reflet de vernis qui balaie le tableau signé.

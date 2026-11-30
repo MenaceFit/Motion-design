@@ -27,18 +27,19 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
  * aller puis retour), à vitesse humaine. Les touches sont posées LÀ OÙ passe le pinceau (chaque touche apparaît
  * quand le pinceau passe au plus près d'elle) : la main et la peinture vont ensemble, sans sauts.
  */
+// Le trajet est un SERPENTIN continu : 7 passages (un par couche de touches, deux pour le glacis), alternativement de
+// gauche à droite puis de droite à gauche ; la hauteur glisse d'un passage à l'autre (pas de saut entre deux couches).
+const CENTRES = [0.3, 0.7, 0.35, 0.65, 0.4, 0.32, 0.7, 0.5];   // hauteur au début de chaque passage (et à la fin du dernier)
 export function chemin(r: number): [number, number] {
   let acc = 0;
   for (let i = 0; i < PARTS.length; i++) {
     if (r <= acc + PARTS[i] || i === PARTS.length - 1) {
       const s = Math.min(1, Math.max(0, (r - acc) / PARTS[i]));
       const glacis = i === PARTS.length - 1;
-      // couches de touches (courtes) : UN seul passage, alterné haut / bas et gauche / droite d'une couche à l'autre
-      // (vitesse du bras raisonnable) ; glacis (long) : aller en haut puis retour en bas
-      const j = glacis ? (s < 0.5 ? 0 : 1) : i % 2, w = glacis ? s * 2 - j : s;
-      const e = w * w * (3 - 2 * w) * 0.35 + w * 0.65;               // départ et arrivée un peu adoucis
-      const u = 0.1 + 0.8 * (j === 0 ? e : 1 - e);
-      const v = (j === 0 ? 0.32 : 0.68) + (glacis ? 0.15 : 0.2) * Math.sin(Math.PI * 2 * (glacis ? 1.5 : 1) * w + i);
+      const k = glacis ? i + (s < 0.5 ? 0 : 1) : i, w = glacis ? (s < 0.5 ? s * 2 : s * 2 - 1) : s;
+      const e = w * w * (3 - 2 * w) * 0.35 + w * 0.65;               // ralentit à chaque demi-tour
+      const u = 0.1 + 0.8 * (k % 2 === 0 ? e : 1 - e);
+      const v = CENTRES[k] + (CENTRES[k + 1] - CENTRES[k]) * e + 0.17 * Math.sin(Math.PI * 2 * e);
       return [u, Math.min(0.93, Math.max(0.07, v))];
     }
     acc += PARTS[i];
