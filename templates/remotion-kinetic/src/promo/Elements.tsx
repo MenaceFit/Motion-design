@@ -143,11 +143,13 @@ export const Karaoke: React.FC<{
       {mots.map(([m, wt], i) => {
         const dt = t - wt;
         if (dt < 0) return null;
-        const s = ressort(dt, {damping: 11, stiffness: 260, mass: 0.5});
+        const s = ressort(dt, {damping: 14, stiffness: 260, mass: 0.5});
         const cle = or.includes(m.replace(/[^\p{L}\p{N}«»]/gu, ''));
         const enCours = i === actif;
+        // le mot en cours passe en or et saute légèrement (sans grossir : il ne touche jamais ses voisins)
+        const saut = enCours ? -10 * Math.exp(-dt / 0.18) - 3 : 0;
         return (
-          <span key={i} style={{display: 'inline-block', transform: `translateY(${(1 - s) * 34}px) scale(${(0.45 + 0.55 * s) * (enCours ? 1.08 : 1)}) rotate(${enCours ? -2 : 0}deg)`}}>
+          <span key={i} style={{display: 'inline-block', transformOrigin: '50% 100%', transform: `translateY(${(1 - s) * 34 + saut}px) scale(${0.6 + 0.4 * s})`}}>
             <Relief texte={m} taille={taille} police={AFFICHE} poids={400} fond={enCours || cle ? 'or' : 'creme'} relief={5} espacement={1} />
           </span>
         );

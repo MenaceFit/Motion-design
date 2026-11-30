@@ -21,7 +21,7 @@ PUB = os.path.join(REM, 'public', 'promo')
 OUT = os.path.join(PROJ, 'out', 'promo', 'videos')
 RUSH = os.path.join(PROJ, 'out', 'promo', 'rush.mp4')
 CHROMIUM = os.environ.get('CHROMIUM_PATH') or '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell'
-FPS = 30
+FPS = 60                     # la composition PromoAtelier est en 60 i/s
 
 # points utiles dans l'image du live (1080×1920)
 TOILE = (730, 1145)          # centre de la toile
@@ -110,7 +110,7 @@ class Montage:
         if eclats:
             self.eclats.append(dict(t=t, x=x, y=y, force=force, **({'couleurs': couleurs} if couleurs else {})))
         if son:
-            self.son(son, t, vol)
+            self.son(son, t - 0.02, vol)      # l'attaque du coup grave est mesurée ~+20-50 ms après le début du fichier
             self.evenements.append(t)
 
     def transition(self, type, at):
@@ -234,14 +234,14 @@ def v2():
     b = m.b
     m.pulse = (b(4), b(36))
     # mesure 0 : HOOK — très près du pinceau, travelling arrière qui révèle le portrait
-    m.plan(0, b(4), 26.0, [[0, 5.2, 735, 1110, -8], [b(4), 2.15, TOILE[0], 1100, 0, 'doux']], vitesse=2.4)
+    m.plan(0, b(4), 27.6, [[0, 5.2, 735, 1110, -8], [b(4), 2.15, TOILE[0], 1100, 0, 'doux']], vitesse=2.0)
     m.texte('slam', -0.08, b(4) - 0.04, lignes=['TA PHOTO DE PROFIL', 'EN TABLEAU ?!'], temps=[-0.08, b(2) - 0.06], y=260, taille=[150, 200], fond=['creme', 'or'], rayons=True)
     m.impact(0.04, 490, 380, 1.1)
     m.impact(b(2) + 0.04, 490, 600, 1.1, son='sfx/sub_hit_02.wav')
     m.son('sfx/swish_01.wav', 0.0, 0.5)
     # mesure 1 : la promesse
     m.transition('flash', b(4))
-    m.plan(b(4), b(8), 29.4, cam_toile(2.15, 2.5, b(4), 1, -2, 1100), vitesse=1.8)
+    m.plan(b(4), b(8), 31.35, cam_toile(2.15, 2.5, b(4), 1, -2, 1100), vitesse=1.2)
     m.karaoke('PEINTE EN DIRECT PAR UN GENTLEMAN DE LONDRES', b(4) + 0.03, b(8) - 0.03, y=230, pas=0.2, or_=('DIRECT', 'GENTLEMAN'))
     # mesures 2-3 : « moi » -> la file
     m.transition('pinceau', b(8))
@@ -276,7 +276,7 @@ def v2():
     m.son('sfx/atelier/cadre.wav', b(30.5), 0.6)
     # mesure 8 : le décor change (rideaux)
     m.transition('rideau', b(32))
-    m.plan(b(32), b(34), 19.0, [[0, 1.3, 560, 980, 0], [b(2), 1.4, 580, 990, 1]])
+    m.plan(b(32), b(34), 21.0, [[0, 1.3, 560, 980, 0], [b(2), 1.4, 580, 990, 1]])
     m.transition('rideau', b(34))
     m.plan(b(34), b(36), 99.2, [[0, 1.3, 560, 980, 0], [b(2), 1.45, 580, 990, -1]])
     m.karaoke('TES LIKES CHANGENT MÊME LE DÉCOR !', b(32) + 0.25, b(36) - 0.04, y=230, pas=0.2, or_=('LIKES', 'DÉCOR'))
@@ -301,7 +301,7 @@ def v3():
     m.texte('chrono', 0.45, 3.5, x=770, y=1330, secondes=3)
     for k in range(3):
         m.son('sfx/tick_01.wav', 0.45 + k, 0.8)
-    m.texte('ruban', b(5), b(8) - 0.05, texte='RÉPONDS EN COMMENTAIRE !', y=560, taille=64)
+    m.texte('ruban', b(5), b(8) - 0.05, texte='RÉPONDS EN COMMENTAIRE !', y=660, taille=64)
     m.son('sfx/riser_01.wav', 1.6, 0.35)
     # mesure 2 : révélation
     m.transition('flash', b(8))
@@ -312,7 +312,7 @@ def v3():
     m.parle('fin-01.mp3', b(10))
     # mesure 3 : le jeu
     m.plan(b(12), b(16), 89.6, [[0, 1.5, FILE[0], FILE[1] + 60, 0], [b(4), 1.75, FILE[0], FILE[1] + 40, 1]])
-    m.karaoke('SUR MON LIVE, LE PLUS RAPIDE GAGNE DES POINTS !', b(12) + 0.03, b(16) - 0.04, y=1180, pas=0.18, or_=('RAPIDE', 'POINTS'))
+    m.karaoke('SUR MON LIVE, LE PLUS RAPIDE GAGNE DES POINTS !', b(12) + 0.03, b(16) - 0.04, y=1290, taille=84, pas=0.18, or_=('RAPIDE', 'POINTS'))
     # mesures 4-5 : et les portraits
     m.transition('pinceau', b(16))
     m.plan(b(16), b(24), 57.8, cam_toile(2.25, 2.7, b(8), -2, 2, 1105), vitesse=1.8)
@@ -323,7 +323,7 @@ def v3():
         m.son(f'sfx/atelier/pinceau{k + 1}.wav', t, 0.38)
     # mesure 6 : écris « moi »
     m.transition('flash', b(24))
-    m.plan(b(24), b(28), 97.2, [[0, 1.5, 580, 900, 0], [1.0, 2.0, CARTE[0], CARTE[1] + 60, -2, 'punch'], [b(4), 1.9, CARTE[0], CARTE[1] + 50, 1]])
+    m.plan(b(24), b(28), 98.6, [[0, 1.5, 580, 900, 0], [1.0, 2.0, CARTE[0], CARTE[1] + 60, -2, 'punch'], [b(4), 1.9, CARTE[0], CARTE[1] + 50, 1]])
     m.karaoke(f'ÉCRIS {MOI} ET TU ENTRES DANS LA FILE', b(24) + 0.03, b(28) - 0.04, y=230, pas=0.2, or_=('«MOI»', 'FILE'))
     m.son('sfx/atelier/harpe.wav', b(24) + 0.9, 0.5)
     # mesure 7 (montée) : le dessin, du premier trait au dernier
@@ -339,17 +339,17 @@ def v4():
     b = m.b
     m.pulse = (b(4), b(28))
     # mesure 0 : HOOK sur le rideau fermé
-    m.plan(0, b(4), 15.4, [[0, 1.35, 540, 900, -3], [b(4), 1.12, 540, 960, 1]])
+    m.plan(0, b(4), 16.9, [[0, 1.35, 540, 900, -3], [b(4), 1.12, 540, 960, 1]])
     m.texte('slam', -0.08, b(4) - 0.04, lignes=['TES LIKES', 'CHANGENT LONDRES !'], temps=[-0.08, b(2) - 0.06], y=260, taille=[210, 130], fond=['or', 'creme'], rayons=True)
     m.impact(0.04, 490, 380, 1.1)
     m.impact(b(2) + 0.04, 490, 600, 1.0, son='sfx/sub_hit_02.wav')
     m.son('sfx/swish_01.wav', 0.0, 0.5)
     # mesure 1 : le rideau s'ouvre (coucher de soleil)
-    m.plan(b(4), b(8), 17.2, [[0, 1.15, 540, 980, 0], [b(4), 1.4, 560, 1000, 1]])
-    m.son('sfx/atelier/rideau.wav', b(4) - 0.1, 0.7)
-    m.texte('ruban', b(4) + 0.4, b(8) - 0.04, texte='NOUVEAU DÉCOR !', y=520)
-    m.son('sfx/atelier/harpe.wav', b(4) + 0.4, 0.5)
-    m.parle('feu-01.mp3', b(5))
+    m.plan(b(4), b(8), 18.8, [[0, 1.15, 540, 980, 0], [b(4), 1.4, 560, 1000, 1]])
+    m.son('sfx/atelier/rideau.wav', b(4) + 0.2, 0.7)              # le rideau du tournage s'ouvre à 19,1 s (= 2,2 s ici)
+    m.texte('ruban', b(6), b(8) - 0.04, texte='NOUVEAU DÉCOR !', y=520)
+    m.son('sfx/atelier/harpe.wav', b(6), 0.5)
+    m.parle('feu-01.mp3', b(6) + 0.2)
     # mesures 2-3 : coucher de soleil, il peint
     m.transition('pinceau', b(8))
     m.plan(b(8), b(16), 22.0, [[0, 1.5, 330, 900, -1], [b(8), 1.95, TOILE[0], 1120, 2]], vitesse=1.4)
@@ -357,7 +357,7 @@ def v4():
     m.karaoke('…PENDANT QUE LE GENTLEMAN PEINT VOS PORTRAITS', b(12) + 0.02, b(16) - 0.04, y=230, pas=0.18, or_=('PORTRAITS',))
     # mesure 4 : rideau -> neige
     m.transition('rideau', b(16))
-    m.plan(b(16), b(20), 97.6, [[0, 1.25, 560, 1000, 0], [b(4), 1.5, 600, 980, 1]])
+    m.plan(b(16), b(20), 98.6, [[0, 1.25, 560, 1000, 0], [b(4), 1.5, 600, 980, 1]])
     m.karaoke('ENCORE DES LIKES ? IL NEIGE SUR BIG BEN !', b(16) + 0.3, b(20) - 0.04, y=230, pas=0.2, or_=('LIKES', 'NEIGE'))
     m.parle('feu-03.mp3', b(17))
     # mesures 5-6 : portrait sous la neige
@@ -397,7 +397,7 @@ def fabriquer(m, stills=None):
     sh(['bash', os.path.join(ROOT, 'tools', 'finish.sh'), brut, final])
     ev = os.path.join(OUT, f'{m.id}.events.json')
     json.dump([{'start': t} for t in sorted(m.evenements)], open(ev, 'w'))
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'qc_check.py'), final, '--events', ev], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'qc_check.py'), final, '--fps', '60', '--events', ev], capture_output=True, text=True)
     print(r.stdout)
     open(os.path.join(OUT, f'{m.id}.qc.txt'), 'w').write(r.stdout)
     if r.returncode:
