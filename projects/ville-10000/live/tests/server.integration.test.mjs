@@ -144,7 +144,7 @@ test('écran qui se (re)connecte en pleine peinture : reçoit la peinture en cou
     await waitFor(() => c.of('paint').length, {what: 'paint à la connexion'});
     const p = c.of('paint')[0];
     assert.equal(p.item.n, 1);
-    assert.ok(p.elapsed > 1.5 && p.elapsed < 4, `écoulé ${p.elapsed}`);
+    assert.ok(p.elapsed > 1.2 && p.elapsed < 2.25, `écoulé ${p.elapsed} (approche 0,25 s + 1,2 s de peinture ; la peinture dure 2 s)`);
     assert.ok(c.of('state')[0].current, 'état complet envoyé');
     c.close();
   } finally {await srv.stop();}

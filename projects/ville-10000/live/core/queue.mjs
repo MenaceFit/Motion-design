@@ -90,7 +90,8 @@ export class LiveQueue {
     const t = this.current.timings;
     const before = t.approche + t.peinture + t.pose;
     const now = this.now();
-    this.current.startedAt = now - this.current.pausedFor - (this.paused ? now - this.pausedAt : 0) - before * 1000;
+    // +1 ms : sans cela, l'arrondi (0,25 + 2 + 1,3 - 0,25 - 2 = 1,2999…) laisse la phase dans la pose
+    this.current.startedAt = now - this.current.pausedFor - (this.paused ? now - this.pausedAt : 0) - before * 1000 - 1;
     this.current.erasedEarly = true;
     this.current.item.retire = true;   // effacé par la régie (photo inappropriée) : ne va pas sur la corde
     this.onEvent('phase', {phase: 'effacement', item: this.current.item});

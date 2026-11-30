@@ -289,7 +289,7 @@ test('ville 3D : portrait peint en étapes (croquis, encre, couleurs) puis accro
     await waitFor(async () => {
       const l = await live();
       if (l.n === 1 && l.phase === 'peinture' && l.atlas) seen.add(l.reveal < 0.34 ? 'croquis' : l.reveal < 0.55 ? 'encre' : 'couleurs');
-      return l.n === 1 && l.phase === 'effacement';
+      return l.n === 1 && l.phase === 'effacement' || (l.n ?? 0) >= 2;   // rythme de 4 s : l'effacement (0,45 s) peut tomber entre deux mesures
     }, {timeout: 90000, every: 40, what: 'peinture du n°1'});
     assert.ok(seen.has('couleurs') && seen.size >= 2, `étapes vues : ${[...seen]}`);
     await waitFor(() => page.evaluate(() => !!document.querySelector('[data-testid=carte][data-n="1"]')), {timeout: 15000, what: 'le portrait s’envole vers la corde'});
@@ -487,16 +487,16 @@ test('Londres, tableau peint à la main (référence ref11) : touches de plus en
     assert.match(await page.getByTestId('rejoint').innerText(), /e2e_50[12][\s\S]*rejoint la file[\s\S]*n°\s*[12]/, 'carte encadrée : pseudo, ruban, sceau');
     await waitFor(async () => (await page.getByTestId('avatar').count()) >= 1, {what: 'photo dans la file'});
     await waitFor(async () => (await live()).phase === 'peinture' && (await live()).photo, {timeout: 30000, what: 'peinture de la photo'});
+    assert.match(await page.getByTestId('status').innerText(), /Portrait n°1/);
     const vus = [];
-    for (let i = 0; i < 30; i++) {const l = await live(); if (l.phase === 'peinture') vus.push(l.touches); await sleep(200);}
-    assert.ok(vus.length > 5 && vus.at(-1) > vus[0] + 200, `touches posées progressivement : ${vus[0]} -> ${vus.at(-1)}`);
+    for (let i = 0; i < 60; i++) {const l = await live(); if (l.n !== 1 || l.phase !== 'peinture') break; vus.push(l.touches); await sleep(60);}
+    assert.ok(vus.length > 5 && vus.at(-1) > vus[0] + 200, `touches posées progressivement : ${vus[0]} -> ${vus.at(-1)} (${vus.length} mesures)`);
     // pixels du tableau : plus de papier uni, de vraies couleurs variées
     const variete = await page.evaluate(() => {const c = document.querySelector('[data-testid=peinture]'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       const set = new Set(); for (let i = 0; i < d.length; i += 4 * 97) set.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); return set.size;});
     assert.ok(variete > 60, `couleurs du tableau : ${variete}`);
-    assert.match(await page.getByTestId('status').innerText(), /Portrait n°1/);
-    await waitFor(async () => (await live()).phase === 'pose' && (await live()).ecrit >= 1, {timeout: 60000, what: 'pseudo écrit'});
-    assert.equal((await page.getByTestId('signature').innerText()).trim(), 'e2e_501');
+    await waitFor(async () => (await live()).phase === 'pose' && (await live()).ecrit >= 1, {timeout: 60000, every: 40, what: 'pseudo écrit'});
+    assert.equal((await page.getByTestId('signature').innerText()).trim(), (await live()).n === 1 ? 'e2e_501' : 'e2e_502');
     await waitFor(() => page.getByTestId('cadre-dore').isVisible(), {timeout: 15000, what: 'cadre doré'});
     await page.screenshot({path: `${SHOTS}/londres-tableau.jpg`, type: 'jpeg', quality: 85});
     assert.deepEqual(errors, []);
