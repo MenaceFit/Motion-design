@@ -5,14 +5,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const RYTHMES_REGLABLES = ['auto', 'normal', 'soutenu', 'rush'];
+export const RYTHMES_REGLABLES = ['auto', 'normal', 'soutenu', 'rush', 'calme'];
 export const DEFAULTS = Object.freeze({
   tiktok: '',            // ton pseudo TikTok (sans @) : le live s'y connecte
   objectif: 20,          // objectif d'abonnés pendant CE live (affiché à l'écran, célébré quand il est atteint)
   objectifLikes: 500,    // objectif de likes : la barre se remplit, puis feu d'artifice (paliers suivants : +objectifLikes)
   appel: 'commentaire',  // texte d'appel : « commentaire » (« écris moi », le plus sûr vis-à-vis des règles TikTok) | « abonnement »
   palier: 0,             // une fois atteint, l'objectif monte de ce palier (0 = de la valeur de départ : 20 -> 40 -> 60)
-  rythme: 'auto',        // auto (accélère quand la file s'allonge) | normal | soutenu | rush
+  rythme: 'auto',        // auto (accélère quand la file s'allonge) | normal | soutenu | rush | calme (10,6 s par spectateur)
   port: 8787,
   silenceMinutes: 3,     // sans aucun message de TikTok pendant ce temps : reconnexion automatique
   ouvrirNavigateur: true,

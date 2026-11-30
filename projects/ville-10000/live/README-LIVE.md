@@ -164,7 +164,7 @@ Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit
 | `objectifLikes` | `500` | objectif de likes de la barre (puis +500 à chaque fois ; réglable en direct dans la régie) |
 | `objectif` | `20` | objectif d'abonnés pendant le live (🎯 dans le panneau de la file) |
 | `palier` | (absent) | de combien l'objectif d'abonnés monte une fois atteint ; absent = de sa valeur de départ |
-| `rythme` | `"auto"` | `auto` (normal 4 s par spectateur, soutenu 3,15 s dès 4 en attente, rush 2,45 s dès 11), `normal`, `soutenu` ou `rush` |
+| `rythme` | `"auto"` | `auto` (normal 4 s par spectateur, soutenu 3,15 s dès 4 en attente, rush 2,45 s dès 11), `normal`, `soutenu`, `rush`, ou `calme` (10,6 s : live plus posé) |
 | `port` | `8787` | à changer seulement si le lanceur dit qu'il est occupé |
 | `silenceMinutes` | `3` | sans aucun message de TikTok pendant ce temps : reconnexion automatique |
 | `ouvrirNavigateur` | `true` | ouvre la régie et la fenêtre de capture au démarrage |

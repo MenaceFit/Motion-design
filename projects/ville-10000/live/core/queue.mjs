@@ -11,6 +11,7 @@ export const RYTHMES = {
   normal: {approche: 0.25, peinture: 2.0, pose: 1.3, effacement: 0.45},   // 4,0 s par spectateur
   soutenu: {approche: 0.2, peinture: 1.6, pose: 1.0, effacement: 0.35},   // 3,15 s
   rush: {approche: 0.15, peinture: 1.2, pose: 0.8, effacement: 0.3},      // 2,45 s
+  calme: {approche: 1.0, peinture: 5.0, pose: 3.0, effacement: 1.6},      // 10,6 s : live plus posé (ancien rythme), ville 3D
   eclair: {approche: 0.005, peinture: 0.01, pose: 0.005, effacement: 0.005}, // tests d'endurance uniquement
   test: {approche: 0.05, peinture: 0.1, pose: 0.05, effacement: 0.05},
   lent: {approche: 6, peinture: 30, pose: 16, effacement: 12},   // revues visuelles (captures lentes en rendu logiciel)

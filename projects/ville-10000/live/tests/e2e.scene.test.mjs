@@ -280,7 +280,7 @@ test('fenêtre de capture du lanceur : vraie fenêtre Chrome sans barre d’adre
 });
 
 test('ville 3D : portrait peint en étapes (croquis, encre, couleurs) puis accroché sur la corde ; effacé par la panique : jamais accroché', {timeout: 240000}, async () => {
-  const srv = await startServer(['--rythme', 'normal']);
+  const srv = await startServer(['--rythme', 'calme']);   // 5 s de peinture : la scène 3D (lente à interroger) voit chaque étape
   const {page, errors, live} = await openScene(srv, '?qualite=haute&demo=0&decor=ville');
   const regie = await wsClient(srv.url);
   try {
