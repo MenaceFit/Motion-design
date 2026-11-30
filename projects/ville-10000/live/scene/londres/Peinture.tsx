@@ -18,7 +18,7 @@ const COUCHES = [
   {n: 1150, l: [0.022, 0.042], w: [0.012, 0.017], rangs: 26},
   {n: 1400, l: [0.012, 0.024], w: [0.007, 0.010], rangs: 36},
 ];
-export const PARTS = [0.06, 0.11, 0.14, 0.14, 0.10, 0.45];   // part du temps de chaque couche (gros -> fin), puis le glacis
+export const PARTS = [0.09, 0.12, 0.13, 0.13, 0.10, 0.43];   // part du temps de chaque couche (gros -> fin), puis le glacis
 const GLACIS = 1 - PARTS[PARTS.length - 1];                    // début du glacis (la photo apparaît sous le pinceau)
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
