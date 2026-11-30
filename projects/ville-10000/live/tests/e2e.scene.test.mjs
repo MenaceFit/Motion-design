@@ -402,6 +402,9 @@ test('Londres : engagement — vote du chat à l’écran, partage (avions + ban
     assert.match(await page.getByTestId('partage').innerText(), /MERCI E2E_402 POUR LE PARTAGE/);
     await waitFor(async () => (await page.getByTestId('abonne').count()) > 0 && (await page.getByTestId('pile').innerText()).includes('e2e_403'), {timeout: 8000, what: 'merci abonné + file à gauche'});
     assert.match(await page.getByTestId('partages').innerText(), /1/);
+    // petite foule de Londoniens : un commentaire fait venir un spectateur (bulle emoji ou « moi ! », jamais le texte ni le pseudo)
+    await waitFor(async () => (await page.getByTestId('spectateur').count()) >= 1, {timeout: 8000, what: 'spectateur dans la foule'});
+    assert.doesNotMatch(await page.getByTestId('foule').innerText(), /e2e_/i);
     regie.send({cmd: 'vote'});
     await waitFor(() => page.getByTestId('vote').isVisible(), {timeout: 8000, what: 'panneau de vote'});
     const [a] = (await live()).vote.options.map((o) => o.mot);
@@ -442,6 +445,9 @@ test('refonte : gentleman qui marche (pas posés), scènes qui changent à chaqu
   try {
     assert.equal((await live()).scene, 'nuit');
     await waitFor(async () => (await live()).sounds.ok >= 22, {timeout: 20000, what: 'SFX de l’atelier + musique'});
+    // fluidité : le décor garde une poignée d'animations (groupées, ou calques composés par le GPU) — il en avait ~330
+    const nAnim = async () => page.evaluate(() => document.querySelector('[data-testid=decor-londres]').getAnimations({subtree: true}).length);
+    assert.ok(await nAnim() <= 60, `animations CSS du décor : ${await nAnim()}`);
     // il se déplace vers la toile en marchant : les pieds bougent
     await srv.frame(F.frame(F.chat(user(901, av.url('/ok/selfie.jpg')), 'moi')));
     await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture'});
@@ -453,6 +459,7 @@ test('refonte : gentleman qui marche (pas posés), scènes qui changent à chaqu
     assert.match(await page.getByTestId('rideau-titre').innerText(), /NOUVELLE SCÈNE[\s\S]*Tower Bridge/);
     await waitFor(async () => (await live()).scene === 'coucher' && (await live()).rideau === 0, {timeout: 10000, what: 'scène coucher de soleil'});
     assert.ok(await page.getByTestId('tower-bridge').count(), 'Tower Bridge dans le décor');
+    assert.ok(await nAnim() <= 60, `animations CSS du décor (coucher) : ${await nAnim()}`);
     assert.match(await page.getByTestId('likes').innerText(), /NOUVELLE SCÈNE\s*:\s*LA NEIGE/);
     await page.screenshot({path: `${SHOTS}/londres-coucher.jpg`, type: 'jpeg', quality: 80});
     assert.deepEqual(errors, []);

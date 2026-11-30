@@ -8,6 +8,7 @@ import {sound} from '../sound';
 import {Decor, SCENES, type SceneId} from './Decor';
 import {Rideau} from './Rideau';
 import {CarteRejoint, RubanAbonne} from './Carte';
+import {Foule} from './Foule';
 import {Peintre, pinceauMonde, TraineePinceau, pasPoses, type PeintreEtat} from './Peintre';
 import {Peinture, pinceauUV, posees, touches, tableaux, PAPIER} from './Peinture';
 import '@fontsource/caveat/700.css';
@@ -293,6 +294,7 @@ export const LondresApp: React.FC = () => {
         <div style={{fontSize: 46, lineHeight: 1.1}}>TON PORTRAIT<br />ICI ?</div>
         <div style={{fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 30, marginTop: 18, color: '#c8323a'}}>{state?.appel === 'abonnement' ? 'abonne-toi ou écris « moi »' : 'écris « moi » dans le chat'}</div>
       </div>}
+      <Foule fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       <svg width={1080} height={1920} style={{position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none'}}>
         <Peintre {...peintreProps} />
         <TraineePinceau couleur={couleur} t={t} />

@@ -141,6 +141,10 @@ de jeux. Le live de référence, lui, est en plein écran. Réglages à faire :
    pas d'autre musique en parallèle. La scène sort déjà un son propre (compresseur + limiteur : aucune saturation
    quand la voix, la musique et les bruitages se superposent).
 5. Ferme les programmes lourds (jeux, autres navigateurs) pendant le live.
+6. **Fluidité** : le décor est allégé (étoiles, nuages et neige dessinés dans des calques que la carte graphique
+   anime seule ; le reste animé par groupes) : 40 % de calcul en moins par image, mesuré avec
+   `node scripts/perf-scene.mjs` (PC modeste simulé : 19 -> 26 images/s). Dans LIVE Studio, garde
+   « accélération matérielle » activée si l'option existe.
 
 ## 2. Réglages : `live/reglages.json` et `live/cles.txt`
 Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit (Mac).

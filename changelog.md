@@ -367,3 +367,29 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Pinceau : il touche la peinture qui apparaît (écart médian 81 px -> 28 px) grâce à une trajectoire plus lente et à
   l'anticipation du mouvement ; bras plus long et penché pour atteindre toute la grande toile.
 - Option prioriteAbonne (0 par défaut, avertissement) : +N places dans la file pour un nouvel abonné.
+
+## 2026-11-30 (16) — Vidéos promo du live (4) + fluidité (tournage, promos, décor du live)
+- Références ref12 et ref13 (promos d'autres lives « on dessine ta photo de profil ») analysées : on garde les
+  PRINCIPES (hook d'apostrophe en 2 temps à 0,5 s, étapes numérotées, urgence, badge LIVE, karaoké, accéléré du
+  dessin, carte finale), pas leurs textes, personnages ni images.
+- `scripts/tournage-promo.mjs` : la vraie scène du live filmée en 1080×1920 (Chromium sans interface + flux d'images
+  du navigateur), scénario d'événements TikTok rejoués, visages dessinés. Leçons : sans `--window-size=1080,1920` le
+  flux sort en 800×600 (vu sur la première planche) ; la capture plafonne à ~26–31 i/s (le live, lui, tourne à 59).
+- Fluidité du tournage : interpolation à compensation de mouvement (`minterpolate`, mci) au lieu de doublons (22 %
+  d'images en double avant) ; le fondu (`framerate`) a été écarté après comparaison : il dédouble les textes.
+- Composition Remotion `PromoAtelier` (60 i/s) : caméra virtuelle bornée (clés, courbes douces/punch, zoom en log,
+  épaule, pulsation sur les temps, secousses d'impact), titres « slam » lettre à lettre en Playfair doré à relief,
+  karaoké Anton, étapes sur plaque bordée d'or, ruban, badge LIVE à ondes, champ de commentaire « moi », chrono,
+  affiche finale à ampoules, éclaboussures + étincelles, transitions coup de pinceau / rideau / flash.
+- `tools/musique_promo.py` : musique originale 128 BPM dans l'univers de l'atelier (coup d'orchestre à 0 s, groove,
+  montée, accord final) ; tempo mesuré 127,8 BPM.
+- `promo/fabriquer.py` : 4 montages (V1 « Psst, toi là ! », V2 « Ta photo de profil en tableau ?! », V3 « Devine le
+  dessin », V4 « Tes likes changent Londres »), rendu, finition −14 LUFS, QC.
+- Apprentissages : le calque doré (background-clip: text) ne couvre pas les accents au-dessus de la ligne -> le
+  déborder (padding) ; titres trop larges -> ajustement automatique mesuré (canvas) ; étapes illisibles sur le décor
+  chargé -> plaque sombre bordée d'or + voile en haut d'écran ; chemins des sons faux invisibles sur les images de
+  contrôle (l'audio n'y est pas chargé) -> vérification de l'existence de chaque son avant rendu.
+- Live, fluidité du décor : ~330 animations CSS sur des éléments SVG (étoiles, reflets, ampoules, flocons) forçaient
+  un recalcul de styles et une repeinte du décor à chaque image. Étoiles, nuages et neige passés en calques composés
+  par le GPU, le reste animé par groupes : 46 -> 27 ms par image (CPU ralenti ×4), 19 -> 26 i/s. Test garde-fou
+  (≤ 60 animations dans le décor) + test de la petite foule de spectateurs.

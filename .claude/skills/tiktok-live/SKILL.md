@@ -83,6 +83,18 @@ Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau te
   un seul modèle de bras (2 os + pinceau), et une trajectoire de pinceau continue (`chemin(r)`) le long de laquelle on
   ORDONNE les touches. Test e2e : déplacement du pinceau mesuré à chaque image (≤ 6 sauts > 60 px).
 
+## Fluidité du décor (leçon mesurée)
+- Ne jamais animer des centaines de petits éléments SVG un par un en CSS : chaque image, le navigateur recalcule leurs
+  styles et repeint TOUT le SVG. Mesure (CPU ralenti ×4) : 46 ms/image avec ~330 animations, 27 ms après correction.
+- Ce qui scintille ou glisse en continu (étoiles, nuages, neige) = calques HTML séparés animés en `opacity`/`transform`
+  (`will-change`) : composés par le GPU sans repeindre. Le reste = une animation par GROUPE d'éléments.
+- Garde-fou : le test « refonte » vérifie `getAnimations({subtree: true}).length <= 60` sur le décor.
+
+## Vidéos promo (`projects/ville-10000/promo/`)
+- Images réelles du live tournées par `scripts/tournage-promo.mjs` (Chromium sans interface, flux d'images du
+  navigateur, fenêtre `--window-size=1080,1920` sinon 800×600), interpolées à 30 i/s, puis montées dans Remotion
+  (`PromoAtelier`, 60 i/s) par `promo/fabriquer.py` : hook, karaoké, étapes, transitions, musique, SFX, voix, QC.
+
 ## Conformité TikTok (règles de monétisation des lives, extraits)
 « offrir des likes, abonnements ou cadeaux en échange d'engagement » sanctionné ; contenu « passif, répétitif, sans
 personne derrière » non monétisé ; vidéo en boucle présentée comme du direct exclue → appel par commentaire « moi »

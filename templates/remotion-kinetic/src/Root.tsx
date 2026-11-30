@@ -10,6 +10,7 @@ import {TeddyEpisodeFull} from './teddy/EpisodeFull';
 import {TeddyEpisode2} from './teddy/Episode2';
 import {ProfilePic, profilePicDefaults} from './teddy/ProfilePic';
 import {TeddyEpisode3} from './teddy/Episode3';
+import {PromoAtelier, promoDefaults} from './promo/PromoAtelier';
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -67,5 +68,8 @@ export const RemotionRoot: React.FC = () => (
       defaultProps={episodeDefaults} calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * 60)})} />
     <Composition id="TeddyEp03" component={TeddyEpisode3} width={1080} height={1920} fps={60} durationInFrames={3600}
       defaultProps={episodeDefaults} calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * 60)})} />
+    {/* Promos du live « Le peintre de Londres » : images du live + hook, textes, caméra, SFX, musique (projects/ville-10000/promo) */}
+    <Composition id="PromoAtelier" component={PromoAtelier} width={1080} height={1920} fps={60} durationInFrames={360}
+      defaultProps={promoDefaults} calculateMetadata={({props}) => ({durationInFrames: Math.round(props.duree * 60)})} />
   </>
 );

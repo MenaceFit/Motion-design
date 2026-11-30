@@ -35,3 +35,5 @@ Notes :
 6. **Musique de fond discrète sous la voix** (nappes tonales/drone visibles au spectrogramme),
    SFX brefs et discrets, voix dominante.
 | ref11 | Live portraits peints en direct (enregistrement d'écran) | [analyse](analyses/ref11/analyse.md) | touches de pinceau, signature, file à gauche |
+| ref12 | Promo d'un live dessin de profil (format « apostrophe + étapes ») | [analyse](analyses/ref12/analyse.md) | hook « toi » 0,5 s, étapes ①②③, urgence, badge LIVE |
+| ref13 | Promo narrative d'un live dessin de profil (karaoké) | [analyse](analyses/ref13/analyse.md) | sous-titres mot à mot, accéléré du dessin, carte de fin |

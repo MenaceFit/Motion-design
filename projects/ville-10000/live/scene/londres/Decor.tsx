@@ -22,20 +22,34 @@ const PAL = {
 // pseudo-aléatoire déterministe : le décor est identique à chaque ouverture
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
+// Fluidité : ce qui scintille ou glisse en continu (étoiles, nuages, neige) est dans des CALQUES à part, animés en opacité
+// ou en translation : le GPU les compose sans rien redessiner. Le reste du décor est groupé (une animation par groupe
+// au lieu d'une par élément) : ~40 animations au lieu de ~330, le navigateur ne recalcule presque plus de styles.
+const calque: React.CSSProperties = {position: 'absolute', left: 0, top: 0, overflow: 'visible'};
 const Etoiles: React.FC<{o?: number}> = ({o = 1}) => {
   const stars = useMemo(() => {const r = rng(42); return Array.from({length: 110}, () => ({x: r() * W, y: r() * 980, s: 0.8 + r() * 2.2, d: r() * 4}));}, []);
-  return <g opacity={o}>{stars.map((s, i) => <circle key={i} className="ldn-star" cx={s.x} cy={s.y} r={s.s} fill="#fff" style={{animationDelay: `${-s.d}s`, animationDuration: `${2.4 + (i % 5) * 0.7}s`}} />)}</g>;
+  return (
+    <div style={{...calque, width: W, height: 980, opacity: o}}>
+      {[0, 1, 2, 3, 4].map((g) => (
+        <svg key={g} className="ldn-star" width={W} height={980} viewBox={`0 0 ${W} 980`}
+          style={{...calque, willChange: 'opacity', animationDuration: `${2.4 + g * 0.7}s`, animationDelay: `${-g * 0.8}s`}}>
+          {stars.map((s, i) => (i % 5 === g ? <circle key={i} cx={s.x} cy={s.y} r={s.s} fill="#fff" /> : null))}
+        </svg>
+      ))}
+    </div>
+  );
 };
 
 const Nuage: React.FC<{y: number; s: number; dur: number; delay: number; o: number; c?: readonly string[]}> = ({y, s, dur, delay, o, c = ['#5a4a9a', '#6a58ad']}) => (
-  <g className="ldn-cloud" style={{animationDuration: `${dur}s`, animationDelay: `${-delay}s`}}>
-    <g transform={`translate(0 ${y}) scale(${s})`} opacity={o}>
+  <svg className="ldn-cloud" width={262 * s} height={100 * s} viewBox="0 -24 262 100"
+    style={{...calque, top: y - 24 * s, willChange: 'transform', animationDuration: `${dur}s`, animationDelay: `${-delay}s`}}>
+    <g opacity={o}>
       <ellipse cx={120} cy={40} rx={120} ry={34} fill={c[0]} />
       <ellipse cx={70} cy={28} rx={60} ry={34} fill={c[1]} />
       <ellipse cx={150} cy={18} rx={70} ry={40} fill={c[1]} />
       <ellipse cx={200} cy={38} rx={60} ry={26} fill={c[0]} />
     </g>
-  </g>
+  </svg>
 );
 
 /** Big Ben (Elizabeth Tower), cadran à l'heure réelle. */
@@ -54,9 +68,9 @@ const BigBen: React.FC<{now: Date}> = ({now}) => {
       {/* fût */}
       <rect x={70} y={520} width={180} height={700} fill="url(#ldn-stone)" />
       {Array.from({length: 9}, (_, i) => <line key={i} x1={70 + i * 22.5} y1={520} x2={70 + i * 22.5} y2={1220} stroke="#8a5a22" strokeWidth={i % 2 ? 1.5 : 3} opacity={0.55} />)}
-      {bands.map((y, i) => <g key={y}>
-        <rect x={66} y={y} width={188} height={7} fill="#f2c14e" opacity={0.75} />
-        {[96, 151, 206].map((x, j) => <rect key={x} className="ldn-win" x={x} y={y + 18} width={16} height={30} rx={8} fill="#ffd77a" opacity={0.9} style={{animationDelay: `${-(i * 3 + j) * 1.7}s`}} />)}
+      {bands.map((y) => <rect key={y} x={66} y={y} width={188} height={7} fill="#f2c14e" opacity={0.75} />)}
+      {[0, 1, 2, 3].map((g) => <g key={`w${g}`} className="ldn-win" style={{animationDelay: `${-g * 2.3}s`}}>
+        {bands.flatMap((y, i) => [96, 151, 206].map((x, j) => ((i * 3 + j) % 4 === g ? <rect key={`${x}-${y}`} x={x} y={y + 18} width={16} height={30} rx={8} fill="#ffd77a" opacity={0.9} /> : null)))}
       </g>)}
       {/* étage de l'horloge */}
       <rect x={50} y={330} width={220} height={192} fill="url(#ldn-stone)" stroke="#f2c14e" strokeWidth={4} />
@@ -91,10 +105,12 @@ const Parlement: React.FC = () => {
     <g>
       <rect x={230} y={1040} width={640} height={150} fill="#b9823a" />
       <rect x={230} y={1032} width={640} height={10} fill="#f2c14e" opacity={0.6} />
-      {bays.map((x, i) => <g key={x}>
-        <polygon points={`${x - 8},1032 ${x},${1006 - (i % 4 === 0 ? 26 : 0)} ${x + 8},1032`} fill="#d39a3f" />
-        <rect className="ldn-win" x={x - 6} y={1060} width={12} height={22} rx={6} fill="#ffd77a" opacity={0.85} style={{animationDelay: `${-i * 2.3}s`}} />
-        <rect className="ldn-win" x={x - 6} y={1100} width={12} height={22} rx={6} fill="#ffd77a" opacity={0.7} style={{animationDelay: `${-i * 3.1}s`}} />
+      {bays.map((x, i) => <polygon key={x} points={`${x - 8},1032 ${x},${1006 - (i % 4 === 0 ? 26 : 0)} ${x + 8},1032`} fill="#d39a3f" />)}
+      {[0, 1, 2, 3].map((g) => <g key={`w${g}`} className="ldn-win" style={{animationDelay: `${-g * 2.6}s`}}>
+        {bays.map((x, i) => (i % 4 === g ? <React.Fragment key={x}>
+          <rect x={x - 6} y={1060} width={12} height={22} rx={6} fill="#ffd77a" opacity={0.85} />
+          <rect x={x - 6} y={1100} width={12} height={22} rx={6} fill="#ffd77a" opacity={0.7} />
+        </React.Fragment> : null))}
       </g>)}
       <rect x={660} y={940} width={70} height={250} fill="#c58f45" />
       <polygon points="660,940 695,880 730,940" fill="#2f3a55" stroke="#f2c14e" strokeWidth={2} />
@@ -169,7 +185,9 @@ const Tamise: React.FC<{reflets: readonly string[]}> = ({reflets}) => {
   return (
     <g>
       <rect x={0} y={1186} width={W} height={120} fill="url(#ldn-water)" />
-      {lines.map((l, i) => <rect key={i} className="ldn-shim" x={l.x} y={l.y} width={l.w} height={3} rx={1.5} fill={reflets[l.c]} style={{animationDelay: `${-l.d}s`}} />)}
+      {[0, 1, 2, 3].map((g) => <g key={g} className="ldn-shim" style={{animationDelay: `${-g * 0.9}s`}}>
+        {lines.map((l, i) => (i % 4 === g ? <rect key={i} x={l.x} y={l.y} width={l.w} height={3} rx={1.5} fill={reflets[l.c]} /> : null))}
+      </g>)}
       <g className="ldn-boat"><g transform="translate(0 1252)">
         <path d="M0 18 H130 L112 36 H16 Z" fill="#2b2a44" /><rect x={30} y={2} width={64} height={16} rx={4} fill="#3d3a5c" />
         {[36, 54, 72].map((x) => <rect key={x} x={x} y={6} width={12} height={8} rx={2} fill="#ffd77a" />)}
@@ -192,7 +210,9 @@ const Terrasse: React.FC<{ampoules: readonly string[]; neige?: boolean}> = ({amp
       <rect x={0} y={1340} width={W} height={10} fill="#a8839c" />
       {neige && <path d={`M0 1290 ${Array.from({length: 28}, (_, i) => `Q${i * 40 + 20} ${1272 + (i % 3) * 3} ${i * 40 + 40} 1290`).join(' ')} L${W} 1298 L0 1298 Z`} fill="#f4f8ff" />}
       <path d={`M0 ${sag(0)} ${bulbs.map((x) => `L${x} ${sag(x)}`).join(' ')} L${W} ${sag(W)}`} stroke="#1c1830" strokeWidth={3} fill="none" />
-      {bulbs.map((x, i) => <circle key={x} className="ldn-bulb" cx={x} cy={sag(x) + 9} r={8} fill={ampoules[i % 4]} style={{animationDelay: `${-i * 0.37}s`}} />)}
+      {[0, 1, 2, 3].map((g) => <g key={g} className="ldn-bulb" style={{animationDelay: `${-g * 0.6}s`}}>
+        {bulbs.map((x, i) => (i % 4 === g ? <circle key={x} cx={x} cy={sag(x) + 9} r={8} fill={ampoules[i % 4]} /> : null))}
+      </g>)}
     </g>
   );
 };
@@ -239,9 +259,18 @@ const Soleil: React.FC = () => (
 );
 /** neige qui tombe (CSS) + sapin de Noël illuminé */
 const Neige: React.FC = () => {
-  const f = useMemo(() => {const r = rng(99); return Array.from({length: 120}, () => ({x: r() * W, s: 1.5 + r() * 4, d: 6 + r() * 10, l: r() * 16, o: 0.5 + r() * 0.5}));}, []);
-  return <g data-testid="neige">{f.map((p, i) => <circle key={i} className="ldn-snow" cx={p.x} cy={-20} r={p.s} fill="#fff" opacity={p.o}
-    style={{animationDuration: `${p.d}s`, animationDelay: `${-p.l}s`}} />)}</g>;
+  const f = useMemo(() => {const r = rng(99); return Array.from({length: 120}, () => ({x: r() * W, y: r() * 1960, s: 1.5 + r() * 4, o: 0.5 + r() * 0.5}));}, []);
+  // calque k : flocons d'autant plus gros qu'ils tombent vite (parallaxe)
+  return (
+    <div data-testid="neige" style={{...calque, width: W, height: H, overflow: 'hidden', pointerEvents: 'none'}}>
+      {[0, 1, 2, 3].map((k) => (
+        <svg key={k} className="ldn-snow" width={W} height={3920} viewBox={`0 0 ${W} 3920`}
+          style={{...calque, top: -1960, willChange: 'transform', animationDuration: `${16 - k * 3}s`, animationDelay: `${-k * 2.7}s`}}>
+          {f.map((p, i) => (i % 4 === k ? [0, 1960].map((dy) => <circle key={`${i}-${dy}`} cx={p.x} cy={p.y + dy} r={p.s * (0.75 + k * 0.17)} fill="#fff" opacity={p.o} />) : null))}
+        </svg>
+      ))}
+    </div>
+  );
 };
 const Sapin: React.FC = () => {
   const lights = Array.from({length: 22}, (_, i) => ({x: 1012 + Math.sin(i * 1.7) * (14 + i * 3.2), y: 980 + i * 13}));
@@ -250,7 +279,9 @@ const Sapin: React.FC = () => {
       <rect x={1004} y={1248} width={22} height={40} fill="#5b3a22" />
       {[[980, 1250, 1048, 1250, 1014, 1110], [986, 1150, 1042, 1150, 1014, 1040], [992, 1070, 1036, 1070, 1014, 970]].map((p, i) =>
         <polygon key={i} points={`${p[0] - 30},${p[1]} ${p[2] + 30},${p[3]} ${p[4]},${p[5]}`} fill={['#1f6b46', '#237a50', '#2a8a5a'][i]} />)}
-      {lights.map((l, i) => <circle key={i} className="ldn-bulb" cx={l.x} cy={l.y} r={5} fill={['#ff4b4b', '#ffd34d', '#ffffff', '#3fb4ff'][i % 4]} style={{animationDelay: `${-i * 0.3}s`}} />)}
+      {[0, 1, 2, 3].map((g) => <g key={g} className="ldn-bulb" style={{animationDelay: `${-g * 0.6}s`}}>
+        {lights.map((l, i) => (i % 4 === g ? <circle key={i} cx={l.x} cy={l.y} r={5} fill={['#ff4b4b', '#ffd34d', '#ffffff', '#3fb4ff'][i % 4]} /> : null))}
+      </g>)}
       <polygon className="ldn-glow" points="1014,946 1020,962 1036,962 1023,972 1028,988 1014,978 1000,988 1005,972 992,962 1008,962" fill="#ffe27a" />
     </g>
   );
@@ -262,10 +293,14 @@ const Brume: React.FC = () => (
   </g>
 );
 
-export const Decor: React.FC<{now: Date; scene?: SceneId}> = ({now, scene = 'nuit'}) => {
+// Décor : tout bouge en CSS (nuages, eau, étoiles, voitures…) ; React ne le recalcule que si l'heure (1 fois/s) ou la scène change.
+// (sinon des centaines d'éléments SVG seraient comparés à chaque image : c'est le poste le plus lourd de la scène)
+export const Decor = React.memo(DecorBrut, (a, b) => a.scene === b.scene && a.now.getTime() === b.now.getTime());
+function DecorBrut({now, scene = 'nuit'}: {now: Date; scene?: SceneId}) {
   const P = PAL[scene];
   return (
-  <svg className="ldn" width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{position: 'absolute', inset: 0}} data-testid="decor-londres">
+  <div className="ldn" data-testid="decor-londres" style={{position: 'absolute', left: 0, top: 0, width: W, height: H, overflow: 'hidden'}}>
+  <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={calque}>
     <defs>
       <linearGradient id="ldn-sky" x1="0" y1="0" x2="0" y2="1">
         {P.ciel.map((c, i) => <stop key={i} offset={P.stops[i]} stopColor={c} />)}
@@ -281,16 +316,20 @@ export const Decor: React.FC<{now: Date; scene?: SceneId}> = ({now, scene = 'nui
       <linearGradient id="ldn-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={P.sol[0]} /><stop offset="1" stopColor={P.sol[1]} /></linearGradient>
     </defs>
     <rect width={W} height={H} fill="url(#ldn-sky)" />
-    <Etoiles o={P.etoiles} />
+  </svg>
+  <Etoiles o={P.etoiles} />
+  <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={calque}>
     {scene !== 'coucher' && <>
       <g className="ldn-shoot"><line x1={900} y1={120} x2={960} y2={90} stroke="#fff" strokeWidth={3} strokeLinecap="round" /></g>
       <circle cx={930} cy={150} r={120} fill="url(#ldn-moon)" />
       <circle cx={930} cy={150} r={46} fill="#fff3cf" /><circle cx={950} cy={136} r={44} fill={P.ciel[0]} opacity={0.92} />
     </>}
     {scene === 'coucher' && <Soleil />}
-    <Nuage y={180} s={1.2} dur={160} delay={20} o={0.55} c={P.nuage} />
-    <Nuage y={520} s={0.9} dur={190} delay={110} o={0.45} c={P.nuage} />
-    <Nuage y={760} s={1.5} dur={220} delay={60} o={0.35} c={P.nuage} />
+  </svg>
+  <Nuage y={180} s={1.2} dur={160} delay={20} o={0.55} c={P.nuage} />
+  <Nuage y={520} s={0.9} dur={190} delay={110} o={0.45} c={P.nuage} />
+  <Nuage y={760} s={1.5} dur={220} delay={60} o={0.35} c={P.nuage} />
+  <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={calque}>
     {scene !== 'neige' && <Oiseaux />}
     {/* ville lointaine */}
     <path d="M0 1010 L40 1010 L40 960 L90 960 L90 990 L150 990 L150 930 L190 930 L190 1000 L260 1000 L260 950 L330 950 L330 985 L420 985 L420 940 L470 940 L470 995 L560 995 L560 955 L640 955 L640 1000 L760 1000 L760 945 L830 945 L830 990 L1080 990 L1080 1190 L0 1190 Z" fill={P.ville} />
@@ -308,7 +347,8 @@ export const Decor: React.FC<{now: Date; scene?: SceneId}> = ({now, scene = 'nui
     {scene === 'nuit' && <Brume />}
     {scene === 'neige' && <Sapin />}
     <Terrasse ampoules={P.ampoules} neige={scene === 'neige'} />
-    {scene === 'neige' && <Neige />}
   </svg>
+  {scene === 'neige' && <Neige />}
+  </div>
   );
-};
+}
