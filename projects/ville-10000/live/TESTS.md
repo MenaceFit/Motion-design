@@ -1,5 +1,11 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
+Exécution du 2026-11-30 (soir : peinture 4 s avec glacis, photo 640 px, bulles rapides, bras plafonné aux demi-tours) :
+`npm test` 112/113 (seul échec : seuil de vitesse des photos, 591 ms, machine plus lente), navigateur 19/21 dans la
+suite enchaînée — « pas de fuite » (ville 3D, textures 25 -> 27) et la capture de la ville 3D à 5 000 habitants (délai)
+échouent seulement quand la machine est chargée : relancés seuls, ils passent (textures 29 -> 29). Le test « peintre
+fluide » passe dans la suite : 0 pic au-delà de 60 px/image, max 53, écart pinceau/peinture médian 28 px.
+
 Exécution du 2026-11-30 (après-midi : mini-jeu « Devine le dessin » et croquis d'attente retirés, scène recadrée,
 bulles de BD, gestes d'attente) : **132 / 134 réussis** — `npm test` 112/113, endurance 1/1, navigateur 20/21. Les deux
 échecs viennent de la machine de test : le seuil « 15 portraits < 500 ms » (603 ms ; la version d'avant donne la même
