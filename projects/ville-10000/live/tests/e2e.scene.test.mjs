@@ -370,8 +370,8 @@ test('Londres : la voix du peintre parle à chaque action (bulle = réplique, bo
     // bulle de BD : le texte s'écrit au rythme de la voix puis est complet ; la queue pointe sur la bouche du gentleman
     await waitFor(async () => (await page.getByTestId('bulle').innerText()).trim() === texte, {timeout: 6000, what: 'bulle = réplique complète'});
     const pointe = (await page.getByTestId('bulle-queue').getAttribute('data-pointe')).split(',').map(Number);
-    const bouche = (await live()).peintre.bouche;
-    assert.ok(Math.hypot(pointe[0] - bouche[0], pointe[1] - bouche[1]) < 45, `queue -> bouche : ${pointe} / ${bouche}`);
+    const lvres = (await live()).peintre.bouche;
+    assert.ok(Math.hypot(pointe[0] - lvres[0], pointe[1] - lvres[1]) < 45, `queue -> bouche : ${pointe} / ${lvres}`);
     let bouche = 0;
     for (let i = 0; i < 20 && !bouche; i++) {if ((await live()).peintre.parle > 0.1) bouche++; await sleep(80);}
     assert.ok(bouche, 'la bouche bouge pendant qu’il parle');

@@ -6,7 +6,7 @@ compensation de mouvement (ffmpeg minterpolate, mci) — pas de doublons, donc p
 qu'un cœur et prend ~40 min pour 110 s en 1080×1920 : la liste est coupée en N morceaux traités en parallèle, puis
 recollés sans réencodage. Les instants restent ceux du tournage (à une image près aux raccords).
 
-Usage : python3 scripts/assembler-rush.py [--morceaux 4]
+Usage : python3 scripts/assembler-rush.py [--morceaux 4] [--liste out/promo/images.txt] [--sortie out/promo/rush.mp4]
 """
 import argparse, os, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
@@ -30,8 +30,10 @@ def lire(liste):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--morceaux', type=int, default=os.cpu_count() or 4)
+    p.add_argument('--liste', default=os.path.join(OUT, 'images.txt'))
+    p.add_argument('--sortie', default=os.path.join(OUT, 'rush.mp4'))
     a = p.parse_args()
-    images, durees = lire(os.path.join(OUT, 'images.txt'))
+    images, durees = lire(a.liste)
     total = sum(durees)
     n = max(1, a.morceaux)
     # coupe aux images les plus proches de total*k/n ; chaque morceau commence par l'image de raccord (continuité)
@@ -59,7 +61,7 @@ def main():
         cat = os.path.join(tmp, 'cat.txt')
         with open(cat, 'w') as f:
             f.writelines(f"file '{m}'\n" for m in parts)
-        sortie = os.path.join(OUT, 'rush.mp4')
+        sortie = a.sortie
         tmp_sortie = sortie + '.tmp.mp4'
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', cat, '-c', 'copy', '-movflags', '+faststart', tmp_sortie], check=True)
         os.replace(tmp_sortie, sortie)
