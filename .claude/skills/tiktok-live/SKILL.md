@@ -54,19 +54,22 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 | `Feux.tsx` | particules canvas 2D additives, pas de temps réel (indépendant des img/s), boucle active seulement pendant un tir |
 Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau testée (toujours sur la toile).
 
-## Mini-jeu « Devine le dessin » (`core/devine.mjs` + `scene/londres/Devine.tsx`, `dessins.ts`)
-- Machine pure (horloge injectée) : `start()`, `propose(pseudo, texte)` -> gagne/proche, `tick()` -> perdu/termine,
-  `masque()` (lettres à 45/65/82 %), `top()`. Mots côté serveur seulement ; la scène ne connaît que l'id du dessin.
-- Serveur : `queue.hold` met la file en attente pendant une manche ; modes `jeu` portraits/alterne/devine ;
-  la réponse ne part qu'aux connexions de régie (`sante.reponse`). Tests : `devine.test.mjs`, intégration, e2e.
-- Dessins : traits 100×100 (`l p c a r e q k`), tracés avec stroke-dashoffset, crayon = `pointe(d, k)`.
+## Entre deux portraits, bulles, cadrage (30/11)
+- Mini-jeu « Devine le dessin » et croquis d'attente RETIRÉS à la demande de l'utilisateur (git : avant le 30/11 si
+  besoin de les retrouver). File vide = toile prête + gestes d'attente du gentleman (`geste(t)` dans Peintre.tsx :
+  cent pas, salue, montre la toile, coup de chapeau, moustache ; un geste / 6 s, transitions par les ressorts).
+- `BulleBD` (Panneaux.tsx) : toute parole dans une bulle posée dans `ZONE.parole` (bande libre au-dessus de la toile),
+  queue jusqu'à la bouche (`teteMonde()` = même transformation que le dessin de la tête), texte écrit au rythme de la
+  voix (`voix.duree`). Test e2e : texte complet = réplique, pointe de la queue à < 45 px de la bouche.
+- Cadrage : `<div data-testid="scene">` en `scale(0.9)` depuis (540, 196) : coordonnées internes inchangées (pinceau,
+  cibles, bulle) ; zones TikTok visibles avec `?zones` ; `scripts/cadrage.mjs` = captures avec zones.
 - Tableau peint (`Peinture.tsx`) : 5 couches de touches, `posees(1)` = toutes (piège : somme des parts ≠ 1 en flottant).
 
 ## Jeu séparé « La Tour des 10 000 » (`--scene tour`)
 - `core/tour.mjs` (pur, testé) : `ajouter({pseudo, id, type: chat|abonne|bonus})` (une brique par personne et par live ;
   abonnement -> dorée), `like(n)` (étage bonus tous les `palierLikes`), repères, `save()` atomique (`data/tour.json` ;
   répétition `out/live-sim/tour.json`, test `--tour-fichier`), garde-fou : simulation/test jamais sur data/tour.json.
-- Serveur : `SCENE` ; en mode tour, handlers follow/chatCommand/like redirigés vers la tour, portrait/devine/vote coupés ;
+- Serveur : `SCENE` ; en mode tour, handlers follow/chatCommand/like redirigés vers la tour, portrait/vote coupés ;
   la page `/` reçoit `window.__SCENE` (le lien LIVE Studio ne change pas). Scène : `scene/tour/TourApp.tsx`.
 - Lanceur : menu 6/7/8 ou `LANCER-LA-TOUR` (`--scene tour`, menu 1–5).
 

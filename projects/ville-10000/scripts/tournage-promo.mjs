@@ -23,7 +23,7 @@ await new Promise((r) => av.listen(0, '127.0.0.1', r));
 const face = (i) => `http://127.0.0.1:${av.address().port}/face/${i}.png`;
 const u = (i, nom) => F.tiktokUser({id: 7000 + i, nickname: nom, displayId: `p${i}`, avatar: face(i)});
 
-const srv = await startServer(['--rythme', 'normal', '--devine-secondes', '24', '--devine-pause', '5']);
+const srv = await startServer(['--rythme', 'normal']);
 const regie = await wsClient(srv.url);
 // la fenêtre doit faire la taille de la scène, sinon le flux d'images reste en 800×600
 const b = await chromium.launch({args: ['--window-size=1080,1920', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars']});
@@ -75,21 +75,10 @@ marque('rideau');
 await waitFor(async () => (await live()).scene === 'coucher' && (await live()).rideau === 0, {timeout: 12000, what: 'coucher'});
 marque('coucher');
 await sleep(9000);
-// le mini-jeu, une fois la file vide
-regie.send({cmd: 'stopManche'});
+// file vide : la toile attend, le gentleman fait ses gestes (salue, montre la toile, chapeau…) et parle en bulle
 await waitFor(async () => (await live()).queue === 0 && (await live()).phase !== 'peinture', {timeout: 90000, what: 'file vide'});
-regie.send({cmd: 'manche'});
-await waitFor(async () => (await live()).devine?.etat === 'jeu', {timeout: 30000, what: 'manche'});
-marque('devine');
-await sleep(9000);
-const {MOTS} = await import('../live/core/devine.mjs');
-const d = (await live()).devine.d, mot = MOTS.find((m) => m.d === d).mot;
-await frame(F.chat(u(11, 'Zoé'), 'un chapeau ?'));
-await sleep(1500);
-await frame(F.chat(u(12, 'Eli'), mot.toLowerCase()));
-await waitFor(async () => (await live()).devine?.etat === 'gagne', {timeout: 8000, what: 'gagné'});
-marque('devine_gagne');
-await sleep(5000);
+marque('attente');
+await sleep(14000);
 // neige
 await frame(F.like(u(9, 'fan'), 70));
 await waitFor(async () => (await live()).scene === 'neige' && (await live()).rideau === 0, {timeout: 15000, what: 'neige'});
@@ -115,6 +104,6 @@ const duree = images.at(-1).t - T0;
 console.log(`  ${images.length} images en ${duree.toFixed(1)} s = ${(images.length / duree).toFixed(1)} images/s rendues`);
 // les moments sont mesurés depuis t0 (horloge du script) ; on les recale sur le début du flux d'images
 for (const k of Object.keys(moments)) moments[k] = Math.round((moments[k] - (T0 * 1000 - t0) / 1000) * 10) / 10;
-fs.writeFileSync(path.join(OUT, 'rush.json'), JSON.stringify({moments, mot}, null, 2));
+fs.writeFileSync(path.join(OUT, 'rush.json'), JSON.stringify({moments}, null, 2));
 regie.close(); await b.close(); await srv.stop(); av.close();
 console.log(`✓ ${path.relative(ROOT, path.join(OUT, 'rush.mp4'))}`);

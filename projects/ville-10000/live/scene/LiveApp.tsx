@@ -30,15 +30,13 @@ export type Session = {abonnes: number; objectif: number; base: number; atteints
   likes?: number; likesObjectif?: number; likesBase?: number; likesAtteints?: number};
 export type LiveState = {mode: string; connected: boolean; paused: boolean; graffeur: string; total: number; goal: number; liveFollows: number;
   scene?: 'peintre' | 'tour'; tour?: TourSnap | null;
-  session?: Session; voix?: boolean; jeu?: 'portraits' | 'alterne' | 'devine';
-  devine?: {manche: {id: number; d: string; masque: string; etat: 'jeu' | 'gagne' | 'perdu'; dureeS: number; resteS: number; ecouleS: number; mot: string | null;
-    gagnant: {pseudo: string; points: number; s: number} | null} | null; top: {pseudo: string; points: number}[]; manches: number}; partages?: number; ambiance?: {mot: string; couleur: string} | null;
+  session?: Session; voix?: boolean; partages?: number; prioriteAbonne?: number; ambiance?: {mot: string; couleur: string} | null;
   vote?: {options: {mot: string; couleur: string}[]; compte: Record<string, number>; resteS: number; dureeS: number} | null; album?: {total: number; items: {n: number; pseudo: string; src: string}[]}; appel?: 'commentaire' | 'abonnement'; queueTotal?: number; queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
 export type Brique = {n: number; pseudo: string; type: 'chat' | 'abonne' | 'bonus'; c: number; live: number};
 export type TourSnap = {total: number; hauteur: number; haut: Brique[]; repere: {m: number; nom: string; icone: string} | null; prochain: {m: number; nom: string; icone: string} | null;
   briquesAvantProchain: number; likes: number; palierLikes: number; posesCeLive: number; abonnesCeLive: number; lives: number; batisseurs: number};
 export type Paint = {item: Item; timings: Timings; rythme: string; t0: number; frozenEl: number | null}; // frozenEl : temps écoulé figé (pause)
-export type Fx = {kind: 'likes' | 'gift' | 'toast' | 'objectif' | 'likes-objectif' | 'comment' | 'album-show' | 'dire' | 'share' | 'abonne' | 'vote' | 'vote-fin' | 'record' | 'place' | 'devine' | 'devine-gagne' | 'devine-perdu' | 'devine-proche' | 'devine-stop' | 'tour-bloc' | 'tour-dore'; mot?: string; points?: number; bloc?: Brique; hauteur?: number; repere?: {m: number; nom: string; icone: string} | null; categorie?: string; rang?: number; attenteS?: number; n?: number; total?: number; gagnant?: {mot: string; couleur: string} | null; at: number; count?: number; text?: string; pseudo?: string; atteint?: number; prochain?: number};
+export type Fx = {kind: 'likes' | 'gift' | 'toast' | 'objectif' | 'likes-objectif' | 'comment' | 'album-show' | 'dire' | 'share' | 'abonne' | 'vote' | 'vote-fin' | 'record' | 'place' | 'tour-bloc' | 'tour-dore'; mot?: string; points?: number; bloc?: Brique; hauteur?: number; repere?: {m: number; nom: string; icone: string} | null; categorie?: string; rang?: number; attenteS?: number; n?: number; total?: number; gagnant?: {mot: string; couleur: string} | null; at: number; count?: number; text?: string; pseudo?: string; atteint?: number; prochain?: number};
 export const PHASES = ['approche', 'peinture', 'pose', 'effacement'] as const;
 
 // ------------------------------------------------------------------ horloge
@@ -141,7 +139,7 @@ export function useLive() {
             if (changed) setP({...p, item: m.current.item, timings: m.current.timings, t0, frozenEl});
           }
         }
-        if (['likes', 'gift', 'toast', 'objectif', 'likes-objectif', 'comment', 'album-show', 'dire', 'share', 'abonne', 'vote', 'vote-fin', 'record', 'place', 'devine', 'devine-gagne', 'devine-perdu', 'devine-proche', 'devine-stop', 'tour-bloc', 'tour-dore'].includes(m.type)) {
+        if (['likes', 'gift', 'toast', 'objectif', 'likes-objectif', 'comment', 'album-show', 'dire', 'share', 'abonne', 'vote', 'vote-fin', 'record', 'place', 'tour-bloc', 'tour-dore'].includes(m.type)) {
           setFx((l) => [...l.filter((x) => nowFrame() - x.at < 200).slice(-40), {kind: m.type, at: nowFrame(), ...m}]);
           if (m.type === 'gift') sound.play('shimmer', 0.7);
           if (m.type === 'objectif') {sound.play('chime', 1); setTimeout(() => sound.play('shimmer', 0.9), 180); setTimeout(() => sound.play('boing', 0.7), 420);}

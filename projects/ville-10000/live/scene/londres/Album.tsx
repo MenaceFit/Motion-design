@@ -54,7 +54,7 @@ export const Reactions: React.FC<{items: Annonce[]}> = ({items}) => (
       const k = age / 3.2;
       const op = Math.min(1, age / 0.25) * Math.min(1, (1 - k) / 0.3);
       return (
-        <div key={i} data-testid={testid} style={{position: 'absolute', left: 36 + (j % 3) * 18, top: 1210 - k * 320, opacity: op, zIndex: 15,
+        <div key={i} data-testid={testid} style={{position: 'absolute', left: 70 + (j % 3) * 18, top: 1210 - k * 320, opacity: op, zIndex: 15,
           transform: `scale(${Math.min(1, 0.5 + age * 3)}) rotate(${Math.sin(age * 4 + i) * 4}deg)`, transformOrigin: 'left center',
           background: fond, borderRadius: 22, padding: '8px 18px', boxShadow: '0 6px 16px rgba(0,0,0,0.3)', border: `4px solid ${bord}`,
           fontFamily: 'system-ui, sans-serif', fontWeight: 800, fontSize: 26, color: encre, whiteSpace: 'nowrap'}}>
@@ -69,7 +69,7 @@ export const Reactions: React.FC<{items: Annonce[]}> = ({items}) => (
 export const PanneauVote: React.FC<{vote: {options: {mot: string; couleur: string}[]; compte: Record<string, number>; resteS: number; dureeS: number}; t: number}> = ({vote, t}) => {
   const tot = Math.max(1, vote.options.reduce((a, o) => a + (vote.compte[o.mot] ?? 0), 0));
   return (
-    <div data-testid="vote" style={{position: 'absolute', left: ZONE.file.x, top: ZONE.file.y, width: ZONE.file.w, height: ZONE.file.h, zIndex: 25, borderRadius: 26, boxSizing: 'border-box',
+    <div data-testid="vote" style={{position: 'absolute', left: ZONE.file.x, top: ZONE.file.y, width: ZONE.file.w, height: ZONE.abonne.y + ZONE.abonne.h - ZONE.file.y, zIndex: 25, borderRadius: 26, boxSizing: 'border-box',
       background: 'rgba(18,14,44,0.94)', border: '6px solid #ffc83d', padding: '16px 26px', color: '#fff', fontFamily: 'system-ui, sans-serif',
       boxShadow: `0 0 ${30 + 14 * Math.sin(t * 4)}px rgba(255,200,61,0.6)`}}>
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline'}}>

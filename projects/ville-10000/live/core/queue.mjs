@@ -130,7 +130,7 @@ export class LiveQueue {
       if (ph.phase === 'fini') this.finish();
       else return;
     }
-    // mini-jeu en cours (Devine le dessin) : la peinture en cours se termine, la suivante attend la fin de la manche
+    // file retenue (hold) : la peinture en cours se termine, la suivante attend
     if (this.hold) return;
     const head = this.waiting[0];
     if (!head) return;

@@ -373,7 +373,8 @@ def v4():
     return m
 
 
-VIDEOS = {'v1': v1, 'v2': v2, 'v3': v3, 'v4': v4}
+# V3 « Devine le dessin » : retirée le 30/11 (le mini-jeu n'existe plus dans le live : ne pas la publier).
+VIDEOS = {'v1': v1, 'v2': v2, 'v4': v4}
 
 
 def fabriquer(m, stills=None):

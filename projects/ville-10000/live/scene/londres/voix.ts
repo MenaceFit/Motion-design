@@ -54,6 +54,8 @@ export const voix = {
   /** texte en cours (bulle), sans les balises d'intonation */
   get texte(): string | null {return courant && performance.now() < courant.fin ? courant.r.texte : null;},
   get age() {return dernierePrise ? (performance.now() - dernierePrise) / 1000 : 0;},
+  /** durée totale de la réplique en cours (s) : la bulle s'écrit à ce rythme */
+  get duree() {return courant ? (courant.fin - dernierePrise) / 1000 : 0;},
   get parle() {return !!courant && performance.now() < courant.fin;},
   depuis() {return dernierePrise ? (performance.now() - dernierePrise) / 1000 : Infinity;},
   etat() {return {pret: charge, decodees: bufs.size, dites, derniere: derniereCategorie, texte: this.texte, actif: this.actif};},

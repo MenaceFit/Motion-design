@@ -1,6 +1,7 @@
 // Panneaux du live de Londres (DOM, au-dessus du décor) : enseigne suspendue, barre de likes, file d'attente avec les
 // médaillons, galerie de cadres dorés (le portrait fini s'y envole), plaque du nom, bulle du peintre, célébrations.
-// Zones TikTok : haut (0-210) et bas-gauche (chat, à partir de ~1270) restent décoratifs.
+// Zones TikTok : haut (0-210) et bas-gauche (chat, à partir de ~1270) restent décoratifs. Toute la scène (hors décor) est
+// en plus réduite à 0,9 sous l'enseigne (LondresApp) : rien ne tombe dans les bords que rognent les téléphones allongés.
 import {tableaux} from './Peinture';
 import React, {useRef} from 'react';
 import '@fontsource/playfair-display/700.css';
@@ -13,8 +14,9 @@ import type {Item, LiveState} from '../LiveApp';
 export const ZONE = {
   enseigne: {x: 190, y: 196, w: 810, h: 156},
   likes: {x: 215, y: 362, w: 760, h: 40},
-  file: {x: 190, y: 410, w: 810, h: 300},
-  abonne: {x: 190, y: 722, w: 810, h: 132},
+  file: {x: 190, y: 410, w: 810, h: 196},        // une seule rangée de photos
+  abonne: {x: 190, y: 616, w: 810, h: 100},
+  parole: {x: 300, y: 726, w: 700, h: 146},       // bande libre au-dessus de la toile : la bulle du gentleman s'y pose
   toile: {x: 500, y: 884, size: 450},
   nom: {h: 62},           // bande sous le tableau : le pseudo écrit à la main
   plaque: {x: 555, y: 1408, w: 340, h: 44},
@@ -93,7 +95,7 @@ export const PanneauFile: React.FC<{state: LiveState | null; courant: number | n
   const Z = ZONE.file;
   const q = (state?.queue ?? []).filter((w) => w.n !== courant);
   const total = Math.max(q.length, (state?.queueTotal ?? q.length) - (courant !== null && state?.queue?.some((w) => w.n === courant) ? 1 : 0));
-  const visibles = q.slice(0, total > 14 ? 13 : 14);
+  const visibles = q.slice(0, total > FILE_N ? FILE_N - 1 : FILE_N);
   const se = state?.session;
   const appel = state?.appel ?? 'commentaire';
   const D = FILE_D, G = FILE_G;
@@ -106,7 +108,7 @@ export const PanneauFile: React.FC<{state: LiveState | null; courant: number | n
         <span style={{flex: 1}} />
         <span style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 24, color: '#fff3cf'}}>🎨 {fmt(se?.peints ?? 0)} aujourd’hui</span>
       </div>
-      <div style={{position: 'absolute', left: FILE_X0, top: FILE_Y0, display: 'grid', gridTemplateColumns: `repeat(7, ${D}px)`, gap: `${FILE_RG}px ${G}px`}}>
+      <div style={{position: 'absolute', left: FILE_X0, top: FILE_Y0, display: 'grid', gridTemplateColumns: `repeat(${FILE_N}, ${D}px)`, gap: `${FILE_RG}px ${G}px`}}>
         {visibles.map((it, i) => (
           <div key={it.n} className="ldn-pop" data-testid="avatar" style={{position: 'relative', width: D, height: D}}>
             <div style={{width: D, height: D, borderRadius: '50%', border: '4px solid #f6ecd0', overflow: 'hidden', background: '#20214a', boxSizing: 'border-box', boxShadow: '0 4px 8px rgba(0,0,0,0.45)'}}>
@@ -117,9 +119,9 @@ export const PanneauFile: React.FC<{state: LiveState | null; courant: number | n
               lineHeight: '28px', textAlign: 'center', border: '2px solid #f6ecd0'}}>{i + 1}</div>
           </div>
         ))}
-        {total > 14 && <div style={{width: D, height: D, borderRadius: '50%', background: 'radial-gradient(#5a4316, #2c2108)', border: '4px solid #e2b13c', color: '#ffd56b', fontFamily: TITRE, fontWeight: 900,
-          fontSize: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box'}}>+{fmt(total - 13)}</div>}
-        {visibles.length === 0 && <div style={{gridColumn: '1 / 8', height: D, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700,
+        {total > FILE_N && <div style={{width: D, height: D, borderRadius: '50%', background: 'radial-gradient(#5a4316, #2c2108)', border: '4px solid #e2b13c', color: '#ffd56b', fontFamily: TITRE, fontWeight: 900,
+          fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box'}}>+{fmt(total - (FILE_N - 1))}</div>}
+        {visibles.length === 0 && <div style={{gridColumn: `1 / ${FILE_N + 1}`, height: D, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700,
           fontSize: 30, color: '#f6ecd0'}}>Personne en attente : c’est ton tour tout de suite ✨</div>}
       </div>
       {/* pied du panneau : appels à l'action en rotation */}
@@ -134,10 +136,10 @@ export const PanneauFile: React.FC<{state: LiveState | null; courant: number | n
   );
 };
 // géométrie de la grille de la file (la carte « rejoint la file » vole vers ces places)
-export const FILE_D = 88, FILE_G = (ZONE.file.w - 44 - 7 * FILE_D) / 6, FILE_RG = 22, FILE_X0 = 22, FILE_Y0 = 70;
+export const FILE_N = 8, FILE_D = 84, FILE_G = (ZONE.file.w - 44 - FILE_N * FILE_D) / (FILE_N - 1), FILE_RG = 22, FILE_X0 = 22, FILE_Y0 = 62;
 export const placeFile = (rang: number): [number, number] => {
-  const s = Math.min(Math.max(rang, 1) - 1, 13);
-  return [ZONE.file.x + FILE_X0 + (s % 7) * (FILE_D + FILE_G) + FILE_D / 2, ZONE.file.y + FILE_Y0 + Math.floor(s / 7) * (FILE_D + FILE_RG) + FILE_D / 2];
+  const s = Math.min(Math.max(rang, 1) - 1, FILE_N - 1);       // au-delà : la case « +N »
+  return [ZONE.file.x + FILE_X0 + s * (FILE_D + FILE_G) + FILE_D / 2, ZONE.file.y + FILE_Y0 + FILE_D / 2];
 };
 
 // ------------------------------------------------------------------ appel à l'abonnement (cadre à ampoules)
@@ -145,19 +147,18 @@ export const PanneauAbonne: React.FC<{t: number; abonnes: number; objectif: numb
   const Z = ZONE.abonne;
   const ampoules: [number, number][] = [];
   for (let x = 18; x < Z.w - 10; x += 46) {ampoules.push([x, 6]); ampoules.push([x, Z.h - 6]);}
-  for (let y = 40; y < Z.h - 30; y += 44) {ampoules.push([6, y]); ampoules.push([Z.w - 6, y]);}
+  for (let y = 38; y < Z.h - 26; y += 30) {ampoules.push([6, y]); ampoules.push([Z.w - 6, y]);}
   const COUL = ['#ffd34d', '#ff5b6e', '#7ee0ff', '#9dff8a', '#ff9bd2'];
   return (
     <div data-testid="appel-abonne" style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, zIndex: 5, borderRadius: 20, background: 'linear-gradient(#1a1446, #0e0b2c)',
       border: '5px solid #ff5b6e', boxShadow: 'inset 0 0 0 4px #e2b13c, 0 0 26px rgba(255,91,110,0.45), 0 12px 26px rgba(0,0,0,0.5)', textAlign: 'center', overflow: 'visible'}}>
       {ampoules.map(([x, y], i) => {const o = 0.45 + 0.55 * Math.max(0, Math.sin(t * 3 + i * 0.9)), c = COUL[i % COUL.length];
         return <div key={i} style={{position: 'absolute', left: x - 6, top: y - 6, width: 12, height: 12, borderRadius: 6, background: c, opacity: o, boxShadow: `0 0 ${10 * o}px ${c}`}} />;})}
-      <div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 46, color: '#ffd34d', lineHeight: 1.1, marginTop: 8, textShadow: '0 3px 0 #3a2400',
+      <div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 40, color: '#ffd34d', lineHeight: 1.1, marginTop: 7, textShadow: '0 3px 0 #3a2400',
         transform: `scale(${1 + 0.025 * Math.sin(t * 3.2)})`}}>⭐ ABONNE-TOI ⭐</div>
       {places > 0
-        ? <><div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 34, color: '#fff3cf', lineHeight: 1.05}}>= +{places} PLACE{places > 1 ? 'S' : ''} DANS LA FILE</div>
-            <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 22, color: '#ffd56b', lineHeight: 1.2}}>et ton portrait arrive plus vite 🎨</div></>
-        : <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 30, color: '#fff3cf', lineHeight: 1.15}}>pour ne rater aucun portrait de l’atelier 🎨</div>}
+        ? <div style={{fontFamily: TITRE, fontWeight: 900, fontSize: 28, color: '#fff3cf', lineHeight: 1.1}}>= +{places} PLACE{places > 1 ? 'S' : ''} DANS LA FILE <i style={{fontWeight: 700, color: '#ffd56b', fontSize: 22}}>· ton portrait arrive plus vite 🎨</i></div>
+        : <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 27, color: '#fff3cf', lineHeight: 1.1}}>pour ne rater aucun portrait de l’atelier 🎨</div>}
       <div data-testid="objectif" style={{position: 'absolute', right: 18, top: -18, background: '#0e0b2c', border: '3px solid #e2b13c', borderRadius: 16, padding: '2px 12px',
         fontFamily: TITRE, fontWeight: 900, fontSize: 20, color: '#9dff8a'}}>🎯 {fmt(abonnes)} / {fmt(objectif)} abonnés</div>
     </div>
@@ -230,11 +231,41 @@ export const Plaque: React.FC<{it: Item | null; phase: string | null; k: number;
   );
 };
 
-// ------------------------------------------------------------------ bulle du peintre
-export const Bulle: React.FC<{texte: string | null; x: number; y: number; age: number; maxW?: number; queue?: number}> = ({texte, x, y, age, maxW = 540, queue = 26}) => !texte ? null : (
-  <div data-testid="bulle" style={{position: 'absolute', left: x, bottom: 1920 - y, zIndex: 20, transform: `scale(${backOut(age * 4)})`, transformOrigin: `${queue + 12}px 100%`, background: '#fffdf6', color: '#1d1832',
-    fontFamily: FONT, fontSize: 26, padding: '10px 18px', borderRadius: 22, border: '3px solid #1d1832', boxShadow: '0 6px 0 rgba(4,6,22,0.4)', width: 'max-content', maxWidth: maxW, lineHeight: 1.2}}>
-    {texte}
-    <div style={{position: 'absolute', left: queue, bottom: -18, width: 0, height: 0, borderLeft: '12px solid transparent', borderRight: '12px solid transparent', borderTop: '18px solid #1d1832'}} />
-  </div>
-);
+// ------------------------------------------------------------------ bulle de BD du gentleman
+// Chaque parole (voix ou réplique écrite) s'affiche dans une bulle posée dans la bande libre au-dessus de la toile, avec
+// une queue qui va jusqu'à sa bouche (elle suit la tête : marche, saut, penché). Le texte s'écrit au rythme de la voix.
+export const BulleBD: React.FC<{texte: string | null; age: number; duree: number; bouche: [number, number]; chapeau: [number, number]}> = ({texte, age, duree, bouche, chapeau}) => {
+  if (!texte) return null;
+  const Z = ZONE.parole;
+  const fin = clamp((duree - age) / 0.25);                                     // sortie : fondu + petit envol
+  const pop = backOut(clamp(age / 0.28));
+  const lettres = [...texte];
+  // le texte s'écrit au rythme de la voix (fini à 80 % de la réplique), jamais plus lentement que 22 lettres/s
+  const vitesse = Math.max(22, lettres.length / Math.max(0.6, duree * 0.8));
+  const n = Math.min(lettres.length, Math.ceil(age * vitesse) + 1);
+  const left = Math.min(Math.max(Z.x, chapeau[0] + 92), Z.x + Z.w - 300);      // à droite du chapeau, dans la bande
+  const maxW = Z.x + Z.w - left;
+  const bas = Z.y + Z.h;                                                       // la bulle est posée sur le bas de la bande
+  // queue : du bas de la bulle vers la bouche (courbe), s'arrête un peu avant la moustache
+  const qx = left + 46, qy = bas - 4;
+  const dx = bouche[0] - qx, dy = bouche[1] - qy, d = Math.hypot(dx, dy) || 1;
+  const bx = qx + dx * (1 - 34 / d), by = qy + dy * (1 - 34 / d);
+  const ox = -dy / d * 16, oy = dx / d * 16;
+  const flotte = 3 * Math.sin(age * 2.6);
+  return (
+    <div data-testid="bulle" style={{position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 40, opacity: fin, transform: `translateY(${(1 - fin) * -14 + flotte}px)`}}>
+      <svg width={1080} height={1920} style={{position: 'absolute', inset: 0, overflow: 'visible'}}>
+        <path data-testid="bulle-queue" data-pointe={`${Math.round(bx)},${Math.round(by)}`} d={`M${qx - 20} ${qy} Q${(qx + bx) / 2 + ox} ${(qy + by) / 2 + oy} ${bx} ${by} Q${(qx + bx) / 2 + ox * 0.2} ${(qy + by) / 2 + oy * 0.2} ${qx + 22} ${qy} Z`}
+          fill="#fffdf6" stroke="#1d1832" strokeWidth={5} strokeLinejoin="round" opacity={clamp(pop * 1.4)} />
+      </svg>
+      <div style={{position: 'absolute', left, bottom: 1920 - bas, maxWidth: maxW, width: 'max-content', transform: `scale(${pop})`, transformOrigin: '46px 100%',
+        background: '#fffdf6', color: '#1d1832', fontFamily: FONT, fontSize: 30, lineHeight: 1.18, padding: '12px 22px 14px', borderRadius: 30,
+        border: '5px solid #1d1832', boxShadow: '0 7px 0 rgba(4,6,22,0.45)'}}>
+        {/* le texte complet réserve la place (pas de bulle qui grandit à chaque lettre), la partie pas encore dite est invisible */}
+        <span>{lettres.slice(0, n).join('')}</span><span style={{visibility: 'hidden'}}>{lettres.slice(n).join('')}</span>
+        {/* raccord blanc entre la bulle et la queue (cache le trait du bord) */}
+        <span style={{position: 'absolute', left: 24, bottom: -6, width: 46, height: 10, background: '#fffdf6'}} />
+      </div>
+    </div>
+  );
+};

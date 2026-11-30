@@ -19,6 +19,7 @@ export type PeintreProps = {
   regard?: [number, number] | null; // ce que regarde le gentleman (sinon : le pinceau ou les spectateurs)
   parle?: number;            // 0..1 : volume de la voix en ce moment (bouche synchronisée sur l'audio)
   hoche?: number;            // 0..1 : petit hochement de tête (un commentaire vient d'arriver)
+  public?: boolean;          // il parle au public : il regarde la caméra
 };
 
 const SOL_Y = 1700;                               // les pieds
@@ -78,18 +79,25 @@ function station({t, etat, k, cible}: PeintreProps) {
   if (etat === 'admire') return 300 - 105 * ease(k * 3);          // recule de quelques pas pour admirer
   if (etat === 'salut') return 235;
   if (etat === 'fete') return 250;
-  return [205, 265, 230, 290][Math.floor(t / 7) % 4];               // au repos, il fait les cent pas
+  const g = geste(t);
+  return g.n === 0 ? [205, 280, 230, 265][Math.floor(t / GESTE) % 4] : 250 + 12 * g.n;   // au repos : cent pas, puis un geste sur place
 }
+
+// Au repos (personne dans la file), un geste toutes les 6 s : il fait les cent pas, salue le public, montre la toile,
+// soulève son chapeau, lisse sa moustache. Les transitions passent par les ressorts : aucun geste ne « saute ».
+const GESTE = 6;
+export const GESTES = ['cent pas', 'salue', 'montre la toile', 'coup de chapeau', 'moustache'] as const;
+export function geste(t: number) {const n = Math.floor(t / GESTE) % GESTES.length; return {n, u: (t % GESTE) / GESTE, nom: GESTES[n]};}
 
 /** pose voulue du bras du pinceau (repère du corps) */
 function voulu({t, etat, k, cible}: PeintreProps, bx: number, by: number, lean: number) {
   const toLocal = (w: [number, number]): [number, number] => rot([w[0] - bx, w[1] - by], -lean);
   if (etat === 'peinture' && cible) {
-    const ph = t * Math.PI * 2 * 4.2;                                   // tapotements (~4 par seconde)
+    const ph = t * Math.PI * 2 * 3.4;                                   // tapotements (~3 par seconde, doux)
     const tl = toLocal(cible);
     const th = Math.atan2(tl[1] - EPAULE[1], tl[0] - EPAULE[0]) * 180 / Math.PI;
     const ang = clamp(th * 0.75 - 6, -70, 45) + 7 * Math.sin(t * 2 * Math.PI * 1.3);   // le poignet tourne doucement
-    const a = ang * Math.PI / 180, poke = -6 + 9 * Math.sin(ph);
+    const a = ang * Math.PI / 180, poke = -4 + 6 * Math.sin(ph);
     const tip: [number, number] = [tl[0] + Math.cos(a) * poke + 4 * Math.sin(ph * 0.5), tl[1] + Math.sin(a) * poke];
     return {hand: [tip[0] - Math.cos(a) * BRP, tip[1] - Math.sin(a) * BRP] as [number, number], ang, w: 22};
   }
@@ -101,7 +109,12 @@ function voulu({t, etat, k, cible}: PeintreProps, bx: number, by: number, lean: 
   if (etat === 'admire') return k < 0.5 ? {hand: [58, -612] as [number, number], ang: -40, w: 9}                 // main au menton
     : {hand: [150, -700 - 8 * Math.sin(t * 6)] as [number, number], ang: -78, w: 10};                           // pouce levé
   if (etat === 'fete') return {hand: [120, -790] as [number, number], ang: -85 + 22 * Math.sin(t * 9), w: 12};
-  return {hand: [130 + 6 * Math.sin(t * 1.3), -420 + 5 * Math.sin(t * 1.7)] as [number, number], ang: 72 + 4 * Math.sin(t * 0.9), w: 7}; // repos
+  const g = geste(t), dedans = g.u > 0.12 && g.u < 0.82;                // le geste occupe le milieu de sa fenêtre
+  if (dedans && g.n === 1) return {hand: [122 + 10 * Math.sin(t * 7), -808] as [number, number], ang: -100 + 24 * Math.sin(t * 7), w: 9};       // salue
+  if (dedans && g.n === 2) return {hand: [196, -650 + 6 * Math.sin(t * 2.4)] as [number, number], ang: -14 + 5 * Math.sin(t * 2.4), w: 8};   // montre la toile
+  if (dedans && g.n === 3) return {hand: [38, -748] as [number, number], ang: -100, w: 8};                                                   // coup de chapeau
+  if (dedans && g.n === 4) return {hand: [62 + 8 * Math.sin(t * 5), -626] as [number, number], ang: -32, w: 9};                              // lisse sa moustache
+  return {hand: [130 + 6 * Math.sin(t * 1.3), -420 + 5 * Math.sin(t * 1.7)] as [number, number], ang: 72 + 4 * Math.sin(t * 0.9), w: 6}; // repos
 }
 
 /** avance le squelette jusqu'à l'instant p.t (une seule fois par image) et renvoie la pose lissée */
@@ -136,9 +149,10 @@ export function animer(p: PeintreProps): PoseRig {
   const v = voulu(pa, rig.x.v, y, rig.lean.v);
   // réactif quand la main suit le trait, plus doux quand elle doit aller loin (nouvelle couche, changement d'action)
   const loinMain = Math.hypot(v.hand[0] - rig.hx.v, v.hand[1] - rig.hy.v);
-  const wm = etat === 'peinture' && p.cible ? (loinMain > 110 ? 13 : 30) : v.w;
+  const wm = etat === 'peinture' && p.cible ? 13 + 17 * clamp(1 - (loinMain - 70) / 90) : v.w;   // continu : jamais d'à-coup
   suivre(rig.hx, v.hand[0], wm, dt); suivre(rig.hy, v.hand[1], wm, dt); suivre(rig.ang, v.ang, v.w * 0.9, dt);
-  suivre(rig.chapeau, etat === 'salut' ? 1 : etat === 'fete' ? 0.6 : 0, 7, dt);
+  const gc = geste(t), chapeauGeste = etat === 'repos' && gc.n === 3 && gc.u > 0.22 && gc.u < 0.7 ? 1 : 0;
+  suivre(rig.chapeau, etat === 'salut' ? 1 : etat === 'fete' ? 0.6 : chapeauGeste, 7, dt);
   const arm = ikBras(EPAULE, [rig.hx.v, rig.hy.v], rig.ang.v);
   // bras gauche (palette) : balancé par la marche
   const mainG: [number, number] = [-66 - 26 * m * Math.sin(rig.pas), -418 + 6 * Math.sin(t * 1.4)];
@@ -162,6 +176,17 @@ export function animer(p: PeintreProps): PoseRig {
   return rig.pose;
 }
 export function peintrePose(p: PeintreProps) {const r = animer(p); return {x: r.x, y: r.y, lean: r.lean};}
+
+/** Bouche et coin haut-droit du chapeau dans le cadre 1080×1920 : la bulle de BD s'y accroche (même calcul que le dessin). */
+export function teteMonde(p: PeintreProps): {bouche: [number, number]; chapeau: [number, number]} {
+  const r = animer(p), breath = 1 + 0.012 * Math.sin(p.t * 2.2);
+  const tete = ([lx, ly]: [number, number]): [number, number] => {
+    const hx = 10 + (lx - 10) * 1.32, hy = -598 + (ly + 598) * 1.32;          // la tête est dessinée à 1,32
+    const w = rot([hx, -330 + (hy + 330) * breath], r.lean);
+    return [w[0] + r.x, w[1] + r.y];
+  };
+  return {bouche: tete([40, -628]), chapeau: tete([56 + r.chapeau * 26, -870 - r.chapeau * 56])};
+}
 
 /** Position du bout du pinceau dans le cadre 1080×1920 (pour les tests et les effets). */
 export function pinceauMonde(p: PeintreProps): [number, number] {
@@ -214,7 +239,7 @@ export const Peintre: React.FC<PeintreProps> = (p) => {
   const tete: [number, number] = [10, -664];
   const look = p.regard ? toLocal(p.regard) : etat === 'peinture' && cible ? toLocal(cible) : etat === 'salut' ? toLocal([760, 700]) : [tete[0] + 300, tete[1] + 260];
   const lv = [look[0] - tete[0], look[1] - tete[1]], ln = Math.hypot(lv[0], lv[1]) || 1;
-  const ex = (lv[0] / ln) * 3.5, ey = (lv[1] / ln) * 3.5;
+  const ex = p.public ? 0.8 : (lv[0] / ln) * 3.5, ey = p.public ? 1.2 : (lv[1] / ln) * 3.5;
   const joie = etat === 'admire' || etat === 'fete' || etat === 'accueil' || etat === 'salut';
   const concentre = etat === 'peinture';
   const sourcil = joie ? -6 : concentre ? 3 : 0;

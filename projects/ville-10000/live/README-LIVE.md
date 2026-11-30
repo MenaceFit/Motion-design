@@ -3,7 +3,7 @@
 **Mise en page (29/11, inspirée de l'organisation du live de référence, avec nos propres décor, personnage et
 textes)** : enseigne bordeaux et or « ÉCRIS « MOI » » en grandes lettres classiques, file d'attente en **vraies photos**
 (étoile dorée + numéro, « +N »), panneau **« ⭐ ABONNE-TOI ⭐ » à ampoules** (avec l'objectif d'abonnés du live),
-**grande toile** et plaque « Portrait n° » dessous, pile des derniers arrivés avec leur photo à gauche, **ruban
+**grande toile** et plaque « Portrait n° » dessous, **ruban
 « pseudo s'abonne »**, tout recentré avec des marges (plus rien de coupé sur les bords, plus de rideaux sur les côtés).
 
 **Version finale (refonte)** :
@@ -36,7 +36,7 @@ au suivant. Pour choisir l'apparence de son petit personnage : `moi DJ violet`.
 **Nouveau (référence ref11)** : la photo **entière** est repeinte **coup de pinceau par coup de pinceau** (grosses touches,
 puis de plus en plus fines, rendu « peinture à l'huile »), le peintre **écrit le pseudo à la main** sous le tableau, la
 plaque indique **« Portrait n°N »**, un **cadre doré** apparaît à la fin. À gauche : bandeau **« pseudo rejoint la file ·
-n°X »** puis la **pile des derniers arrivés**. « moi » est reconnu **n'importe où dans le message** et sous toutes ses
+n°X »** qui va se ranger dans la file. « moi » est reconnu **n'importe où dans le message** et sous toutes ses
 formes : « moi », « Moi stp », « Moi, s'il te plaît », « mi », « me », « moaaa »…
 
 À l'écran (tout est animé) :
@@ -49,7 +49,7 @@ formes : « moi », « Moi stp », « Moi, s'il te plaît », « mi », « me »
   de portraits peints ;
 - **la galerie** des 4 derniers portraits, la **plaque** du nom sous la toile, les **bulles** du peintre ;
 - **la voix du peintre** (43 répliques ElevenLabs, dossier `voix/peintre/`) : une phrase à chaque action — début
-  d'un portrait (1 fois sur 2), passage aux couleurs (1 fois sur 3), fin (7 fois sur 10), croquis de bienvenue, invitation
+  d'un portrait (1 fois sur 2), passage aux couleurs (1 fois sur 3), fin (7 fois sur 10), invitation
   quand c'est calme (toutes les 14 s s'il ne se passe rien), merci pour un cadeau, feu d'artifice, objectif atteint,
   « il y a du monde ». Tirage au hasard sans répéter la même deux fois de suite ; la **bulle affiche exactement ce qu'il
   dit**, sa **bouche bouge au rythme de la voix** et la musique baisse pendant qu'il parle ;
@@ -109,22 +109,21 @@ Lancement : **menu du lanceur, choix 6 (répétition), 7 (live + lien https) ou 
 - Régie : « Ajouter à la main » pose une brique ; le journal affiche chaque brique ; la répétition n'écrit jamais
   dans la vraie tour (`out/live-sim/tour.json`).
 
-## Mini-jeu « Devine le dessin » (dans le live du peintre)
-Entre deux portraits, le peintre **dessine un objet trait par trait** sur la toile (27 dessins originaux : parapluie,
-Big Ben, bus, chat, couronne, fusée…). Les spectateurs **écrivent leur réponse dans le chat** : le premier qui trouve
-gagne **3, 2 ou 1 point** selon sa rapidité, bandeau « 🏆 pseudo A TROUVÉ ! », feu d'artifice, cloche, et il entre au
-**classement « Champions du live »**. Pendant la manche (45 s) : le mot masqué « _ _ _ _ » avec des lettres dévoilées
-petit à petit, le compte à rebours, « 🔥 pseudo chauffe ! » quand une réponse est presque juste. À la fin, le peintre
-écrit la réponse sous le dessin.
-- **Pourquoi** : chaque manche fait écrire des dizaines de commentaires (le signal qui fait le plus monter un live) et
-  garde les gens jusqu'à la fin de la manche (temps de visionnage). Les points ne s'échangent contre rien : règles TikTok
-  respectées (pas de récompense contre un abonnement, un like ou un cadeau).
-- **Quand** (`"jeu"` dans `reglages.json`, ou boutons de la régie) : `"alterne"` (par défaut) = une manche quand la
-  file est vide, et après `devineToutesLes` portraits (5) ; `"devine"` = manches en continu, les portraits attendent ;
-  `"portraits"` = seulement quand tu cliques « Nouvelle manche ».
-- **La réponse** n'est jamais envoyée à l'écran du live pendant la manche ; **toi seul la vois dans la régie** (pour
-  animer : « c'est rond… »). Réponses acceptées : majuscules/accents indifférents, dans une phrase, au pluriel, avec une
-  petite faute, ou une variante (« horloge » pour Big Ben, « cornet » pour la glace…).
+## Entre deux portraits (version du 30/11)
+Le mini-jeu « Devine le dessin » et le croquis d'attente ont été **retirés**. Quand la file est vide, la toile reste
+prête (« TON PORTRAIT ICI ? écris « moi » dans le chat 👇 ») et le gentleman **enchaîne des gestes** (toutes les 6 s) :
+il fait les cent pas, **salue le public**, **montre la toile**, **soulève son chapeau**, **lisse sa moustache**. Un vrai
+spectateur qui écrit « moi » passe aussitôt. Si ton ancien `reglages.json` contient `jeu` ou `devineToutesLes`, ces
+lignes sont simplement ignorées (avertissement au lancement).
+
+**Bulles de BD** : chaque parole du gentleman (réplique enregistrée ou phrase écrite) s'affiche dans une bulle posée
+au-dessus de la toile, avec une **queue qui va jusqu'à sa bouche** et le suit (marche, saut, penché). Le texte s'écrit
+au rythme de la voix. Quand il parle au public, il **regarde la caméra**.
+
+**Cadrage** : toute la scène (hors décor) est réduite à 0,9 sous l'enseigne : plus rien dans les bords que rognent les
+téléphones très allongés (≈ 9 % de chaque côté), la toile et le gentleman restent au-dessus des commentaires de TikTok
+(bas-gauche) et à gauche de la colonne de boutons (droite). Pour vérifier : ouvre la scène avec `?zones` (zones de
+l'interface TikTok dessinées par-dessus) ou lance `node scripts/cadrage.mjs`.
 
 ## Qualité de l'image et du son, cadrage (à régler une fois dans TikTok LIVE Studio)
 Sur la capture d'un live envoyée le 29/11 (téléphone 1080 × 2412), la scène n'occupait qu'une bande de 1080 × 1920
@@ -154,8 +153,6 @@ Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit
 | `tiktok` | `""` | ton pseudo TikTok, sans @ (le lanceur le demande au premier live) |
 | `appel` | `"commentaire"` | texte de l'enseigne : `"commentaire"` (« Écris « moi » », le plus sûr vis-à-vis des règles TikTok) ou `"abonnement"` (« Abonne-toi ») |
 | `prioriteAbonne` | `0` | nombre de places gagnées dans la file par un **nouvel abonné** (panneau « ABONNE-TOI = +N PLACES »). **0 par défaut** : offrir un avantage contre un abonnement peut être considéré par TikTok comme une incitation et rendre le live inéligible à la monétisation (section 6). À toi de décider ; mets par exemple `5` pour l'activer. |
-| `jeu` | `"alterne"` | mini-jeu « Devine le dessin » : `"alterne"`, `"devine"` (en continu) ou `"portraits"` (seulement depuis la régie) |
-| `devineToutesLes` | `5` | en mode alterné : une manche après ce nombre de portraits (0 = seulement quand la file est vide) |
 | `voteMinutes` | `5` | vote de couleur du chat toutes les N minutes (0 = seulement depuis la régie) |
 | `objectifLikes` | `500` | objectif de likes de la barre (puis +500 à chaque fois ; réglable en direct dans la régie) |
 | `objectif` | `20` | objectif d'abonnés pendant le live (🎯 dans le panneau de la file) |

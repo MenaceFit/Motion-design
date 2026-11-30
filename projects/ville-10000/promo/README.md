@@ -8,7 +8,7 @@ les **vraies images du live** (la scène tourne en mode test, rien n'est invent�
 |---|---|---|---|
 | `v1-psst.mp4` | Le principe en 3 étapes | ~18 s | « PSST ! / TOI, LÀ ! » sur le gentleman en très gros plan |
 | `v2-tableau.mp4` | Le récit en sous-titres karaoké, de « moi » à la galerie | ~22 s | « TA PHOTO DE PROFIL / EN TABLEAU ?! » + travelling arrière sur le pinceau |
-| `v3-devine.mp4` | Le mini-jeu « Devine le dessin » (chrono 3 s, réponse) | ~18 s | « DEVINE / LE DESSIN ! » + chrono + dessin en accéléré |
+| ~~`v3-devine.mp4`~~ | **retirée le 30/11** : le mini-jeu « Devine le dessin » n'existe plus dans le live, ne pas la publier | | |
 | `v4-likes.mp4` | Les likes changent le décor (rideau, 3 scènes) | ~18 s | « TES LIKES / CHANGENT LONDRES ! » sur le rideau de théâtre |
 
 Toutes finissent sur la même affiche encadrée d'or (« LE PEINTRE DE LONDRES · EN LIVE · ÉCRIS « MOI » DANS LE CHAT »).
@@ -53,7 +53,6 @@ transitions pinceau/rideau/flash, `camera.ts` = caméra virtuelle bornée).
 ## Légendes proposées (à adapter, avec l'heure du prochain live)
 - V1 : « Écris "moi" pendant mon live et je peins ta photo de profil 🎩🎨 Prochain live : …h » 
 - V2 : « Ta photo de profil… en tableau ?! 🖼️ Viens en live et écris "moi" dans le chat »
-- V3 : « Tu l'avais trouvé en 3 secondes ? 👀 Réponds en commentaire, puis viens jouer en live »
 - V4 : « Sur mon live, vos likes changent Londres 🌇❄️ Qui veut voir la neige ce soir ? »
 Mots-clés : #portrait #peinture #dessin #live #londres #art (quelques-uns suffisent).
 

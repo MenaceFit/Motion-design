@@ -439,58 +439,6 @@ test('tableau : la photo ENTIÈRE en JPEG carré servie pendant la peinture (et 
   } finally {c.close(); await srv.stop();}
 });
 
-test('mini-jeu Devine le dessin : manche depuis la régie, réponses du chat, points, mot jamais envoyé aux écrans pendant la manche (mais à la régie), file en attente', async () => {
-  const srv = await srv0(['--rythme', 'test', '--devine-secondes', '6', '--devine-pause', '1']);
-  const c = await wsClient(srv.url), scene = await wsClient(srv.url, {cle: null});
-  try {
-    const {MOTS} = await import('../core/devine.mjs');
-    scene.send({cmd: 'manche'}); await sleep(300);
-    assert.equal(scene.of('devine').length, 0, 'sans clé : refusé');
-    c.send({cmd: 'manche'});
-    await waitFor(() => scene.of('devine').length === 1, {what: 'manche lancée'});
-    const st = scene.of('devine')[0];
-    const mot = MOTS.find((m) => m.d === st.manche.d).mot;
-    assert.equal(st.manche.mot, null);
-    await waitFor(() => c.of('log').some((m) => m.sante?.reponse === mot), {timeout: 5000, what: 'réponse visible dans la régie'});
-    assert.ok(!scene.msgs.some((m) => JSON.stringify(m).includes(`"${mot}"`) || m.sante), 'la scène (publique) ne reçoit jamais la réponse');
-    // un spectateur inscrit pendant la manche attend la fin
-    await srv.frame(F.frame(F.chat(user(130, {avatar: av.url('/ok/selfie.jpg')}), 'moi')));
-    await srv.frame(F.frame(F.chat(user(131), 'chien'), F.chat(user(132), mot.replace(/ /g, '').length >= 4 ? mot.replace(/ /g, '').slice(0, -2) + 'ZZ' : 'zzz')));
-    await sleep(600);
-    assert.equal((await srv.health()).enCours, null, 'pas de portrait pendant la manche');
-    await srv.frame(F.frame(F.chat(user(133), `c'est ${mot.toLowerCase()} !`), F.chat(user(134), mot)));
-    await waitFor(() => scene.of('devine-gagne').length === 1, {what: 'gagnant'});
-    assert.equal(scene.of('devine-gagne')[0].pseudo, 'fan_133', 'le premier qui trouve');
-    assert.equal(scene.of('devine-gagne').length, 1, 'un seul gagnant');
-    await waitFor(() => c.last('state')?.devine?.manche?.mot === mot, {what: 'mot dévoilé après la manche'});
-    assert.deepEqual(c.last('state').devine.top.map((x) => x.pseudo), ['fan_133']);
-    // fin de l'affichage : la file reprend, le portrait est peint
-    await waitFor(async () => (await srv.health()).enCours === 1 || peints(srv) >= 1, {timeout: 15000, what: 'la file reprend après la manche'});
-    // manche sans réponse : « perdu » puis fin
-    await waitFor(async () => (await srv.health()).enCours === null, {timeout: 15000, what: 'portrait fini'});
-    c.send({cmd: 'manche'});
-    await waitFor(() => scene.of('devine').length === 2, {what: '2e manche'});
-    await waitFor(() => scene.of('devine-perdu').length === 1, {timeout: 12000, what: 'personne n’a trouvé'});
-    // arrêt depuis la régie
-    c.send({cmd: 'manche'}); await waitFor(() => scene.of('devine').length === 3, {timeout: 8000, what: '3e manche'});
-    c.send({cmd: 'stopManche'}); await waitFor(() => c.last('state')?.devine?.manche === null, {what: 'manche arrêtée'});
-    assert.equal((await srv.health()).manches, 3);
-  } finally {c.close(); scene.close(); await srv.stop();}
-});
-
-test('mode alterné : une manche démarre toute seule quand la file est vide, et après N portraits (la file attend puis reprend)', async () => {
-  const srv = await srv0(['--rythme', 'test', '--jeu', 'alterne', '--devine-secondes', '3', '--devine-pause', '1', '--devine-attente', '1', '--devine-tous', '2']);
-  const c = await wsClient(srv.url, {cle: null});
-  try {
-    await waitFor(() => c.of('devine').length === 1, {timeout: 8000, what: 'manche toute seule (file vide)'});
-    await waitFor(() => c.last('state')?.devine?.manche === null, {timeout: 10000, what: 'fin de manche'});
-    await srv.frame(F.frame(...[1, 2, 3, 4].map((i) => F.follow(user(140 + i)))));
-    await waitFor(() => c.of('devine').length === 2, {timeout: 30000, what: 'manche après 2 portraits'});
-    assert.equal(peints(srv), 2, 'exactement 2 portraits avant la manche');
-    await waitFor(() => peints(srv) === 4, {timeout: 40000, what: 'les 2 autres après la manche'});
-  } finally {c.close(); await srv.stop();}
-});
-
 test('La Tour des 10 000 (--scene tour) : « moi » pose une brique (une par live), un abonné une brique dorée, la grue des likes, la régie ; la tour est gardée au redémarrage', async () => {
   const fichier = `out/live-test/tour-integ-${process.pid}.json`;
   fs.rmSync(path.join(ROOT, fichier), {force: true});

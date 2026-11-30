@@ -74,9 +74,9 @@ Le lanceur normal le fait aussi tout seul desormais des qu'un module manque ou e
 LIEN DANS TIKTOK LIVE STUDIO : en ajoutant la source "Lien", ACTIVE "Resolution personnalisee"
 et mets Largeur 1080, Hauteur 1920. L'image est alors en 9:16, nette, sans rien agrandir.
 
-MINI-JEU "DEVINE LE DESSIN" : entre deux portraits, le peintre dessine un objet ; le premier qui ecrit
-la bonne reponse dans le chat gagne des points (classement "Champions du live"). Dans la regie : boutons
-Portraits / Alterner / Jeu seulement, "Nouvelle manche", et la reponse affichee pour toi seul.
+ENTRE DEUX PORTRAITS : plus de mini-jeu ni de croquis d'attente. Quand personne n'attend, la toile reste prete
+("TON PORTRAIT ICI ?") et le gentleman salue, montre la toile, souleve son chapeau, lisse sa moustache. Chaque parole
+s'affiche dans une bulle de BD qui sort de sa bouche.
 
 NOUVEAU JEU A PART : "LA TOUR DES 10 000" - menu du lanceur, choix 6 (repetition), 7 (live + lien https)
 ou 8 (live), ou double-clic sur LANCER-LA-TOUR. Chaque spectateur qui ecrit "moi" pose sa brique avec son nom,

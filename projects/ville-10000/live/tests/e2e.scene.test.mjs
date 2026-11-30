@@ -224,23 +224,24 @@ test('ville 3D, fenêtre plus petite que 1080×1920 : la 3D remplit tout le cadr
   } finally {await srv.stop();}
 });
 
-test('file vide : le robot peint l’invitation « TON PORTRAIT ICI ? », l’efface, recommence ; un vrai abonné passe aussitôt devant', {timeout: 150000}, async () => {
+test('file vide : ni croquis ni jeu entre deux tableaux — toile prête « TON PORTRAIT ICI ? », le gentleman enchaîne ses gestes ; un vrai spectateur passe aussitôt', {timeout: 150000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
-  const {page, errors, live} = await openScene(srv, '?qualite=haute');
+  const {page, errors, live} = await openScene(srv);
   try {
-    const seen = [];
+    const gestes = new Set();
     await waitFor(async () => {
       const l = await live();
-      assert.equal(l.phase, 'attente', 'l’invitation n’est jamais un vrai passage');
-      if (l.demo && seen.at(-1) !== l.demo.phase) seen.push(l.demo.phase);
-      return seen.includes('effacement');
-    }, {timeout: 60000, every: 100, what: 'boucle d’invitation complète'});
-    assert.deepEqual(seen.filter((p, i) => seen.indexOf(p) === i).filter((p) => p !== 'approche'), ['peinture', 'pose', 'effacement']);
+      assert.equal(l.phase, 'attente');
+      assert.equal(l.demo, null, 'aucun croquis d’attente');
+      assert.equal(l.touches, 0, 'rien n’est peint sur la toile');
+      if (l.peintre.geste) gestes.add(l.peintre.geste);
+      return gestes.size >= 3;
+    }, {timeout: 40000, every: 200, what: 'trois gestes d’attente différents'});
+    assert.ok(await page.getByTestId('idle').isVisible(), 'toile prête : « TON PORTRAIT ICI ? »');
     assert.equal((await srv.health()).habitants, 0, 'rien n’est enregistré');
-    await waitFor(async () => (await live()).demo?.phase === 'peinture', {timeout: 30000, what: 'nouvelle boucle'});
-    await page.screenshot({path: `${SHOTS}/invitation.jpg`, type: 'jpeg', quality: 80});
+    await page.screenshot({path: `${SHOTS}/attente.jpg`, type: 'jpeg', quality: 80});
     await srv.frame(F.frame(F.follow(user(95, av.url('/ok/selfie.jpg')))));
-    await waitFor(async () => {const l = await live(); return l.n === 1 && l.demo === null;}, {timeout: 30000, what: 'le vrai abonné remplace l’invitation'});
+    await waitFor(async () => (await live()).n === 1, {timeout: 30000, what: 'le vrai spectateur passe aussitôt'});
     assert.deepEqual(errors, []);
   } finally {await page.close(); await srv.stop();}
 });
@@ -366,7 +367,11 @@ test('Londres : la voix du peintre parle à chaque action (bulle = réplique, bo
     await waitFor(async () => (await live()).voix.derniere === 'calme', {timeout: 8000, what: 'réplique « calme »'});
     const texte = (await live()).voix.texte;
     assert.ok(texte && !texte.includes('['), texte);
-    assert.equal(await page.getByTestId('bulle').innerText(), texte);
+    // bulle de BD : le texte s'écrit au rythme de la voix puis est complet ; la queue pointe sur la bouche du gentleman
+    await waitFor(async () => (await page.getByTestId('bulle').innerText()).trim() === texte, {timeout: 6000, what: 'bulle = réplique complète'});
+    const pointe = (await page.getByTestId('bulle-queue').getAttribute('data-pointe')).split(',').map(Number);
+    const bouche = (await live()).peintre.bouche;
+    assert.ok(Math.hypot(pointe[0] - bouche[0], pointe[1] - bouche[1]) < 45, `queue -> bouche : ${pointe} / ${bouche}`);
     let bouche = 0;
     for (let i = 0; i < 20 && !bouche; i++) {if ((await live()).peintre.parle > 0.1) bouche++; await sleep(80);}
     assert.ok(bouche, 'la bouche bouge pendant qu’il parle');
@@ -407,7 +412,7 @@ test('Londres : engagement — vote du chat à l’écran, partage (avions + ban
     await srv.frame(F.frame(F.follow(user(401, av.url('/ok/selfie.jpg'))), F.share(user(402)), F.chat(user(403), 'moi')));
     await waitFor(() => page.getByTestId('partage').isVisible(), {timeout: 8000, what: 'bandeau partage'});
     assert.match(await page.getByTestId('partage').innerText(), /MERCI E2E_402 POUR LE PARTAGE/);
-    await waitFor(async () => (await page.getByTestId('abonne').count()) > 0 && (await page.getByTestId('pile').innerText()).includes('e2e_403'), {timeout: 8000, what: 'merci abonné + file à gauche'});
+    await waitFor(async () => (await page.getByTestId('abonne').count()) > 0 && (await live()).queue + ((await live()).n ? 1 : 0) >= 1, {timeout: 8000, what: 'merci abonné + entrée dans la file'});
     assert.match(await page.getByTestId('partages').innerText(), /1/);
     // petite foule de Londoniens : un commentaire fait venir un spectateur (bulle emoji ou « moi ! », jamais le texte ni le pseudo)
     await waitFor(async () => (await page.getByTestId('spectateur').count()) >= 1, {timeout: 8000, what: 'spectateur dans la foule'});
@@ -473,14 +478,14 @@ test('refonte : gentleman qui marche (pas posés), scènes qui changent à chaqu
   } finally {regie.close(); await page.close(); await srv.stop();}
 });
 
-test('Londres, tableau peint à la main (référence ref11) : touches de plus en plus fines, pseudo écrit sous le tableau, « Portrait n° », cadre doré, carte encadrée « rejoint la file » et pile à gauche', {timeout: 240000}, async () => {
+test('Londres, tableau peint à la main (référence ref11) : touches de plus en plus fines, pseudo écrit sous le tableau, « Portrait n° », cadre doré, carte encadrée « rejoint la file »', {timeout: 240000}, async () => {
   const srv = await startServer(['--rythme', 'normal']);
   const {page, errors, live} = await openScene(srv);
   try {
     await srv.frame(F.frame(F.chat(user(501, av.url('/ok/selfie.jpg')), "Moi, s'il te plaît"), F.chat(user(502, av.url('/ok/chat.webp')), 'mi')));
     await waitFor(() => page.getByTestId('rejoint').isVisible(), {timeout: 8000, what: 'bandeau « rejoint la file »'});
     assert.match(await page.getByTestId('rejoint').innerText(), /e2e_50[12][\s\S]*rejoint la file[\s\S]*n°\s*[12]/, 'carte encadrée : pseudo, ruban, sceau');
-    await waitFor(async () => (await page.getByTestId('pile').innerText()).includes('e2e_502'), {what: 'pile à gauche'});
+    await waitFor(async () => (await page.getByTestId('avatar').count()) >= 1, {what: 'photo dans la file'});
     await waitFor(async () => (await live()).phase === 'peinture' && (await live()).photo, {timeout: 30000, what: 'peinture de la photo'});
     const vus = [];
     for (let i = 0; i < 30; i++) {const l = await live(); if (l.phase === 'peinture') vus.push(l.touches); await sleep(200);}
@@ -496,42 +501,6 @@ test('Londres, tableau peint à la main (référence ref11) : touches de plus en
     await page.screenshot({path: `${SHOTS}/londres-tableau.jpg`, type: 'jpeg', quality: 85});
     assert.deepEqual(errors, []);
   } finally {await page.close(); await srv.stop();}
-});
-
-test('mini-jeu Devine le dessin à l’écran : dessin tracé trait par trait (le crayon suit le trait), mot masqué, « chauffe », gagnant, champions ; la galerie montre le vrai tableau peint', {timeout: 240000}, async () => {
-  const srv = await startServer(['--rythme', 'normal', '--devine-secondes', '20', '--devine-pause', '3']);
-  const {page, errors, live} = await openScene(srv);
-  const regie = await wsClient(srv.url);
-  try {
-    const {MOTS} = await import('../core/devine.mjs');
-    // un portrait d'abord : il finit dans la galerie sous forme du tableau peint
-    await srv.frame(F.frame(F.chat(user(601, av.url('/ok/selfie.jpg')), 'moi')));
-    await waitFor(async () => (await page.getByTestId('tableau-galerie').count()) === 1, {timeout: 90000, what: 'tableau peint dans la galerie'});
-    regie.send({cmd: 'manche'});
-    await waitFor(async () => (await live()).devine?.etat === 'jeu', {timeout: 15000, what: 'manche à l’écran'});
-    assert.ok(await page.getByTestId('devine').isVisible() && await page.getByTestId('dessin').isVisible());
-    const did = (await live()).devine.d;
-    const mot = MOTS.find((m) => m.d === did).mot;
-    assert.equal((await page.getByTestId('masque').innerText()).replace(/\s/g, ''), '', 'aucune lettre au début');
-    const ks = [];
-    for (let i = 0; i < 10; i++) {const l = await live(); ks.push(l.devine.k);
-      if (l.peintre.etat === 'peinture') {const [x, y] = l.peintre.pinceau; assert.ok(x > 570 && x < 1030 && y > 850 && y < 1290, `crayon sur la toile, à la marge près du ressort qui rejoint le trait suivant (${x}, ${y})`);} await sleep(250);}
-    assert.ok(ks.at(-1) > ks[0], 'le dessin avance');
-    const colle = mot.replace(/ /g, '');
-    if (colle.length >= 4) {   // réponse à 2 lettres près : « ça chauffe »
-      await srv.frame(F.frame(F.chat(user(610), colle.slice(0, -2) + 'ZZ')));
-      await waitFor(async () => (await page.getByTestId('chauffe').count()) > 0, {timeout: 8000, what: '« chauffe »'});
-    }
-    await srv.frame(F.frame(F.chat(user(611), mot.toLowerCase())));
-    await waitFor(() => page.getByTestId('devine-resultat').isVisible(), {timeout: 8000, what: 'bandeau gagnant'});
-    assert.match(await page.getByTestId('devine-resultat').innerText(), new RegExp(`E2E_611 A TROUVÉ[\\s\\S]*${mot}`));
-    assert.match(await page.getByTestId('champions').innerText(), /e2e_611/);
-    assert.equal((await page.getByTestId('masque').innerText()).replace(/\s/g, ''), mot.replace(/ /g, ''), 'le mot complet à la fin');
-    await sleep(800);
-    await page.screenshot({path: `${SHOTS}/londres-devine.jpg`, type: 'jpeg', quality: 85});
-    assert.ok((await live()).feux > 0, 'feu d’artifice pour le gagnant');
-    assert.deepEqual(errors, []);
-  } finally {regie.close(); await page.close(); await srv.stop();}
 });
 
 test('peintre fluide : le bout du pinceau ne saute jamais (mesuré à chaque image, deux portraits enchaînés)', {timeout: 180000}, async () => {

@@ -2,20 +2,19 @@
 // Grande Place 3D (?decor=ville), dans une illustration 2D animée : Big Ben à l'heure réelle, grande roue, bus, Tamise,
 // peintre qui peint vraiment, textes animés, objectif de likes -> feu d'artifice + cloche.
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {useLive, useClock, useDemo, phaseOf, nowFrame, currentFps, FPS, type Item, type Paint} from '../LiveApp';
+import {useLive, useClock, phaseOf, nowFrame, currentFps, FPS, type Item, type Paint} from '../LiveApp';
 import {monogram, inviteTextures} from '../Mural';
 import {sound} from '../sound';
 import {Decor, SCENES, type SceneId} from './Decor';
 import {Rideau} from './Rideau';
 import {CarteRejoint, RubanAbonne} from './Carte';
 import {Foule} from './Foule';
-import {Peintre, pinceauMonde, TraineePinceau, pasPoses, type PeintreEtat} from './Peintre';
+import {Peintre, pinceauMonde, teteMonde, geste as gesteRepos, TraineePinceau, pasPoses, type PeintreEtat} from './Peintre';
 import {Peinture, pinceauUV, posees, touches, tableaux, PAPIER} from './Peinture';
 import '@fontsource/caveat/700.css';
-import {Enseigne, BarreLikes, PanneauFile, PanneauAbonne, Plaque, Bulle, ZONE} from './Panneaux';
+import {Enseigne, BarreLikes, PanneauFile, PanneauAbonne, Plaque, BulleBD, ZONE} from './Panneaux';
 import {Feux, lancerFeux, feuxActifs} from './Feux';
 import {voix} from './voix';
-import {useManche, DessinDevine, PanneauDevine, ResultatDevine, crayon} from './Devine';
 import {Album, Reactions, PanneauVote, Partage, Record, type Annonce} from './Album';
 import './londres.css';
 
@@ -23,6 +22,7 @@ const BULLES = ['Brilliant !', 'Magnifique !', 'Quel style !', 'Chef-d’œuvre 
 const T = ZONE.toile;
 const ALBUM_X = 808, ALBUM_Y = 864;   // compteur de l'album, au-dessus du coin droit de la toile
 const NOM = ZONE.nom.h;
+export const CADRE = 0.9;   // échelle de la scène (hors décor) : marges sûres sur tous les téléphones
 const backOut = (x: number) => {const c = 1.70158; const y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y;};
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease3 = (x: number) => {const k = clamp(x); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;};
@@ -75,8 +75,8 @@ export const LondresApp: React.FC = () => {
   const realPh = phaseOf(paint);
   const realActive = !!paint && !!realPh && realPh.phase !== 'fini';
   const nowMs = performance.now();
-  const dv = useManche(state);
-  const demoPaint = useDemo(!realActive && online && !!state && !state.paused && (state.queue?.length ?? 0) === 0 && !state.devine?.manche, nowMs);
+  // (plus de croquis d'attente ni de mini-jeu entre deux tableaux : la toile reste prête, le gentleman fait ses gestes)
+  const demoPaint: Paint | null = null;
   const isDemo = !realActive && !!demoPaint;
   const shown: Paint | null = realActive ? paint : demoPaint;
   const ph = realActive ? realPh : phaseOf(demoPaint, nowMs);
@@ -129,7 +129,7 @@ export const LondresApp: React.FC = () => {
     return () => clearInterval(id);
   }, []);
   const calmeRef = useRef(false);
-  calmeRef.current = !realActive && online && !state?.paused && !state?.devine?.manche;
+  calmeRef.current = !realActive && online && !state?.paused;
 
   // ---------------------------------------------------------------- fêtes (objectifs, cadeaux)
   const party = fx.filter((x) => (x.kind === 'objectif' || x.kind === 'likes-objectif') && nowFrame() - x.at < 165).slice(-1)[0];
@@ -153,11 +153,6 @@ export const LondresApp: React.FC = () => {
       if (x.kind === 'place' && p - lastSay.current.place > 15000 && voix.dire('place', {proba: 0.5, prio: 2})) lastSay.current.place = p;
       if (x.kind === 'vote') {sound.play('chime', 0.7); voix.dire('vote', {prio: 4});}
       if (x.kind === 'vote-fin' && x.gagnant) {sound.play('shimmer', 0.9); lancerFeux(4); voix.dire('votefin', {prio: 4}) || voix.bulle(`Le chat a choisi : ${x.gagnant.mot} !`, {prio: 4});}
-      if (x.kind === 'devine') {sound.play('chime', 0.8); voix.aAudio('devine') && voix.dire('devine', {prio: 3}) || voix.bulle('À vous de deviner : qu’est-ce que je dessine ?', {prio: 3, duree: 3.5});}
-      if (x.kind === 'devine-gagne') {sound.bell?.(0.5, 165); setTimeout(() => sound.play('shimmer', 1), 250); lancerFeux(7);
-        voix.aAudio('bravo') && voix.dire('bravo', {prio: 4}) || voix.bulle(`Bravo ${nom} ! C’était « ${x.mot ?? ''} » !`, {prio: 4, duree: 3.5});}
-      if (x.kind === 'devine-perdu') {sound.play('boing', 0.6); voix.aAudio('perdu') && voix.dire('perdu', {prio: 4}) || voix.bulle(`Personne ? C’était « ${x.mot ?? ''} » !`, {prio: 4, duree: 3.5});}
-      if (x.kind === 'devine-proche') {sound.play('pop_hi', 0.4); if (Math.random() < 0.5) voix.aAudio('proche') && voix.dire('proche', {prio: 1}) || voix.bulle('Oh, ça chauffe !', {prio: 1, duree: 1.6});}
       if (x.kind === 'record') {sound.bell?.(0.4, 147); lancerFeux(6); voix.dire('record', {prio: 4});}
       if (x.kind === 'album-show') albumAt.current = performance.now();
     }
@@ -173,10 +168,9 @@ export const LondresApp: React.FC = () => {
   const albumVisible = albumTotal > 0 && albumAge < ALBUM_S;
   // réactions aux commentaires (3 s chacune, 5 au plus)
   const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
-  const reactions: Annonce[] = fx.filter((x) => ['comment', 'devine-proche'].includes(x.kind) && nowFrame() - x.at < 96).slice(-5).map((x, j) => {
+  const reactions: Annonce[] = fx.filter((x) => x.kind === 'comment' && nowFrame() - x.at < 96).slice(-5).map((x, j) => {
     const base = {age: (nowFrame() - x.at) / FPS, i: x.at * 10 + j};
     if (x.kind === 'place') return {...base, testid: 'place', texte: `🎨 ${court(x.pseudo)} : ${x.rang === 1 ? 'c’est ton tour !' : `${x.rang}e · ~${Math.max(5, Math.round((x.attenteS ?? 0) / 5) * 5)} s`}`, fond: '#fff4d1', bord: '#c8323a', encre: '#1d1832'};
-    if (x.kind === 'devine-proche') return {...base, testid: 'chauffe', texte: `🔥 ${court(x.pseudo)} chauffe !`, fond: '#ff8a3d', bord: '#fff', encre: '#fff'};
     return {...base, testid: 'reaction', texte: `💬 ${court(x.pseudo)} ✎`, fond: '#fff', bord: '#3a2b6b', encre: '#3a2b6b'};
   });
   const partage = fx.filter((x) => x.kind === 'share' && nowFrame() - x.at < 105).slice(-1)[0];
@@ -194,53 +188,49 @@ export const LondresApp: React.FC = () => {
   const ecrit = active && ph?.phase === 'pose' && !isDemo ? clamp(ph.k / 0.42) : active && (ph?.phase === 'effacement') && !isDemo ? 1 : 0;
   const signe = active && ph?.phase === 'pose' && !isDemo && ph.k < 0.45;
   if (signe) {etat = 'peinture'; ek = 0.5;}
-  // mini-jeu : le peintre trace le dessin, saute de joie quand quelqu'un trouve
-  const jeuActif = !!dv.m && !realActive;
-  if (jeuActif) {
-    if (dv.m!.etat === 'jeu' && dv.k < 1) {etat = 'peinture'; ek = 0.5;}
-    else if (dv.m!.etat === 'gagne' && dv.depuisFin < 2.5) {etat = 'fete'; ek = dv.depuisFin / 2.5;}
-    else {etat = 'admire'; ek = 0.6;}
-  }
   const seed = (it?.n ?? 1) * 13 + (isDemo ? 7 : 0);
   // l'ordre des touches se calcule PENDANT l'arrivée du peintre (et pour le suivant), pas à la 1re image de peinture
   const prepares = useRef(new Set<number>());
   for (const sd of [seed, ...(next ? [next.n * 13] : [])]) if (!prepares.current.has(sd)) {prepares.current.add(sd); setTimeout(() => touches(sd), 0); if (prepares.current.size > 30) prepares.current.clear();}
-  const uv = etat === 'peinture' && !signe && !jeuActif ? pinceauUV(reveal, seed) : null;
+  const uv = etat === 'peinture' && !signe ? pinceauUV(reveal, seed) : null;
   const plume: [number, number] = [T.x + 30 + ecrit * (T.size - 60), T.y + T.size + 36 + 8 * Math.sin(t * 30)];
-  const cible: [number, number] | null = jeuActif && etat === 'peinture' ? crayon(dv.m!.d, dv.k, T) : signe ? plume : uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
-  const couleur = signe || jeuActif ? '#1d1832' : couleurPinceau.current || (it?.look?.tenue ?? '#ff4f8b');
-  const peintreProps = {t, etat, k: ek, cible, couleur, parle: sound.level() || (voix.parle && sound.ctxState !== 'running' ? 0.35 + 0.35 * Math.sin(t * 22) : 0), hoche};
+  const cible: [number, number] | null = signe ? plume : uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
+  const couleur = signe ? '#1d1832' : couleurPinceau.current || (it?.look?.tenue ?? '#ff4f8b');
+  // quand il parle (sans peindre), il regarde le public ; au repos, il regarde la toile quand il la montre
+  const g = gesteRepos(t);
+  const regard: [number, number] | null = etat === 'repos' && g.n === 2 ? [T.x + T.size / 2, T.y + T.size / 2] : null;
+  const peintreProps = {t, etat, k: ek, cible, couleur, regard, public: !!voix.texte && etat !== 'peinture' && !regard,
+    parle: sound.level() || (voix.parle && sound.ctxState !== 'running' ? 0.35 + 0.35 * Math.sin(t * 22) : 0), hoche};
   const tip = pinceauMonde(peintreProps);
   // sons du geste : un frottement de pinceau à chaque balayage, de petits tapotements, un son à chaque pas
   const geste = useRef({balayage: -1, tap: 0, pas: 0, n: 0});
   {
     const G = geste.current;
-    if (etat === 'peinture' && !jeuActif) {
+    if (etat === 'peinture') {
       const b = Math.floor(clamp(reveal, 0, 0.9999) * 10 * (signe ? 0 : 1));       // 10 balayages par portrait (5 couches × aller-retour)
       if (b !== G.balayage) {G.balayage = b; sound.play(['pinceau1', 'pinceau2', 'pinceau3'][G.n++ % 3], 0.42);}
-    } else if (etat === 'peinture' && jeuActif && t - G.tap > 0.5) {G.tap = t; sound.play(['pinceau1', 'pinceau2', 'pinceau3'][G.n++ % 3], 0.22);}
-    else G.balayage = -1;
+    } else G.balayage = -1;
     const p = pasPoses();
     if (p !== G.pas) {G.pas = p; sound.play(p % 2 ? 'pas1' : 'pas2', 0.3);}
   }
 
   // bulle
-  let bulle: string | null = null, bulleAge = 0;
+  let bulle: string | null = null, bulleAge = 0, bulleDuree = 2.6;
   if (etat === 'fete') {bulle = party?.kind === 'likes-objectif' ? 'Merci pour les likes !' : 'Merci à tous !'; bulleAge = ek * 2.5;}
   else if (recentGift) {bulle = `Merci ${recentGift.pseudo || ''} !`.replace('  ', ' '); bulleAge = (nowFrame() - recentGift.at) / FPS;}
   else if (active && ph && it) {
     if (ph.phase === 'approche') bulle = isDemo ? null : `À toi, ${[...it.pseudo].slice(0, 14).join('')} !`;
     if (ph.phase === 'pose') bulle = isDemo ? 'Écris « moi » !' : BULLES[it.n % BULLES.length];
     if (ph.phase === 'effacement') bulle = isDemo ? null : 'Au suivant !';
-    bulleAge = ph.k * shown!.timings[ph.phase as 'pose'];
+    bulleAge = ph.k * shown!.timings[ph.phase as 'pose']; bulleDuree = shown!.timings[ph.phase as 'pose'] ?? 2.6;
   }
   // la voix a priorité : la bulle affiche exactement ce que dit le peintre
-  if (voix.texte) {bulle = voix.texte; bulleAge = voix.age;}
-  const {x: px} = {x: 250 + (etat === 'peinture' && cible ? clamp((cible[0] - 640) * 0.55, 0, 190) : 0)};
+  if (voix.texte) {bulle = voix.texte; bulleAge = voix.age; bulleDuree = voix.duree;}
+  const tete = teteMonde(peintreProps);
 
   const recent = [...(state?.recent ?? [])].reverse();
   const envol = realActive && ph?.phase === 'effacement' && it && !it.retire ? {item: it, k: ph.k} : null;
-  const idle = !realActive && (state?.queue?.length ?? 0) === 0 && !(isDemo && (ph?.phase !== 'peinture' || reveal > 0.15));
+  const idle = !realActive && (state?.queue?.length ?? 0) === 0;
   // ---------------------------------------------------------------- scènes : on passe à la suivante à chaque objectif de likes
   const sceneVoulue = SCENES[(state?.session?.likesAtteints ?? 0) % SCENES.length];
   const sc = useRef<{affichee: SceneId; t0: number; vers: SceneId}>({affichee: sceneVoulue.id, t0: -1e9, vers: sceneVoulue.id});
@@ -258,7 +248,7 @@ export const LondresApp: React.FC = () => {
     demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: photo,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
-    peintre: {etat, pinceau: tip, parle: peintreProps.parle, t, cible}, devine: dv.m ? {id: dv.m.id, etat: dv.m.etat, k: dv.k, masque: dv.m.masque, d: dv.m.d} : null, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
+    peintre: {etat, pinceau: tip, parle: peintreProps.parle, t, cible, bouche: tete.bouche, chapeau: tete.chapeau, geste: etat === 'repos' ? g.nom : null, public: peintreProps.public}, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
     scene: sceneAff.id, rideau: rideauK,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
@@ -266,6 +256,9 @@ export const LondresApp: React.FC = () => {
     <div style={{position: 'absolute', inset: 0, width: 1080, height: 1920, overflow: 'hidden'}}>
       <MemoDecor now={now} scene={sceneAff.id} />
       <Feux />
+      {/* CADRAGE : toute la scène (hors décor) est réduite à 0,9 sous l'enseigne -> rien dans les bords que rognent les
+          téléphones allongés, la toile et le gentleman restent au-dessus des commentaires de TikTok (bas-gauche) */}
+      <div data-testid="scene" style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, transform: `scale(${CADRE})`, transformOrigin: '540px 196px'}}>
       {/* chevalet (derrière la toile) */}
       <svg width={1080} height={1920} style={{position: 'absolute', inset: 0}}>
         <line x1={T.x + 40} y1={T.y + T.size} x2={T.x - 20} y2={1760} stroke="#7a4a22" strokeWidth={18} strokeLinecap="round" />
@@ -280,8 +273,7 @@ export const LondresApp: React.FC = () => {
           seed={seed} reveal={reveal} erase={erase} size={T.size} n={realActive && it && photo ? it.n : null} onCouleur={(c) => {couleurPinceau.current = c;}} />
       </div>
       {/* pseudo écrit à la main sous le tableau, puis cadre doré quand il est fini */}
-      {jeuActif && <DessinDevine m={dv.m!} k={dv.k} T={T} t={t} gagne={dv.m!.etat === 'gagne'} />}
-      <Signature texte={jeuActif ? dv.m!.mot ?? '' : active && it && !isDemo ? it.pseudo : ''} k={jeuActif ? clamp(dv.depuisFin / 1.2) : ecrit} x={T.x} y={T.y + T.size} w={T.size} h={NOM} />
+      <Signature texte={active && it && !isDemo ? it.pseudo : ''} k={ecrit} x={T.x} y={T.y + T.size} w={T.size} h={NOM} />
       {active && !isDemo && ph && (ph.phase === 'pose' || ph.phase === 'effacement') && (() => {
         const g = ph.phase === 'pose' ? clamp((ph.k - 0.42) / 0.12) : 1 - clamp(ph.k * 3);
         return g > 0 ? <div data-testid="cadre-dore" style={{position: 'absolute', left: T.x - 26, top: T.y - 24, width: T.size + 52, height: T.size + NOM + 42, boxSizing: 'border-box',
@@ -289,11 +281,7 @@ export const LondresApp: React.FC = () => {
           transform: `scale(${1.25 - 0.25 * backOut(g)})`, pointerEvents: 'none', zIndex: 4}} /> : null;
       })()}
       <Eclaboussures tip={etat === 'peinture' && !signe ? pinceauMonde(peintreProps) : null} couleur={couleur} t={t} />
-      {idle && <div data-testid="idle" style={{position: 'absolute', left: T.x, top: T.y + 90, width: T.size, textAlign: 'center', fontFamily: '"Archivo Black", sans-serif', color: '#3a2b6b',
-        transform: `scale(${1 + 0.03 * Math.sin(t * 3)})`}}>
-        <div style={{fontSize: 46, lineHeight: 1.1}}>TON PORTRAIT<br />ICI ?</div>
-        <div style={{fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 30, marginTop: 18, color: '#c8323a'}}>{state?.appel === 'abonnement' ? 'abonne-toi ou écris « moi »' : 'écris « moi » dans le chat'}</div>
-      </div>}
+      {idle && <Invitation t={t} appel={state?.appel ?? 'commentaire'} />}
       <Foule fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       <svg width={1080} height={1920} style={{position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none'}}>
         <Peintre {...peintreProps} />
@@ -301,9 +289,8 @@ export const LondresApp: React.FC = () => {
       </svg>
       <Enseigne appel={state?.appel ?? 'commentaire'} party={party ? {kind: party.kind, atteint: party.atteint, prochain: party.prochain, k: (nowFrame() - party.at) / 165, scene: `${sceneVoulue.icone} ${sceneVoulue.nom}`} : null} />
       {state?.session && <BarreLikes likes={state.session.likes ?? 0} objectif={state.session.likesObjectif ?? 500} base={state.session.likesBase ?? 0} prochaine={`${prochaineScene.court} ${prochaineScene.icone}`} />}
-      {jeuActif ? <PanneauDevine m={dv.m!} top={state?.devine?.top ?? []} t={t} ecoule={dv.ecoule} /> : <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} message={ticker({t, album: albumTotal, vote: !!state?.vote, appel: state?.appel ?? 'commentaire', devine: jeuActif})} />}
-      {jeuActif && <ResultatDevine m={dv.m!} age={dv.depuisFin} />}
-      {jeuActif ? null : <PanneauAbonne t={t} abonnes={state?.session?.abonnes ?? 0} objectif={state?.session?.objectif ?? 20} places={state?.prioriteAbonne ?? 0} />}
+      <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} message={ticker({t, album: albumTotal, vote: !!state?.vote, appel: state?.appel ?? 'commentaire'})} />
+      <PanneauAbonne t={t} abonnes={state?.session?.abonnes ?? 0} objectif={state?.session?.objectif ?? 20} places={state?.prioriteAbonne ?? 0} />
       {envol && (() => {
         // le tableau fini s'envole vers l'album (en haut à droite de la toile) en tournant un peu
         const k = ease3(envol.k), img = tableaux.get(envol.item.n);
@@ -312,12 +299,13 @@ export const LondresApp: React.FC = () => {
         return <div data-testid="envol" style={{position: 'absolute', left: x0 + (x1 - x0) * k, top: y0 + (y1 - y0) * k - 160 * Math.sin(Math.PI * k), width: T.size, height: T.size,
           transformOrigin: '0 0', transform: `scale(${sc}) rotate(${-10 * Math.sin(Math.PI * k)}deg)`, zIndex: 7, border: '14px solid #e2b13c', boxSizing: 'border-box',
           boxShadow: '0 12px 30px rgba(0,0,0,0.5)', background: img ? `url(${img}) center/cover` : '#fbf6e9', opacity: k > 0.92 ? (1 - k) / 0.08 : 1}} />;
-      })()}      <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} texte={jeuActif ? `Devine le dessin · manche ${dv.m!.id}` : undefined} />
+      })()}
+      <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} />
       <Reactions items={reactions} />
       {state?.vote && <PanneauVote vote={state.vote} t={t} />}
       {partage && <Partage pseudo={partage.pseudo ?? ''} age={(nowFrame() - partage.at) / FPS} />}
       {record && <Record n={record.n ?? 0} age={(nowFrame() - record.at) / FPS} />}
-      {(state?.partages ?? 0) > 0 && <div data-testid="partages" style={{position: 'absolute', left: 24, top: 676, zIndex: 6, transform: 'rotate(-2deg)', background: '#ffc83d', color: '#1d1832',
+      {(state?.partages ?? 0) > 0 && <div data-testid="partages" style={{position: 'absolute', left: 66, top: 726, zIndex: 6, transform: 'rotate(-2deg)', background: '#ffc83d', color: '#1d1832',
         borderRadius: 16, padding: '2px 12px', fontFamily: 'system-ui, sans-serif', fontWeight: 900, fontSize: 24}}>🔁 {state!.partages} partage{state!.partages! > 1 ? 's' : ''}</div>}
       {albumTotal > 0 && (() => {const dernier = [...tableaux.keys()].pop();
         return <div data-testid="album-compteur" style={{position: 'absolute', left: ALBUM_X, top: ALBUM_Y, zIndex: 6, display: 'flex', alignItems: 'center', gap: 8,
@@ -326,20 +314,25 @@ export const LondresApp: React.FC = () => {
           {dernier !== undefined && <img data-testid="tableau-galerie" src={tableaux.get(dernier)} alt="" style={{width: 34, height: 34, borderRadius: 6, objectFit: 'cover', border: '2px solid #e2b13c'}} />}
           📚 {albumTotal} portrait{albumTotal > 1 ? 's' : ''}</div>;})()}
       {albumVisible && <Album items={state!.album!.items} total={albumTotal} age={albumAge} duree={ALBUM_S} />}
-      <Bulle texte={bulle} x={16} y={904} age={bulleAge} maxW={270} queue={200} />
       <RubanAbonne fx={fx} t={t} />
-      <FileGauche fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       <CarteRejoint fx={fx} t={t} queue={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
+      {/* la parole passe devant tout le reste (cartes, rubans) */}
+      <BulleBD texte={bulle} age={bulleAge} duree={bulleDuree} bouche={tete.bouche} chapeau={tete.chapeau} />
       {hearts.map((h) => Array.from({length: Math.min(4, Math.ceil((h.count ?? 1) / 8))}, (_, i) => (
-        <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 960 + i * 16, top: 1500, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>
+        <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 880 + i * 16, top: 1480, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>
       )))}
-      {!online && <div data-testid="offline" style={{position: 'absolute', left: 24, top: 1240, fontSize: 18, color: '#ff9d9d', opacity: 0.8, fontFamily: 'system-ui, sans-serif'}}>● reconnexion…</div>}
-      {sound.blocked && <div onClick={() => sound.resume()} style={{position: 'absolute', bottom: 40, left: 40, cursor: 'pointer', background: 'rgba(0,0,0,0.7)', color: '#fff',
+      {!online && <div data-testid="offline" style={{position: 'absolute', left: 70, top: 1240, fontSize: 18, color: '#ff9d9d', opacity: 0.8, fontFamily: 'system-ui, sans-serif'}}>● reconnexion…</div>}
+      </div>
+      {sound.blocked && <div onClick={() => sound.resume()} style={{position: 'absolute', bottom: 40, left: 110, cursor: 'pointer', background: 'rgba(0,0,0,0.7)', color: '#fff',
         padding: '14px 22px', borderRadius: 16, fontSize: 28, fontFamily: 'system-ui, sans-serif'}}>🔈 cliquer pour activer le son</div>}
       <Rideau k={rideauK} t={t} titre={rideauK > 0.9 ? sceneVoulue.nom : null} icone={sceneVoulue.icone} />
       {new URLSearchParams(location.search).has('zones') && <>
-        <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 210, background: 'rgba(255,0,60,0.3)'}} />
-        <div style={{position: 'absolute', left: 0, bottom: 0, width: 1080, height: 650, background: 'rgba(255,0,60,0.3)'}} />
+        {/* zones de l'interface TikTok LIVE : en-tête, commentaires (bas-gauche), boutons (droite), bords rognés */}
+        <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 200, background: 'rgba(255,0,60,0.28)'}} />
+        <div style={{position: 'absolute', left: 0, top: 1267, width: 713, height: 653, background: 'rgba(255,0,60,0.22)'}} />
+        <div style={{position: 'absolute', left: 940, top: 1000, width: 140, height: 760, background: 'rgba(255,0,60,0.22)'}} />
+        <div style={{position: 'absolute', left: 0, top: 0, width: 96, height: 1920, background: 'rgba(0,160,255,0.25)'}} />
+        <div style={{position: 'absolute', right: 0, top: 0, width: 96, height: 1920, background: 'rgba(0,160,255,0.25)'}} />
       </>}
     </div>
   );
@@ -349,14 +342,14 @@ const MemoDecor = React.memo(Decor);
 
 // Bandeau d'appels à l'action, en rotation (invitations simples : rien n'est promis en échange d'un abonnement,
 // d'un partage ou d'un cadeau — règles TikTok).
-function ticker({t, album, vote, appel, devine}: {t: number; album: number; vote: boolean; appel: string; devine?: boolean}) {
+function ticker({t, album, vote, appel}: {t: number; album: number; vote: boolean; appel: string}) {
   const msgs = [
     appel === 'abonnement' ? '🎨 Abonne-toi ou écris « moi » pour entrer dans la file' : '💬 Écris « moi » dans le chat pour entrer dans la file',
     '❤️ Abonne-toi pour ne rater aucun live de l’atelier',
     '🔁 Partage le live à un ami qui aime l’art',
     vote ? '🗳 Vote en cours : écris ta couleur !' : '🗳 Bientôt : le chat choisit la couleur de l’atelier',
-    devine ? '✏️ Devine le dessin : écris ta réponse, le plus rapide gagne !' : '✏️ Entre deux portraits : devine le dessin du peintre !',
-    ...(album > 0 ? [`📚 ${album} croquis peints pendant ce live`] : []),
+    '🎩 Chaque portrait est signé à ton nom et part dans l’album du live',
+    ...(album > 0 ? [`📚 ${album} portraits peints pendant ce live`] : []),
   ];
   const P = 7, i = Math.floor(t / P) % msgs.length, k = (t % P) / P;
   return {texte: msgs[i], k};
@@ -390,35 +383,13 @@ const Eclaboussures: React.FC<{tip: [number, number] | null; couleur: string; t:
   );
 };
 
-// À gauche (référence ref11) : bandeau « pseudo rejoint la file · n°X » qui traverse l'écran, puis le pseudo se range
-// dans la pile des derniers arrivés (le plus récent en haut, les autres descendent).
-const AVC = ['#ff4b4b', '#3d8bff', '#36c96b', '#ffc83d', '#ff6fb5', '#9b6bff', '#2ec4b6', '#f08a2c'];
-const FileGauche: React.FC<{fx: import('../LiveApp').Fx[]; t: number; items?: Item[]}> = ({fx, t, items = []}) => {
-  const arr = fx.filter((x) => x.kind === 'place');
-  const now = nowFrame();
-  const pile = arr.slice(-4).reverse();
-  void t;
-  const court = (s?: string) => [...(s ?? '')].slice(0, 14).join('');
-  const rond = (p: string, n: number, d: number) => {
-    const photo = items.find((x) => x.n === n)?.peinture;
-    return photo ? <img src={photo} alt="" style={{width: d, height: d, borderRadius: '50%', objectFit: 'cover', flex: 'none', border: '2px solid #f6ecd0'}} />
-      : <span style={{width: d, height: d, borderRadius: '50%', background: AVC[n % AVC.length], color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        fontWeight: 900, fontSize: d * 0.5, flex: 'none', border: '2px solid #fff'}}>{[...p][0]?.toUpperCase() ?? '?'}</span>;
-  };
-  return (
-    <>
-      <div data-testid="pile" style={{position: 'absolute', left: 30, top: 724, width: 270, zIndex: 8}}>
-        {pile.map((x, i) => {
-          const a = (now - x.at) / FPS, pop = i === 0 ? backOut(clamp((a - 0.5) / 0.35)) : 1;
-          return (
-            <div key={x.at} style={{display: 'flex', alignItems: 'center', gap: 8, height: 44, marginBottom: 8, padding: '0 14px 0 4px', width: 'fit-content', maxWidth: 260,
-              background: 'linear-gradient(#2a1630, #160b1c)', borderRadius: 24, border: '2px solid #e2b13c', color: '#fff3cf', fontFamily: '"Playfair Display", Georgia, serif', fontWeight: 900,
-              fontSize: 22, boxShadow: '0 4px 10px rgba(0,0,0,0.45)', opacity: (1 - i * 0.13) * pop, transform: `scale(${pop}) translateX(${(1 - pop) * -60}px)`, transformOrigin: 'left center', whiteSpace: 'nowrap', overflow: 'hidden'}}>
-              {rond(x.pseudo ?? '', x.n ?? 0, 36)}{court(x.pseudo)}
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-};
+// Toile prête quand personne n'attend : l'invitation respire, une main dorée montre le chat (plus de croquis d'attente).
+const Invitation: React.FC<{t: number; appel: string}> = ({t, appel}) => (
+  <div data-testid="idle" style={{position: 'absolute', left: T.x, top: T.y + 80, width: T.size, textAlign: 'center', fontFamily: '"Archivo Black", sans-serif', color: '#3a2b6b', zIndex: 3}}>
+    <div style={{fontSize: 50, lineHeight: 1.08, transform: `scale(${1 + 0.035 * Math.sin(t * 2.6)})`}}>TON PORTRAIT<br />ICI ?</div>
+    <div style={{fontFamily: '"Playfair Display", Georgia, serif', fontStyle: 'italic', fontWeight: 700, fontSize: 32, marginTop: 22, color: '#c8323a'}}>
+      {appel === 'abonnement' ? 'abonne-toi ou écris « moi »' : <>écris{' '}<b style={{fontStyle: 'normal', fontSize: 38, display: 'inline-block', transform: `scale(${1 + 0.12 * Math.max(0, Math.sin(t * 4))})`}}>« moi »</b>{' '}dans le chat</>}
+    </div>
+    <div style={{fontSize: 54, marginTop: 26, transform: `translateY(${8 * Math.sin(t * 4)}px)`}}>👇</div>
+  </div>
+);
