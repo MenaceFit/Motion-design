@@ -169,26 +169,26 @@ export const WechatDivision: React.FC = () => {
   const punch = cut !== undefined ? ease(t, cut, 0.3, 1.06, 1) : 1;
   const hits = [T.p60, T.p180, T.ben, T.ici];
   const flash = [...hits, ...cuts].reduce((m, a) => Math.max(m, t >= a && t < a + 0.1 ? 1 - (t - a) / 0.1 : 0), 0);
-  const shake = [T.p60 + 0.25, T.ben].some((a) => t >= a && t < a + 0.2) ? (random(frame) - 0.5) * 18 : 0;
+  const shake = [0.08, T.p60, 3.4, T.ben].some((a) => t >= a && t < a + 0.2) ? (random(frame) - 0.5) * 18 : 0;
   const gold = sc === 3 && t >= T.ben ? ease(t, T.ben, 0.3, 0, 0.9) : 0;
 
   return (
     <AbsoluteFill style={{background: '#04071c', transform: `translate(${shake}px,${shake * 0.6}px) scale(${punch})`}}>
       <Stars gold={gold} />
 
-      {/* 1 — hook : contact WeChat (flouté) + bas Division + 60 € */}
+      {/* 1 — hook « cash » : photo plein cadre + 60 € dès la frame 0, teaser 180 €, slam de la capture WeChat */}
       {sc === 0 && <>
-        <Center top={60} s={ease(t, 0, 0.2, 1.12, 1)}><Txt size={50} color={C.yellow}>BAS NIKE DIVISION 🕸</Txt></Center>
-        <div style={{position: 'absolute', left: 60, top: 170, transform: `rotate(-4deg) scale(${ease(t, 0, 0.25, 1.06, 1)})`}}>
-          <Phone w={520} h={640} />
-          <div style={{position: 'absolute', left: 0, width: 520, top: -26, display: 'flex', justifyContent: 'center'}}><Chip label="CONTACT WECHAT" bg={C.wc} size={34} /></div>
-        </div>
-        {t >= T.div && <div style={{position: 'absolute', left: 470, top: 560, transform: `rotate(5deg) translateX(${ease(t, T.div, 0.3, 700, 0, Easing.out(Easing.back(1.2)))}px)`}}>
-          <Photo src="wechat/division.jpg" w={510} h={680} />
-          <Tag t={t} at={T.p60 - 0.25} v="60€" x={-60} y={430} rot={-7} />
+        <Center top={34} s={ease(t, 0, 0.18, 1.3, 1)}><Txt size={72} color={C.yellow}>LE DIVISION 🕸</Txt></Center>
+        <div style={{position: 'absolute', left: W / 2 - 460, top: 150, transform: `rotate(-2deg) scale(${ease(t, 0, 0.3, 1.18, 1) * (t >= T.div && t < T.div + 0.25 ? ease(t, T.div, 0.25, 1.05, 1) : 1)}) translateY(${t >= 3.18 ? ease(t, 3.18, 0.3, 0, -40) : 0}px)`}}>
+          <Photo src="wechat/division.jpg" w={920} h={1180} />
+          <div style={{position: 'absolute', left: -30, top: 20, transform: `scale(${1.2 * (t >= T.p60 && t < T.p60 + 0.3 ? ease(t, T.p60, 0.3, 1.3, 1) : 1)})`, transformOrigin: 'top left'}}>
+            <Tag t={t} at={0.05} v="60€" x={0} y={0} rot={-8} /></div>
+          </div>
+        {t >= T.p60 && <div style={{position: 'absolute', left: 30, top: 1370, transform: `scale(${pop(t, T.p60 + 0.1, 0.35)}) rotate(-4deg)`}}><Chip label="🇫🇷 REVENTE 180€" bg={C.green} size={46} /></div>}
+        {t >= 3.18 && <div style={{position: 'absolute', left: 640, top: 1040, transform: `translateY(${ease(t, 3.18, 0.28, 900, 0, Easing.out(Easing.back(1.4)))}px) rotate(6deg)`}}>
+          <Phone w={400} h={520} glow={C.wc} />
+          <div style={{position: 'absolute', left: 0, width: 400, top: -26, display: 'flex', justifyContent: 'center'}}><Chip label="📱 SUR WECHAT" bg={C.wc} size={34} /></div>
         </div>}
-        {t >= T.wc && <div style={{position: 'absolute', left: 260, width: W - 300, top: 1290, display: 'flex', justifyContent: 'center', transform: `scale(${pop(t, T.wc, 0.35)}) rotate(-3deg)`}}>
-          <Chip label="📱 TROUVÉ SUR WECHAT" bg={C.yellow} size={44} /></div>}
       </>}
 
       {/* 2 — WeChat = messagerie privée chinoise */}
@@ -258,7 +258,7 @@ export const WechatDivision: React.FC = () => {
         </>}
       </>}
 
-      <Character t={t} sc={sc} />
+      {sc > 0 && <Character t={t} sc={sc} />}
       <div style={{position: 'absolute', left: 0, top: 0, height: 10, width: (W * frame) / durationInFrames, background: C.yellow, boxShadow: `0 0 14px ${C.yellow}`}} />
       {cuts.map((a, i) => t >= a - 0.1 && t < a + 0.28 ? (
         <div key={i} style={{position: 'absolute', top: 0, height: 1920, width: 260, left: interpolate(t, [a - 0.1, a + 0.28], [W + 40, -320]),

@@ -6,8 +6,10 @@ Z, UI, J = f"{L}/zzfx", f"{L}/uisfx/cinematic", f"{L}/jsfxr"
 ev = []
 def a(src, at, vol): ev.append({"src": src, "at": round(at, 3), "volume": vol})
 a(f"{UI}/notification.wav", 0.0, 0.4); a(f"{Z}/pop.wav", 0.02, 0.25)
-a(f"{Z}/swoosh.wav", 0.78, 0.3); a(f"{Z}/swoosh.wav", 1.81, 0.2); a(f"{Z}/impact.wav", 2.06, 0.4); a(f"{S}/count_last.wav", 2.06, 0.35)
-a(f"{Z}/pop.wav", 3.74, 0.3)
+a(f"{Z}/swoosh.wav", 0.78, 0.2); a(f"{Z}/impact.wav", 2.06, 0.4); a(f"{S}/count_last.wav", 2.06, 0.35)
+a(f"{Z}/impact.wav", 0.08, 0.45); a(f"{S}/count_last.wav", 0.08, 0.3)  # 60 € dès la frame 0
+a(f"{Z}/swoosh.wav", 3.18, 0.35); a(f"{Z}/impact.wav", 3.42, 0.35)  # slam capture WeChat
+a(f"{Z}/pop.wav", 2.16, 0.3)  # chip revente 180 €
 for k in [4.9, 7.1, 12.56, 16.82, 18.82]: a(f"{Z}/swoosh.wav", k - 0.1, 0.35); a(f"{UI}/typing.wav", k, 0.18)
 a(f"{UI}/notification.wav", 5.2, 0.35); a(f"{Z}/pop.wav", 5.5, 0.3); a(f"{Z}/pop.wav", 6.14, 0.3); a(f"{Z}/pop.wav", 6.44, 0.3)
 a(f"{Z}/pop.wav", 7.84, 0.3); a(f"{Z}/swoosh.wav", 8.0, 0.2)
