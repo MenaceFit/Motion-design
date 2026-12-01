@@ -107,7 +107,7 @@ export const RubanAbonne: React.FC<{fx: Fx[]; t: number}> = ({fx, t}) => {
   const a = t - c.t0, inK = backOut(clamp(a / 0.45)), out = clamp((a - 2.3) / 0.5);
   const places = (c.x as Fx & {places?: number}).places ?? 0;
   return (
-    <div data-testid="abonne" style={{position: 'absolute', left: 1080 * (1 - inK) - 1200 * out * out + 300, top: 222, width: 760, height: 76, zIndex: 24, pointerEvents: 'none',
+    <div data-testid="abonne" style={{position: 'absolute', left: 1080 * (1 - inK) - 1200 * out * out + 300, top: 256, width: 760, height: 76, zIndex: 24, pointerEvents: 'none',
       background: 'linear-gradient(#8e1a28, #5e0d18)', border: '4px solid #e2b13c', borderRadius: 36, boxShadow: '0 10px 24px rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center',
       gap: 14, padding: '0 26px', boxSizing: 'border-box', color: '#fff3cf', fontFamily: '"Playfair Display", Georgia, serif', whiteSpace: 'nowrap', overflow: 'hidden'}}>
       <span style={{fontSize: 34}}>⭐</span>

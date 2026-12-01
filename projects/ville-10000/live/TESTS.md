@@ -1,5 +1,15 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
+Exécution du 2026-12-01 (soir : « COMMENTE, même une lettre », abonné = +20 places, peinture 1,5 s, cadre animé) :
+`npm test` **117/117** (dont 3 nouveaux : déclencheur « tout »/« moi », priorité +20/0/3, mise à jour unique des anciens
+`reglages.json`). Navigateur, tests de la scène de Londres et du déroulé : 13/14 puis 14/14 — le test du décor vérifiait
+l'état du peintre APRÈS 1,8 s de mesures, alors que la peinture ne dure plus que 1,5 s (vérification déplacée pendant
+la peinture). « Peintre fluide » : d'abord en échec avec la peinture plus rapide (écart médian 56–64 px > 45) ; corrigé
+par la visée sur le trajet connu (`cibleAvance`) : 28–33 px, 0 pic, sur quatre essais. Nouveaux contrôles : affiche
+« COMMENTE / même une lettre », « +20 PLACES DANS LA FILE », reflet du cadre qui tourne, liseré de progression qui
+avance pendant la peinture. Vidéo de démonstration : QC OK (-14,0 LUFS, 1080 × 1920, 30 i/s ; avertissement : image
+figée 1,8 s quand le rideau est fermé).
+
 Exécution du 2026-12-01 (mise en page recalée sur la référence ref15 : panneaux à taille réelle, file 2 × 7 photos,
 toile de 488 px, bulle au-dessus du chapeau ; qualité : photos TikTok en 720 px, textes fixes, neige allégée) :
 `npm test` 114/115 (seul échec : le seuil de vitesse « 15 portraits < 500 ms », déjà en échec sur cette machine avant
