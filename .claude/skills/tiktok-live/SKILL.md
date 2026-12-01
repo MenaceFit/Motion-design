@@ -50,7 +50,7 @@ Réglages utilisateur : `live/reglages.json` (tiktok, objectif, palier, rythme, 
 | `Decor.tsx` + `londres.css` | SVG original : ciel, étoiles, lune, nuages, **Big Ben à l'heure réelle** (redessiné 1×/s, `React.memo`), Parlement, grande roue, pont, bus/taxi/péniche, Tamise, guirlande, oiseaux ; boucles en CSS (GPU) |
 | `Peintre.tsx` | personnage original ; bras droit en cinématique inverse : `ik` (bout du pinceau → toile, coude vers le bas) pour peindre/montrer, `ikMain` (main + angle du pinceau) pour les poses proches ; corps penché pris en compte |
 | `Toile.tsx` | WebGL 1 brut : même shader en étapes que le mur 3D (+ chemin simple pour monogramme/invitation), sortie sRGB prémultipliée ; `brushUV` |
-| `Panneaux.tsx` | enseigne (lettres qui ondulent + éclat lettre par lettre), barre de likes, file (médaillons numérotés), galerie (cadres dorés, envol), plaque, bulle |
+| `Panneaux.tsx` | `ZONE` + `ATELIER`/`versVideo`, enseigne (texte fixe + rebond), barre de likes, file 2 × 7 (photos numérotées), néon ABONNE-TOI, plaque, bulle |
 | `Feux.tsx` | particules canvas 2D additives, pas de temps réel (indépendant des img/s), boucle active seulement pendant un tir |
 Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau testée (toujours sur la toile).
 
@@ -58,14 +58,22 @@ Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau te
 - Mini-jeu « Devine le dessin » et croquis d'attente RETIRÉS à la demande de l'utilisateur (git : avant le 30/11 si
   besoin de les retrouver). File vide = toile prête + gestes d'attente du gentleman (`geste(t)` dans Peintre.tsx :
   cent pas, salue, montre la toile, coup de chapeau, moustache ; un geste / 6 s, transitions par les ressorts).
-- `BulleBD` (Panneaux.tsx) : toute parole dans une bulle posée dans `ZONE.parole` (bande libre au-dessus de la toile),
-  queue jusqu'à la bouche (`teteMonde()` = même transformation que le dessin de la tête), texte écrit au rythme de la
-  voix (`voix.duree`). Test e2e : texte complet = réplique, pointe de la queue à < 45 px de la bouche.
+- `BulleBD` (Panneaux.tsx) : toute parole dans une bulle posée dans `ZONE.parole` (colonne de gauche, bas à y 816, juste
+  au-dessus du chapeau), queue qui descend à gauche du chapeau jusqu'à la joue (`teteMonde()` converti par `versVideo`),
+  texte écrit au rythme de la voix (`voix.duree`). Test e2e : texte complet = réplique, queue à < 95 px de la bouche et à
+  sa gauche, bulle au-dessus du chapeau.
 - Peinture (30/11 soir) : `PARTS` = 5 couches de touches (55 % du temps, UN passage chacune) + glacis (45 %, aller-retour)
   qui révèle la photo (640 px) par touches douces le long de `chemin()`, puis voile uniforme 72 % à la fin. Rythme normal
   4 s. Anticipation du bras = 2·v/w avec la raideur réelle (`rig.wm`) : écart pinceau/peinture sous la limite du test.
-- Cadrage : `<div data-testid="scene">` en `scale(0.9)` depuis (540, 196) : coordonnées internes inchangées (pinceau,
-  cibles, bulle) ; zones TikTok visibles avec `?zones` ; `scripts/cadrage.mjs` = captures avec zones.
+- Mise en page (01/12, référence ref15) : PANNEAUX À TAILLE RÉELLE en coordonnées vidéo (`ZONE.abonne/file/enseigne/
+  likes/pile/parole`), file 2 × 7 photos de 86 px (`FILE_*`, `placeFile`). ATELIER (toile, chevalet, gentleman, Foule,
+  plaque) = `<div data-testid="scene">` en `translate(0,195) scale(0.85)` : coordonnées « atelier » (`ZONE.toile`
+  551/771/574 -> vidéo 468/850/488 px) ; `versVideo()` convertit ; `window.__live.peintre.pinceau/cible/bouche/chapeau`
+  et `window.__live.toile` sont en coordonnées VIDÉO. Stations du gentleman calées sur `ZONE.toile.x`, pinceau 238.
+  Zones TikTok visibles avec `?zones` ; `scripts/cadrage.mjs <dossier>` = captures (file pleine avec photos) + zones.
+- Qualité dans le live : textes fixes (rebond toutes les 8 s), ampoules par paliers, neige 44 flocons, Bitter pour les
+  petits textes, `main.tsx` garde k = 1 entre 0,94 et 1,06 ; photos TikTok demandées en 720 px (`versionsHD`, repli
+  sur la miniature), petites photos lissées (median 7) au lieu d'accentuées.
 - Tableau peint (`Peinture.tsx`) : 5 couches de touches, `posees(1)` = toutes (piège : somme des parts ≠ 1 en flottant).
 
 ## Jeu séparé « La Tour des 10 000 » (`--scene tour`)

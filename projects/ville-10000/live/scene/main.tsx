@@ -20,7 +20,10 @@ const root = document.getElementById('root')!;
 const hint = document.getElementById('hint');
 let stage = {x: 0, y: 0, k: 1};
 const fit = () => {
-  const k = Math.min(innerWidth / W, innerHeight / H);
+  let k = Math.min(innerWidth / W, innerHeight / H);
+  // presque 1:1 (source « Lien » de 1080 × 1904, barre de quelques pixels…) : on garde 1 pixel = 1 pixel, quelques pixels
+  // du bord sont rognés, au lieu de rééchantillonner TOUTE l'image à 99 % (ce qui la rend floue, textes compris)
+  if (k > 0.94 && k < 1.06) k = 1;
   stage = {k, x: Math.round((innerWidth - W * k) / 2), y: Math.round((innerHeight - H * k) / 2)};
   root.style.transform = `translate(${stage.x}px, ${stage.y}px) scale(${k})`;
   // l'astuce ne s'affiche que s'il y a des bandes noires (donc hors du cadre capturé)

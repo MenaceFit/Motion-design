@@ -27,7 +27,7 @@ const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147
 // au lieu d'une par élément) : ~40 animations au lieu de ~330, le navigateur ne recalcule presque plus de styles.
 const calque: React.CSSProperties = {position: 'absolute', left: 0, top: 0, overflow: 'visible'};
 const Etoiles: React.FC<{o?: number}> = ({o = 1}) => {
-  const stars = useMemo(() => {const r = rng(42); return Array.from({length: 110}, () => ({x: r() * W, y: r() * 980, s: 0.8 + r() * 2.2, d: r() * 4}));}, []);
+  const stars = useMemo(() => {const r = rng(42); return Array.from({length: 70}, () => ({x: r() * W, y: r() * 980, s: 1.2 + r() * 2.2, d: r() * 4}));}, []);
   return (
     <div style={{...calque, width: W, height: 980, opacity: o}}>
       {[0, 1, 2, 3, 4].map((g) => (
@@ -259,14 +259,16 @@ const Soleil: React.FC = () => (
 );
 /** neige qui tombe (CSS) + sapin de Noël illuminé */
 const Neige: React.FC = () => {
-  const f = useMemo(() => {const r = rng(99); return Array.from({length: 120}, () => ({x: r() * W, y: r() * 1960, s: 1.5 + r() * 4, o: 0.5 + r() * 0.5}));}, []);
+  // Qualité du live : peu de flocons, plus gros et plus lents (comme la référence). Une neige fine et dense partout
+  // oblige l'encodeur vidéo à tout ré-encoder à chaque image : il baisse alors la netteté de TOUTE l'image.
+  const f = useMemo(() => {const r = rng(99); return Array.from({length: 44}, () => ({x: r() * W, y: r() * 1960, s: 3 + r() * 3.5, o: 0.6 + r() * 0.4}));}, []);
   // calque k : flocons d'autant plus gros qu'ils tombent vite (parallaxe)
   return (
     <div data-testid="neige" style={{...calque, width: W, height: H, overflow: 'hidden', pointerEvents: 'none'}}>
-      {[0, 1, 2, 3].map((k) => (
+      {[0, 1].map((k) => (
         <svg key={k} className="ldn-snow" width={W} height={3920} viewBox={`0 0 ${W} 3920`}
-          style={{...calque, top: -1960, willChange: 'transform', animationDuration: `${16 - k * 3}s`, animationDelay: `${-k * 2.7}s`}}>
-          {f.map((p, i) => (i % 4 === k ? [0, 1960].map((dy) => <circle key={`${i}-${dy}`} cx={p.x} cy={p.y + dy} r={p.s * (0.75 + k * 0.17)} fill="#fff" opacity={p.o} />) : null))}
+          style={{...calque, top: -1960, willChange: 'transform', animationDuration: `${24 - k * 6}s`, animationDelay: `${-k * 4.1}s`}}>
+          {f.map((p, i) => (i % 2 === k ? [0, 1960].map((dy) => <circle key={`${i}-${dy}`} cx={p.x} cy={p.y + dy} r={p.s * (0.85 + k * 0.25)} fill="#fff" opacity={p.o} />) : null))}
         </svg>
       ))}
     </div>

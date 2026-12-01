@@ -11,6 +11,26 @@ sharp.cache(false);                    // aucune copie gardée en cache par shar
 sharp.concurrency(2);
 
 /** Téléchargement borné : délai, taille, type de contenu, redirections. */
+/**
+ * Versions grand format d'une photo de profil TikTok. Les messages du live n'apportent souvent que la MINIATURE
+ * (100 × 100 px) : peinte sur une toile de ~490 px, elle serait floue. Le CDN de TikTok sert la même photo en 720 px si on
+ * remplace la taille dans l'adresse (« ~c5_100x100 » -> « ~c5_720x720 », « cropcenter:100:100 » -> « :720:720 »).
+ * Rien n'est garanti (adresse signée refusée, format changé) : l'appelant essaie ces versions puis revient toujours à
+ * l'adresse d'origine. Hors CDN de TikTok : aucune variante.
+ */
+export function versionsHD(url) {
+  if (typeof url !== 'string' || !/^https?:\/\/[^/]*(tiktokcdn|ibyteimg|byteimg|muscdn|tiktokv)[^/]*\//i.test(url)) return [];
+  const [chemin, ...reste] = url.split('?'), q = reste.length ? `?${reste.join('?')}` : '';
+  const out = new Set();
+  for (const taille of [720, 1080]) {
+    const v = chemin
+      .replace(/([~_])(c5_)?(\d{2,3})x(\d{2,3})(?=[._~])/g, (m, a, c5 = '', w, h) => Number(w) < 400 && w === h ? `${a}${c5}${taille}x${taille}` : m)
+      .replace(/(cropcenter|resize|crop)(:)(\d{2,3}):(\d{2,3})/g, (m, k, c, w, h) => Number(w) < 400 && w === h ? `${k}${c}${taille}:${taille}` : m);
+    if (v !== chemin) out.add(v + q);
+  }
+  return [...out];
+}
+
 export async function fetchImage(url, {timeoutMs = 5000, maxBytes = MAX_BYTES} = {}) {
   if (!url || !/^https?:\/\//i.test(url)) return {buf: null, raison: 'pas de photo'};
   const ctl = new AbortController();

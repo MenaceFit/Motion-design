@@ -335,7 +335,7 @@ test('Londres : décor animé, Big Ben à l’heure réelle, peintre dont le pin
     let surToile = 0, mesures = 0;
     for (let i = 0; i < 12; i++) {
       const l = await live();
-      if (l.phase === 'peinture') {mesures++; const [x, y] = l.peintre.pinceau; if (x >= 470 && x <= 980 && y >= 850 && y <= 1360) surToile++;}
+      if (l.phase === 'peinture') {mesures++; const [x, y] = l.peintre.pinceau, T = l.toile; if (x >= T.x - 24 && x <= T.x + T.size + 24 && y >= T.y - 24 && y <= T.y + T.size + 24) surToile++;}
       await sleep(150);
     }
     assert.ok(mesures > 3 && surToile === mesures, `pinceau sur la toile ${surToile}/${mesures}`);
@@ -370,8 +370,11 @@ test('Londres : la voix du peintre parle à chaque action (bulle = réplique, bo
     // bulle de BD : le texte s'écrit au rythme de la voix puis est complet ; la queue pointe sur la bouche du gentleman
     await waitFor(async () => (await page.getByTestId('bulle').innerText()).trim() === texte, {timeout: 6000, what: 'bulle = réplique complète'});
     const pointe = (await page.getByTestId('bulle-queue').getAttribute('data-pointe')).split(',').map(Number);
+    // (la bulle est au-dessus du chapeau : la queue descend à gauche du chapeau et s'arrête contre la joue)
     const lvres = (await live()).peintre.bouche;
-    assert.ok(Math.hypot(pointe[0] - lvres[0], pointe[1] - lvres[1]) < 45, `queue -> bouche : ${pointe} / ${lvres}`);
+    assert.ok(Math.hypot(pointe[0] - lvres[0], pointe[1] - lvres[1]) < 95 && pointe[0] < lvres[0], `queue -> joue : ${pointe} / bouche ${lvres}`);
+    const bb = await page.getByTestId('bulle').locator('div').first().boundingBox();
+    assert.ok(bb.y + bb.height <= (await live()).peintre.chapeau[1] + 30, 'la bulle ne cache pas le chapeau');
     let bouche = 0;
     for (let i = 0; i < 20 && !bouche; i++) {if ((await live()).peintre.parle > 0.1) bouche++; await sleep(80);}
     assert.ok(bouche, 'la bouche bouge pendant qu’il parle');

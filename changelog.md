@@ -439,3 +439,21 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Organisation reprise (principes, nos propres éléments) : appel à l'abonnement en néon arc-en-ciel tout en haut, file
   sur deux rangées (16 cases), enseigne compacte, barre de likes fine, pile des 3 derniers arrivés à gauche, carte
   « rejoint la file » compacte qui se pose au-dessus de la file (elle couvrait l'enseigne et la toile).
+
+## 2026-12-01 (20) — Live : mise en page recalée sur la référence ref15 (file, textes, grand tableau) + qualité dans le live
+- Capture d'un live de référence mesurée en coordonnées vidéo (quadrillage, échelle et recadrage du téléphone
+  calculés). Nôtre : panneaux réduits à 0,9, file de 8 × 2 photos de 68 px, toile de ~405 px. Maintenant : panneaux à
+  taille réelle aux tailles de la référence (néon 60 px, enseigne 58/36 px, en-tête de file 30 px), file 2 × 7 photos de
+  86 px avec badges et étoiles, toile de 488 px peints (cadre crème, pseudo dans la bande du bas), gentleman ~810 px
+  (groupe « atelier » à l'échelle 0,85, pinceau 238, stations calées sur la toile). Bulle déplacée au-dessus du chapeau
+  (colonne de gauche) : elle ne cache plus jamais le tableau. Captures côte à côte avec la référence vérifiées.
+- Bug trouvé sur les captures : la pile des derniers arrivés affichait 5 pilules au lieu de 3 (clés React en double :
+  plusieurs arrivées dans la même image) -> clé unique.
+- « Je perds de la qualité avec le lien » : causes trouvées côté scène et corrigées. (1) TikTok n'envoie souvent que la
+  miniature 100 px des photos de profil -> demande en 720 px au CDN (repli sur l'adresse d'origine) + petites photos
+  lissées façon peinture au lieu d'accentuées (test : 3× moins de marches d'escalier qu'un agrandissement brut).
+  (2) Réduction 0,9 de toute la scène supprimée. (3) Échelle aimantée à 1 entre 0,94 et 1,06 (une source de 1080 × 1904
+  rééchantillonnait toute l'image à 99 %). (4) Textes fixes : les lettres qui ondulent, le néon arc-en-ciel qui tourne
+  et la barre qui défile étaient ré-encodés à chaque image. (5) Neige 120 -> 44 flocons, scintillement doux. (6) Police
+  Bitter (empattements épais) pour les petits textes. Non vérifiable ici : le rendu final dans LIVE Studio et le débit
+  de l'utilisateur ; le dépannage « image floue » liste les réglages à contrôler.

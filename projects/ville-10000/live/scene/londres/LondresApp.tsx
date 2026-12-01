@@ -12,7 +12,7 @@ import {Foule} from './Foule';
 import {Peintre, pinceauMonde, teteMonde, geste as gesteRepos, TraineePinceau, pasPoses, type PeintreEtat} from './Peintre';
 import {Peinture, pinceauUV, posees, touches, tableaux, PAPIER} from './Peinture';
 import '@fontsource/caveat/700.css';
-import {Enseigne, BarreLikes, PanneauFile, PanneauAbonne, Plaque, BulleBD, ZONE} from './Panneaux';
+import {Enseigne, BarreLikes, PanneauFile, PanneauAbonne, Plaque, BulleBD, ZONE, ATELIER, versVideo, SLAB} from './Panneaux';
 import {Feux, lancerFeux, feuxActifs} from './Feux';
 import {voix} from './voix';
 import {Album, Reactions, PanneauVote, Partage, Record, type Annonce} from './Album';
@@ -20,9 +20,12 @@ import './londres.css';
 
 const BULLES = ['Brilliant !', 'Magnifique !', 'Quel style !', 'Chef-d’œuvre !', 'Lovely !', 'Superbe !'];
 const T = ZONE.toile;
-const ALBUM_X = 808, ALBUM_Y = 864;   // compteur de l'album, au-dessus du coin droit de la toile
+const ALBUM_X = 22, ALBUM_Y = 432;    // compteur de l'album (coordonnées vidéo) : colonne de gauche, sous la pile
 const NOM = ZONE.nom.h;
-export const CADRE = 0.9;   // échelle de la scène (hors décor) : marges sûres sur tous les téléphones
+// La toile, le chevalet et le gentleman sont dessinés en coordonnées « atelier » puis affichés à l'échelle ATELIER.s
+// (0,85) ; les panneaux, eux, sont à taille réelle (aucune réduction : textes nets). Tv = la toile en coordonnées vidéo.
+const [TVX, TVY] = versVideo([T.x, T.y]);
+const Tv = {x: TVX, y: TVY, size: T.size * ATELIER.s};
 const backOut = (x: number) => {const c = 1.70158; const y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y;};
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease3 = (x: number) => {const k = clamp(x); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;};
@@ -193,7 +196,7 @@ export const LondresApp: React.FC = () => {
   const prepares = useRef(new Set<number>());
   for (const sd of [seed, ...(next ? [next.n * 13] : [])]) if (!prepares.current.has(sd)) {prepares.current.add(sd); setTimeout(() => touches(sd), 0); if (prepares.current.size > 30) prepares.current.clear();}
   const uv = etat === 'peinture' && !signe ? pinceauUV(reveal, seed) : null;
-  const plume: [number, number] = [T.x + 30 + ecrit * (T.size - 60), T.y + T.size + 36 + 8 * Math.sin(t * 30)];
+  const plume: [number, number] = [T.x + 30 + ecrit * (T.size - 60), T.y + T.size + NOM / 2 + 4 + 8 * Math.sin(t * 30)];
   const cible: [number, number] | null = signe ? plume : uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
   const couleur = signe ? '#1d1832' : couleurPinceau.current || (it?.look?.tenue ?? '#ff4f8b');
   // quand il parle (sans peindre), il regarde le public ; au repos, il regarde la toile quand il la montre
@@ -228,6 +231,7 @@ export const LondresApp: React.FC = () => {
   // la voix a priorité : la bulle affiche exactement ce que dit le peintre
   if (voix.texte) {bulle = voix.texte; bulleAge = voix.age; bulleDuree = voix.duree;}
   const tete = teteMonde(peintreProps);
+  const teteV = {bouche: versVideo(tete.bouche), chapeau: versVideo(tete.chapeau)};
 
   const recent = [...(state?.recent ?? [])].reverse();
   const envol = realActive && ph?.phase === 'effacement' && it && !it.retire ? {item: it, k: ph.k} : null;
@@ -249,7 +253,7 @@ export const LondresApp: React.FC = () => {
     demo: isDemo && ph ? {phase: ph.phase, k: ph.k, reveal, erase} : null,
     portraitLoaded: !!portrait?.loaded, portraitIsPhoto: photo,
     queue: state?.queue?.length ?? 0, total: state?.total ?? 0, sounds: sound.loaded(), fps: currentFps(), qualite: 'haute', qualiteAuto: false,
-    peintre: {etat, pinceau: tip, parle: peintreProps.parle, t, cible, bouche: tete.bouche, chapeau: tete.chapeau, geste: etat === 'repos' ? g.nom : null, public: peintreProps.public}, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
+    toile: Tv, peintre: {etat, pinceau: versVideo(tip), parle: peintreProps.parle, t, cible: cible && versVideo(cible), bouche: teteV.bouche, chapeau: teteV.chapeau, geste: etat === 'repos' ? g.nom : null, public: peintreProps.public}, voix: voix.etat(), vote: state?.vote ?? null, ambiance, partage: !!partage, record: !!record, album: {visible: albumVisible, total: albumTotal}, reactions: reactions.length, feux: feuxActifs(), textures: null, labels: 0, portraitCache: 0,
     scene: sceneAff.id, rideau: rideauK,
     heap: (performance as unknown as {memory?: {usedJSHeapSize: number}}).memory?.usedJSHeapSize ?? null};
 
@@ -257,17 +261,19 @@ export const LondresApp: React.FC = () => {
     <div style={{position: 'absolute', inset: 0, width: 1080, height: 1920, overflow: 'hidden'}}>
       <MemoDecor now={now} scene={sceneAff.id} />
       <Feux />
-      {/* CADRAGE : toute la scène (hors décor) est réduite à 0,9 sous l'enseigne -> rien dans les bords que rognent les
-          téléphones allongés, la toile et le gentleman restent au-dessus des commentaires de TikTok (bas-gauche) */}
-      <div data-testid="scene" style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, transform: `scale(${CADRE})`, transformOrigin: '540px 196px'}}>
-      {/* chevalet (derrière la toile) */}
-      <svg width={1080} height={1920} style={{position: 'absolute', inset: 0}}>
-        <line x1={T.x + 40} y1={T.y + T.size} x2={T.x - 20} y2={1760} stroke="#7a4a22" strokeWidth={18} strokeLinecap="round" />
-        <line x1={T.x + T.size - 40} y1={T.y + T.size} x2={T.x + T.size + 30} y2={1760} stroke="#7a4a22" strokeWidth={18} strokeLinecap="round" />
-        <line x1={T.x + T.size / 2} y1={T.y - 40} x2={T.x + T.size / 2 + 40} y2={1780} stroke="#6a3f1c" strokeWidth={16} strokeLinecap="round" />
-        <rect x={T.x - 22} y={T.y + T.size + NOM + 10} width={T.size + 44} height={16} rx={5} fill="#8b5a2b" />
-        {ambiance && <rect data-testid="ambiance" x={T.x - 60} y={T.y - 58} width={T.size + 120} height={T.size + NOM + 116} rx={40} fill={ambiance} opacity={0.28 + 0.08 * Math.sin(t * 2)} style={{filter: 'blur(18px)'}} />}
-        <rect x={T.x - 16} y={T.y - 14} width={T.size + 32} height={T.size + NOM + 22} rx={4} fill="#fbf6e9" stroke={ambiance ?? '#8b5a2b'} strokeWidth={ambiance ? 12 : 8} />
+      {/* ATELIER (toile, chevalet, gentleman, petits spectateurs) : coordonnées « atelier » affichées à l'échelle 0,85
+          -> gentleman de ~810 px, zone peinte de 488 px comme la référence ; les panneaux sont dessinés à taille réelle */}
+      <div data-testid="scene" style={{position: 'absolute', left: 0, top: 0, width: 1080 / ATELIER.s, height: 1920 / ATELIER.s, transformOrigin: '0 0',
+        transform: `translate(${ATELIER.x}px, ${ATELIER.y}px) scale(${ATELIER.s})`}}>
+      {/* chevalet (derrière la toile) : trois pieds jusqu'en bas de l'image, tablette, cadre crème façon polaroïd */}
+      <svg width={1080 / ATELIER.s} height={1920 / ATELIER.s} style={{position: 'absolute', inset: 0}}>
+        <line x1={T.x + 50} y1={T.y + T.size} x2={T.x - 30} y2={2010} stroke="#7a4a22" strokeWidth={20} strokeLinecap="round" />
+        <line x1={T.x + T.size - 50} y1={T.y + T.size} x2={T.x + T.size + 40} y2={2010} stroke="#7a4a22" strokeWidth={20} strokeLinecap="round" />
+        <line x1={T.x + T.size / 2} y1={T.y - 50} x2={T.x + T.size / 2 + 30} y2={2030} stroke="#6a3f1c" strokeWidth={18} strokeLinecap="round" />
+        <rect x={T.x + T.size / 2 - 48} y={T.y - 54} width={96} height={34} rx={5} fill="#8b5a2b" stroke="#4a2c12" strokeWidth={3} />
+        <rect x={T.x - 34} y={T.y + T.size + NOM + 10} width={T.size + 68} height={20} rx={6} fill="#8b5a2b" stroke="#4a2c12" strokeWidth={3} />
+        {ambiance && <rect data-testid="ambiance" x={T.x - 60} y={T.y - 58} width={T.size + 120} height={T.size + NOM + 116} rx={40} fill={ambiance} opacity={0.3} style={{filter: 'blur(18px)'}} />}
+        <rect x={T.x - 20} y={T.y - 20} width={T.size + 40} height={T.size + NOM + 28} rx={5} fill="#fbf6e9" stroke={ambiance ?? '#8b5a2b'} strokeWidth={ambiance ? 12 : 7} />
       </svg>
       <div style={{position: 'absolute', left: T.x, top: T.y, width: T.size, height: T.size}}>
         <Peinture source={active ? src as CanvasImageSource : null} cle={active && it ? `${it.n}:${isDemo ? 'd' + Math.round(shown!.t0) : 'r'}:${src ? 1 : 0}` : 'vide'}
@@ -277,8 +283,8 @@ export const LondresApp: React.FC = () => {
       <Signature texte={active && it && !isDemo ? it.pseudo : ''} k={ecrit} x={T.x} y={T.y + T.size} w={T.size} h={NOM} />
       {active && !isDemo && ph && (ph.phase === 'pose' || ph.phase === 'effacement') && (() => {
         const g = ph.phase === 'pose' ? clamp((ph.k - 0.42) / 0.12) : 1 - clamp(ph.k * 3);
-        return g > 0 ? <div data-testid="cadre-dore" style={{position: 'absolute', left: T.x - 26, top: T.y - 24, width: T.size + 52, height: T.size + NOM + 42, boxSizing: 'border-box',
-          border: '14px solid #e2b13c', borderRadius: 6, boxShadow: `0 0 ${20 + 30 * g}px rgba(255,200,61,${0.7 * g}), inset 0 0 0 3px #8a6416`, opacity: g,
+        return g > 0 ? <div data-testid="cadre-dore" style={{position: 'absolute', left: T.x - 30, top: T.y - 28, width: T.size + 60, height: T.size + NOM + 46, boxSizing: 'border-box',
+          border: '16px solid #e2b13c', borderRadius: 6, boxShadow: `0 0 ${20 + 30 * g}px rgba(255,200,61,${0.7 * g}), inset 0 0 0 3px #8a6416`, opacity: g,
           transform: `scale(${1.25 - 0.25 * backOut(g)})`, pointerEvents: 'none', zIndex: 4}} /> : null;
       })()}
       {/* vernis : un reflet de lumière balaie le tableau fini (une fois, pendant la signature) */}
@@ -292,34 +298,36 @@ export const LondresApp: React.FC = () => {
       <Eclaboussures tip={etat === 'peinture' && !signe ? pinceauMonde(peintreProps) : null} couleur={couleur} t={t} />
       {idle && <Invitation t={t} appel={state?.appel ?? 'commentaire'} />}
       <Foule fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
-      <svg width={1080} height={1920} style={{position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none'}}>
+      <svg width={1080 / ATELIER.s} height={1920 / ATELIER.s} style={{position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none'}}>
         <Peintre {...peintreProps} />
         <TraineePinceau couleur={couleur} t={t} />
       </svg>
-      <Enseigne appel={state?.appel ?? 'commentaire'} party={party ? {kind: party.kind, atteint: party.atteint, prochain: party.prochain, k: (nowFrame() - party.at) / 165, scene: `${sceneVoulue.icone} ${sceneVoulue.nom}`} : null} />
+      <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} />
+      </div>
+      {/* PANNEAUX à taille réelle (coordonnées vidéo) */}
+      <Enseigne t={t} appel={state?.appel ?? 'commentaire'} party={party ? {kind: party.kind, atteint: party.atteint, prochain: party.prochain, k: (nowFrame() - party.at) / 165, scene: `${sceneVoulue.icone} ${sceneVoulue.nom}`} : null} />
       {state?.session && <BarreLikes likes={state.session.likes ?? 0} objectif={state.session.likesObjectif ?? 500} base={state.session.likesBase ?? 0} prochaine={`${prochaineScene.court} ${prochaineScene.icone}`} />}
       <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} message={ticker({t, album: albumTotal, vote: !!state?.vote, appel: state?.appel ?? 'commentaire'})} />
       <PanneauAbonne t={t} abonnes={state?.session?.abonnes ?? 0} objectif={state?.session?.objectif ?? 20} places={state?.prioriteAbonne ?? 0} />
       {envol && (() => {
-        // le tableau fini s'envole vers l'album (en haut à droite de la toile) en tournant un peu
+        // le tableau fini s'envole vers l'album (colonne de gauche) en tournant un peu
         const k = ease3(envol.k), img = tableaux.get(envol.item.n);
-        const x0 = T.x, y0 = T.y, x1 = ALBUM_X + 10, y1 = ALBUM_Y - 30, s0 = 1, s1 = 0.16;
-        const sc = s0 + (s1 - s0) * k;
-        return <div data-testid="envol" style={{position: 'absolute', left: x0 + (x1 - x0) * k, top: y0 + (y1 - y0) * k - 160 * Math.sin(Math.PI * k), width: T.size, height: T.size,
-          transformOrigin: '0 0', transform: `scale(${sc}) rotate(${-10 * Math.sin(Math.PI * k)}deg)`, zIndex: 7, border: '14px solid #e2b13c', boxSizing: 'border-box',
+        const x0 = Tv.x, y0 = Tv.y, x1 = ALBUM_X + 6, y1 = ALBUM_Y - 20, s1 = 0.1;
+        const sc = 1 + (s1 - 1) * k;
+        return <div data-testid="envol" style={{position: 'absolute', left: x0 + (x1 - x0) * k, top: y0 + (y1 - y0) * k - 160 * Math.sin(Math.PI * k), width: Tv.size, height: Tv.size,
+          transformOrigin: '0 0', transform: `scale(${sc}) rotate(${-10 * Math.sin(Math.PI * k)}deg)`, zIndex: 30, border: '14px solid #e2b13c', boxSizing: 'border-box',
           boxShadow: '0 12px 30px rgba(0,0,0,0.5)', background: img ? `url(${img}) center/cover` : '#fbf6e9', opacity: k > 0.92 ? (1 - k) / 0.08 : 1}} />;
       })()}
-      <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} />
       <Reactions items={reactions} />
       {state?.vote && <PanneauVote vote={state.vote} t={t} />}
       {partage && <Partage pseudo={partage.pseudo ?? ''} age={(nowFrame() - partage.at) / FPS} />}
       {record && <Record n={record.n ?? 0} age={(nowFrame() - record.at) / FPS} />}
-      {(state?.partages ?? 0) > 0 && <div data-testid="partages" style={{position: 'absolute', left: 66, top: 726, zIndex: 6, transform: 'rotate(-2deg)', background: '#ffc83d', color: '#1d1832',
-        borderRadius: 16, padding: '2px 12px', fontFamily: 'system-ui, sans-serif', fontWeight: 900, fontSize: 24}}>🔁 {state!.partages} partage{state!.partages! > 1 ? 's' : ''}</div>}
+      {(state?.partages ?? 0) > 0 && <div data-testid="partages" style={{position: 'absolute', left: 22, top: 482, zIndex: 6, background: '#ffc83d', color: '#1d1832',
+        borderRadius: 18, padding: '3px 14px', fontFamily: SLAB, fontWeight: 900, fontSize: 22, boxShadow: '0 4px 10px rgba(0,0,0,0.4)'}}>🔁 {state!.partages} partage{state!.partages! > 1 ? 's' : ''}</div>}
       {albumTotal > 0 && (() => {const dernier = [...tableaux.keys()].pop();
         return <div data-testid="album-compteur" style={{position: 'absolute', left: ALBUM_X, top: ALBUM_Y, zIndex: 6, display: 'flex', alignItems: 'center', gap: 8,
-          background: '#141a44', color: '#fff3cf', border: '3px solid #e2b13c', borderRadius: 18, padding: '4px 14px 4px 6px', fontFamily: '"Playfair Display", Georgia, serif', fontWeight: 900, fontSize: 22,
-          transform: `scale(${1 + 0.04 * Math.sin(t * 2.4)})`, transformOrigin: 'right center'}}>
+          background: '#141a44', color: '#fff3cf', border: '3px solid #e2b13c', borderRadius: 20, padding: '4px 14px 4px 6px', fontFamily: SLAB, fontWeight: 900, fontSize: 22,
+          boxShadow: '0 4px 10px rgba(0,0,0,0.4)'}}>
           {dernier !== undefined && <img data-testid="tableau-galerie" src={tableaux.get(dernier)} alt="" style={{width: 34, height: 34, borderRadius: 6, objectFit: 'cover', border: '2px solid #e2b13c'}} />}
           📚 {albumTotal} portrait{albumTotal > 1 ? 's' : ''}</div>;})()}
       {albumVisible && <Album items={state!.album!.items} total={albumTotal} age={albumAge} duree={ALBUM_S} />}
@@ -327,22 +335,20 @@ export const LondresApp: React.FC = () => {
       <RubanAbonne fx={fx} t={t} />
       <CarteRejoint fx={fx} t={t} queue={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
       {/* la parole passe devant tout le reste (cartes, rubans) */}
-      <BulleBD texte={bulle} age={bulleAge} duree={bulleDuree} bouche={tete.bouche} chapeau={tete.chapeau} />
+      <BulleBD texte={bulle} age={bulleAge} duree={bulleDuree} bouche={teteV.bouche} chapeau={teteV.chapeau} />
       {hearts.map((h) => Array.from({length: Math.min(4, Math.ceil((h.count ?? 1) / 8))}, (_, i) => (
-        <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 880 + i * 16, top: 1480, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>
+        <div key={`${h.at}-${i}`} className="ldn-heart" style={{left: 900 + i * 16, top: 1500, fontSize: 34, ['--dx' as string]: `${(i - 1.5) * 30}px`, animationDelay: `${i * 0.15}s`} as React.CSSProperties}>❤️</div>
       )))}
-      {!online && <div data-testid="offline" style={{position: 'absolute', left: 70, top: 1240, fontSize: 18, color: '#ff9d9d', opacity: 0.8, fontFamily: 'system-ui, sans-serif'}}>● reconnexion…</div>}
-      </div>
+      {!online && <div data-testid="offline" style={{position: 'absolute', left: 24, top: 150, fontSize: 18, color: '#ff9d9d', opacity: 0.8, fontFamily: 'system-ui, sans-serif'}}>● reconnexion…</div>}
       {sound.blocked && <div onClick={() => sound.resume()} style={{position: 'absolute', bottom: 40, left: 110, cursor: 'pointer', background: 'rgba(0,0,0,0.7)', color: '#fff',
         padding: '14px 22px', borderRadius: 16, fontSize: 28, fontFamily: 'system-ui, sans-serif'}}>🔈 cliquer pour activer le son</div>}
       <Rideau k={rideauK} t={t} titre={rideauK > 0.9 ? sceneVoulue.nom : null} icone={sceneVoulue.icone} />
       {new URLSearchParams(location.search).has('zones') && <>
-        {/* zones de l'interface TikTok LIVE : en-tête, commentaires (bas-gauche), boutons (droite), bords rognés */}
-        <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 200, background: 'rgba(255,0,60,0.28)'}} />
-        <div style={{position: 'absolute', left: 0, top: 1267, width: 713, height: 653, background: 'rgba(255,0,60,0.22)'}} />
-        <div style={{position: 'absolute', left: 940, top: 1000, width: 140, height: 760, background: 'rgba(255,0,60,0.22)'}} />
-        <div style={{position: 'absolute', left: 0, top: 0, width: 96, height: 1920, background: 'rgba(0,160,255,0.25)'}} />
-        <div style={{position: 'absolute', right: 0, top: 0, width: 96, height: 1920, background: 'rgba(0,160,255,0.25)'}} />
+        {/* zones de l'interface TikTok LIVE (mesurées sur la capture ref15) : en-tête, commentaires (bas-gauche), bords rognés */}
+        <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 180, background: 'rgba(255,0,60,0.28)'}} />
+        <div style={{position: 'absolute', left: 0, top: 1500, width: 760, height: 420, background: 'rgba(255,0,60,0.22)'}} />
+        <div style={{position: 'absolute', left: 0, top: 0, width: 40, height: 1920, background: 'rgba(0,160,255,0.25)'}} />
+        <div style={{position: 'absolute', right: 0, top: 0, width: 40, height: 1920, background: 'rgba(0,160,255,0.25)'}} />
       </>}
     </div>
   );
@@ -369,7 +375,7 @@ function ticker({t, album, vote, appel}: {t: number; album: number; vote: boolea
 const Signature: React.FC<{texte: string; k: number; x: number; y: number; w: number; h: number}> = ({texte, k, x, y, w, h}) => {
   if (!texte || k <= 0) return null;
   const court = [...texte].slice(0, 16).join('');
-  const fs = Math.min(50, (w - 40) / Math.max(4, court.length) * 1.9);
+  const fs = Math.min(66, (w - 40) / Math.max(4, court.length) * 1.9);
   return (
     <div data-testid="signature" style={{position: 'absolute', left: x, top: y + 4, width: w, height: h, overflow: 'hidden', zIndex: 3,
       clipPath: `inset(0 ${(1 - k) * 100}% 0 0)`}}>
@@ -405,12 +411,12 @@ const Pile: React.FC<{fx: import('../LiveApp').Fx[]; items: Item[]}> = ({fx, ite
         const a = (now - x.at) / FPS, pop = i === 0 ? backOut(clamp(a / 0.3)) : 1;
         const photo = items.find((w) => w.n === x.n)?.peinture, nom = [...(x.pseudo ?? '')].slice(0, 13).join('');
         return (
-          <div key={x.at} style={{display: 'flex', alignItems: 'center', gap: 7, height: 38, marginBottom: 6, padding: '0 12px 0 3px', width: 'fit-content', maxWidth: Z.w,
-            background: 'linear-gradient(#2a1630, #160b1c)', borderRadius: 20, border: '2px solid #e2b13c', color: '#fff3cf', fontFamily: '"Playfair Display", Georgia, serif',
-            fontWeight: 900, fontSize: 19, boxShadow: '0 4px 10px rgba(0,0,0,0.45)', opacity: (1 - i * 0.15) * pop, transform: `translateX(${(1 - pop) * -50}px)`, whiteSpace: 'nowrap', overflow: 'hidden'}}>
-            {photo ? <img src={photo} alt="" style={{width: 30, height: 30, borderRadius: '50%', objectFit: 'cover', flex: 'none', border: '2px solid #f6ecd0'}} />
-              : <span style={{width: 30, height: 30, borderRadius: '50%', background: AVC[(x.n ?? 0) % AVC.length], color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 15, flex: 'none', border: '2px solid #fff'}}>{[...nom][0]?.toUpperCase() ?? '?'}</span>}
+          <div key={`${x.at}-${x.n}-${i}`} style={{display: 'flex', alignItems: 'center', gap: 9, height: 50, marginBottom: 8, padding: '0 16px 0 4px', width: 'fit-content', maxWidth: Z.w, boxSizing: 'border-box',
+            background: 'rgba(22,12,30,0.86)', borderRadius: 25, border: '2px solid rgba(226,177,60,0.8)', color: '#ffd56b', fontFamily: SLAB,
+            fontWeight: 900, fontSize: 22, boxShadow: '0 4px 10px rgba(0,0,0,0.45)', opacity: (1 - i * 0.12) * pop, transform: `translateX(${(1 - pop) * -50}px)`, whiteSpace: 'nowrap', overflow: 'hidden'}}>
+            {photo ? <img src={photo} alt="" style={{width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', flex: 'none', border: '2px solid #f6ecd0'}} />
+              : <span style={{width: 40, height: 40, borderRadius: '50%', background: AVC[(x.n ?? 0) % AVC.length], color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 19, flex: 'none', border: '2px solid #fff'}}>{[...nom][0]?.toUpperCase() ?? '?'}</span>}
             {nom}
           </div>
         );
@@ -421,11 +427,11 @@ const Pile: React.FC<{fx: import('../LiveApp').Fx[]; items: Item[]}> = ({fx, ite
 
 // Toile prête quand personne n'attend : l'invitation respire, une main dorée montre le chat (plus de croquis d'attente).
 const Invitation: React.FC<{t: number; appel: string}> = ({t, appel}) => (
-  <div data-testid="idle" style={{position: 'absolute', left: T.x, top: T.y + 80, width: T.size, textAlign: 'center', fontFamily: '"Archivo Black", sans-serif', color: '#3a2b6b', zIndex: 3}}>
-    <div style={{fontSize: 50, lineHeight: 1.08, transform: `scale(${1 + 0.035 * Math.sin(t * 2.6)})`}}>TON PORTRAIT<br />ICI ?</div>
-    <div style={{fontFamily: '"Playfair Display", Georgia, serif', fontStyle: 'italic', fontWeight: 700, fontSize: 32, marginTop: 22, color: '#c8323a'}}>
-      {appel === 'abonnement' ? 'abonne-toi ou écris « moi »' : <>écris{' '}<b style={{fontStyle: 'normal', fontSize: 38, display: 'inline-block', transform: `scale(${1 + 0.12 * Math.max(0, Math.sin(t * 4))})`}}>« moi »</b>{' '}dans le chat</>}
+  <div data-testid="idle" style={{position: 'absolute', left: T.x, top: T.y + 96, width: T.size, textAlign: 'center', fontFamily: '"Archivo Black", sans-serif', color: '#3a2b6b', zIndex: 3}}>
+    <div style={{fontSize: 64, lineHeight: 1.08}}>TON PORTRAIT<br />ICI ?</div>
+    <div style={{fontFamily: '"Playfair Display", Georgia, serif', fontStyle: 'italic', fontWeight: 700, fontSize: 40, marginTop: 26, color: '#c8323a'}}>
+      {appel === 'abonnement' ? 'abonne-toi ou écris « moi »' : <>écris{' '}<b style={{fontStyle: 'normal', fontSize: 48, display: 'inline-block', transform: `scale(${1 + 0.1 * Math.max(0, Math.sin(t * 4)) ** 8})`}}>« moi »</b>{' '}dans le chat</>}
     </div>
-    <div style={{fontSize: 54, marginTop: 26, transform: `translateY(${8 * Math.sin(t * 4)}px)`}}>👇</div>
+    <div style={{fontSize: 64, marginTop: 30, transform: `translateY(${8 * Math.sin(t * 4)}px)`}}>👇</div>
   </div>
 );

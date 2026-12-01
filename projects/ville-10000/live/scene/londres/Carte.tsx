@@ -39,9 +39,10 @@ export const CarteRejoint: React.FC<{fx: Fx[]; t: number; queue: Item[]}> = ({fx
   const swing = 12 * Math.exp(-2.4 * a) * Math.cos(a * 8.5);
   const kv = clamp((a - (D - 0.6)) / 0.6), ev = kv * kv * (3 - 2 * kv);
   const [sx, sy] = placeFile(rang);
-  const hx = Math.min(880, Math.max(300, sx)), hy = 236;                 // accroché au-dessus de la file, près de sa case
-  const cx = hx + (sx - hx) * ev, cy = hy - 420 * (1 - chute) + (sy - hy - 60) * ev - 50 * Math.sin(Math.PI * ev);
-  const scale = 0.58 * (1 - 0.6 * ev);
+  // accrochée dans la colonne de gauche (sur Big Ben) : elle ne cache plus le néon ni la file, puis s'envole vers sa case
+  const hx = 186, hy = 436;
+  const cx = hx + (sx - hx) * ev, cy = hy - 520 * (1 - chute) + (sy - hy - 60) * ev - 70 * Math.sin(Math.PI * ev);
+  const scale = 0.5 * (1 - 0.55 * ev);
   const it = queue.find((q) => q.n === n);
   const photo = it?.peinture ?? null;
   return (
@@ -106,7 +107,7 @@ export const RubanAbonne: React.FC<{fx: Fx[]; t: number}> = ({fx, t}) => {
   const a = t - c.t0, inK = backOut(clamp(a / 0.45)), out = clamp((a - 2.3) / 0.5);
   const places = (c.x as Fx & {places?: number}).places ?? 0;
   return (
-    <div data-testid="abonne" style={{position: 'absolute', left: 1080 * (1 - inK) - 1200 * out * out + 150, top: 1290, width: 780, height: 70, zIndex: 24, pointerEvents: 'none',
+    <div data-testid="abonne" style={{position: 'absolute', left: 1080 * (1 - inK) - 1200 * out * out + 300, top: 222, width: 760, height: 76, zIndex: 24, pointerEvents: 'none',
       background: 'linear-gradient(#8e1a28, #5e0d18)', border: '4px solid #e2b13c', borderRadius: 36, boxShadow: '0 10px 24px rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center',
       gap: 14, padding: '0 26px', boxSizing: 'border-box', color: '#fff3cf', fontFamily: '"Playfair Display", Georgia, serif', whiteSpace: 'nowrap', overflow: 'hidden'}}>
       <span style={{fontSize: 34}}>⭐</span>

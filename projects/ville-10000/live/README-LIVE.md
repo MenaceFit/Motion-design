@@ -1,10 +1,15 @@
 # Live « Le peintre de Londres » — mode d'emploi
 
-**Mise en page (29/11, inspirée de l'organisation du live de référence, avec nos propres décor, personnage et
-textes)** : enseigne bordeaux et or « ÉCRIS « MOI » » en grandes lettres classiques, file d'attente en **vraies photos**
-(étoile dorée + numéro, « +N »), panneau **« ⭐ ABONNE-TOI ⭐ » à ampoules** (avec l'objectif d'abonnés du live),
-**grande toile** et plaque « Portrait n° » dessous, **ruban
-« pseudo s'abonne »**, tout recentré avec des marges (plus rien de coupé sur les bords, plus de rideaux sur les côtés).
+**Mise en page (01/12, recalée sur la capture d'un live de référence, mesurée en coordonnées vidéo 1080 × 1920 ;
+nos propres décor, personnage et textes)** : panneaux à droite, **à taille réelle** (plus aucune réduction : textes nets),
+aux mêmes tailles que la référence : néon **« ⭐ ABONNE-TOI ⭐ »** (titre 60 px, ampoules en chenillard, objectif
+d'abonnés), **file d'attente** « FILE D'ATTENTE (n) · 🎨 n aujourd'hui » en **2 rangées de 7 grandes photos (86 px)**
+numérotées (badge doré pour le n°1, étoile sur la rangée qui passe bientôt, « +N » au-delà de 14, le nouvel arrivé
+grossit puis prend sa place), pied « un commentaire « moi » = ta place dans la file » ; enseigne **« ÉCRIS « MOI » »**
+(58 px) ; **grande toile : 488 px peints** (avant ~405) dans un cadre crème façon polaroïd, le pseudo écrit à la main
+dans la bande du bas, plaque « Portrait n° » sous la tablette du chevalet. Colonne de gauche : Big Ben, barre de likes,
+les 3 derniers arrivés (photo + pseudo), compteur de l'album et la bulle du gentleman. Ruban « pseudo s'abonne » sur le
+panneau ABONNE-TOI.
 
 **Version finale (refonte)** :
 - **Le Gentleman de Londres** : haut-de-forme, monocle à chaînette dorée, moustache en guidon, redingote, gilet bordeaux
@@ -117,7 +122,8 @@ spectateur qui écrit « moi » passe aussitôt. Si ton ancien `reglages.json` c
 lignes sont simplement ignorées (avertissement au lancement).
 
 **Bulles de BD** : chaque parole du gentleman (réplique enregistrée ou phrase écrite) s'affiche dans une bulle posée
-au-dessus de la toile, avec une **queue qui va jusqu'à sa bouche** et le suit (marche, saut, penché). Le texte s'écrit
+dans la colonne de gauche, **juste au-dessus de son chapeau** (elle ne cache jamais le tableau), avec une **queue qui
+descend à gauche du chapeau jusqu'à sa joue** et le suit (marche, saut, penché). Le texte s'écrit
 vite (au plus tard au tiers de la réplique) : on lit pendant qu'il parle. Quand il parle au public, il **regarde la caméra**.
 
 **Peinture (version du 30/11, soir — vitesse et qualité des références ref11/ref14)** : un portrait se peint en **2 s**,
@@ -127,10 +133,31 @@ seconde, touches de plus en plus fines, puis le **glacis** : le pinceau repasse 
 touches encore visible. Pendant la signature, un **reflet de vernis** balaie le tableau. Planche des étapes :
 `node scripts/etapes-peinture.mjs <dossier> [photo]`.
 
-**Cadrage** : toute la scène (hors décor) est réduite à 0,9 sous l'enseigne : plus rien dans les bords que rognent les
-téléphones très allongés (≈ 9 % de chaque côté), la toile et le gentleman restent au-dessus des commentaires de TikTok
-(bas-gauche) et à gauche de la colonne de boutons (droite). Pour vérifier : ouvre la scène avec `?zones` (zones de
-l'interface TikTok dessinées par-dessus) ou lance `node scripts/cadrage.mjs`.
+**Cadrage (01/12)** : les panneaux sont à taille réelle (1 px de la scène = 1 px de la vidéo). Seuls la toile, le
+chevalet et le gentleman sont dessinés à l'échelle 0,85 (gentleman de ~810 px de haut, comme la référence). Tout tient
+entre 22 et 1 030 px de large (marges des téléphones allongés) et sous l'en-tête de TikTok (180 px). Comme sur la
+référence, le bas du gentleman passe sous les commentaires. Pour vérifier : ouvre la scène avec `?zones` (zones de
+l'interface TikTok dessinées par-dessus) ou lance `node scripts/cadrage.mjs <dossier>` (file pleine de 16 spectateurs
+avec photos).
+
+## Qualité de l'image : ce que la scène fait elle-même (01/12)
+Ce qui faisait perdre de la qualité **avant même LIVE Studio**, et qui est corrigé :
+1. **Photos de profil floues** : pendant le live, TikTok n'envoie souvent que la **miniature de 100 × 100 px** ; peinte
+   sur une toile de ~490 px, elle était agrandie près de 5 fois. Le serveur demande maintenant la même photo en
+   **720 px** au serveur d'images de TikTok (même adresse, taille changée) et ne revient à la miniature que si TikTok
+   refuse. Si seule la miniature est disponible, elle est lissée façon peinture à l'huile au lieu d'être accentuée (plus
+   de gros pixels). Ce point ne se vérifie qu'en vrai live : regarde si les portraits sont nets.
+2. **Scène réduite à 90 %** : toute l'image (textes compris) était rééchantillonnée, donc un peu floue. Les panneaux sont
+   maintenant à taille réelle, avec des textes plus grands (tailles de la référence).
+3. **Source presque à la bonne taille** (ex. 1080 × 1904) : la scène était réduite à 99 %, et toute l'image devenait
+   floue. Elle reste maintenant à 1 pixel pour 1 pixel, quelques pixels du bord sont rognés.
+4. **Textes qui bougeaient en permanence** (lettres qui ondulent, titre qui respire, néon arc-en-ciel qui tourne, barre
+   à rayures qui défile) : l'encodeur vidéo doit les refaire à chaque image et ils bavent dans le live. Ils sont
+   maintenant **fixes**, avec un petit rebond toutes les 8 s. Les ampoules clignotent par paliers.
+5. **Neige fine et dense, étoiles qui scintillent fort** : 120 flocons sur tout l'écran obligeaient l'encodeur à baisser
+   la netteté de toute l'image. Il reste 44 flocons plus gros et plus lents (comme la référence) et un scintillement doux.
+6. **Polices** : petits textes en **Bitter**, une police à empattements épais (les traits fins disparaissent à la
+   compression) ; contours nets sans flou.
 
 ## Qualité de l'image et du son, cadrage (à régler une fois dans TikTok LIVE Studio)
 Sur la capture d'un live envoyée le 29/11 (téléphone 1080 × 2412), la scène n'occupait qu'une bande de 1080 × 1920
@@ -271,5 +298,5 @@ Les nouveaux habitants sont dans `data/residents.json`. Un bilan chiffré (abonn
 | LIVE Studio refuse le lien | Le lien doit commencer par `https://` ; vérifie qu'il est à jour (il change à chaque lancement). |
 | « connexion impossible » à TikTok | Es-tu bien en live ? Le pseudo est-il le bon ? Mets à jour : `npm install tiktok-live-connector@latest`. |
 | « signature » / « rate limit » | Clé Euler Stream (eulerstream.com, vérifie leurs conditions) dans `live/cles.txt` : `EULER_API_KEY=`. |
-| Image floue dans le live | Voir section 4 : lien https ou OBS (1080×1920 natif) ; « ⚠ capture floue » dans la régie = fenêtre trop petite. |
+| Image floue dans le live | 1) Source « Lien » en **résolution personnalisée 1080 × 1920**, « Ajuster à l'écran », jamais agrandie à la main. 2) LIVE Studio → Paramètres → Vidéo : **1080 × 1920**, débit **6 000 kbit/s ou plus** (le débit compte plus que tout : à 2 500 kbit/s tout bave), encodeur matériel. 3) Régie : « Écran » doit afficher 1080 × 1920 ; « ⚠ capture floue » = source trop petite. 4) Test de débit montant : il faut au moins 10 Mbit/s. 5) Sinon OBS (section 4 B) : la meilleure qualité. |
 | « Modules installés pour un autre ordinateur » | Supprime `node_modules` et relance le lanceur. |

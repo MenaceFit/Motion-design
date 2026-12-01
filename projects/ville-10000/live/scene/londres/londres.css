@@ -1,6 +1,6 @@
 /* Décor de Londres : animations en CSS (composées par le GPU, quasi gratuites pour le processeur). */
 .ldn svg * { transform-box: fill-box; }
-@keyframes ldn-tw { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+@keyframes ldn-tw { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }   /* scintillement doux : moins de débit vidéo */
 .ldn-star { animation: ldn-tw 3.2s ease-in-out infinite; }
 @keyframes ldn-drift { from { transform: translateX(-520px) } to { transform: translateX(1600px) } }
 .ldn-cloud { animation: ldn-drift linear infinite; }
@@ -52,3 +52,6 @@
 /* neige qui tombe (scène « Londres sous la neige ») */
 @keyframes ldn-snow { 0% { transform: translate(0, 0) } 50% { transform: translate(18px, 980px) } 100% { transform: translate(-10px, 1960px) } }
 .ldn-snow { animation: ldn-snow linear infinite; }
+/* nouvel arrivé dans la file : grossit, reste un instant en avant, puis prend sa place (comme la référence ref15) */
+@keyframes ldn-arrive { 0% { transform: scale(0.2); opacity: 0 } 22% { transform: scale(1.32); opacity: 1 } 70% { transform: scale(1.22) } 100% { transform: scale(1) } }
+.ldn-arrive { animation: ldn-arrive 1.5s cubic-bezier(.34,1.56,.64,1) both; z-index: 2; }

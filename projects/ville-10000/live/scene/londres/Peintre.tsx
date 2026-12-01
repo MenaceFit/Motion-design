@@ -7,6 +7,7 @@
 //    des paillettes dorées suivent le geste ; avant de peindre il fait un moulinet de pinceau ;
 //  - recul pour admirer (main au menton, pouce levé), coup de chapeau pour saluer, saut de joie aux objectifs ;
 //  - clignement des yeux, reflet qui passe sur le monocle, bouche synchronisée sur la voix.
+import {ZONE} from './Panneaux';
 import React from 'react';
 
 export type PeintreEtat = 'repos' | 'accueil' | 'peinture' | 'admire' | 'salut' | 'fete';
@@ -25,7 +26,7 @@ export type PeintreProps = {
 const SOL_Y = 1700;                               // les pieds
 const EPAULE: [number, number] = [60, -556];      // épaule droite (bras du pinceau), repère du corps
 const EPAULE_G: [number, number] = [-52, -552];   // épaule gauche (palette)
-const L1 = 150, L2 = 138, BRP = 205;              // bras, avant-bras, pinceau (long pinceau d'artiste : il atteint toute la toile)
+const L1 = 150, L2 = 138, BRP = 238;              // bras, avant-bras, pinceau (long pinceau d'artiste : il atteint toute la grande toile)
 const HANCHE_Y = -345, CUISSE = 172, TIBIA = 158, CHEVILLE = 18;
 const PAS = 72;                                   // longueur d'un demi-pas (px)
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -67,21 +68,24 @@ function suivre(r: Ressort, but: number, w: number, dt: number) {
 }
 export type PoseRig = {x: number; y: number; lean: number; e: [number, number]; hand: [number, number]; tip: [number, number]; ang: number;
   pas: number; marche: number; chapeau: number; mainG: [number, number]; eG: [number, number]; jambes: {genou: [number, number]; cheville: [number, number]; leve: number}[]};
-const rig = {vc: [0, 0] as [number, number], pc: null as [number, number] | null, t: -1, x: R0(230), lean: R0(0), hx: R0(150), hy: R0(-420), ang: R0(70), pas: 0, marche: R0(0), chapeau: R0(0),
+const rig = {vc: [0, 0] as [number, number], pc: null as [number, number] | null, t: -1, x: R0(270), lean: R0(0), hx: R0(150), hy: R0(-420), ang: R0(70), pas: 0, marche: R0(0), chapeau: R0(0),
   pose: null as PoseRig | null, trace: [] as {x: number; y: number; t: number}[], dernierPas: 0, pasJoues: 0, wm: 30};
 /** pas posés (pour le son des pas) : compteur qui augmente à chaque pied qui touche le sol */
 export const pasPoses = () => rig.pasJoues;
 
 /** où se tient le gentleman (x des pieds), selon ce qu'il fait */
+// (coordonnées « atelier » : la toile commence à ZONE.toile.x = 551 et fait 574 de côté)
 function station({t, etat, k, cible}: PeintreProps) {
-  if (etat === 'peinture' && cible) return 285 + clamp((cible[0] - 560) * 0.35, 0, 120);
-  if (etat === 'accueil') return 330;
+  const TX = ZONE.toile.x;
+  // il se décale vers la droite quand le pinceau va loin, sans jamais passer devant la peinture
+  if (etat === 'peinture' && cible) return TX - 210 + clamp((cible[0] - TX - 80) * 0.32, 0, 150);
+  if (etat === 'accueil') return TX - 190;
   // rythme rapide (un portrait toutes les ~4 s) : il reste devant la toile, il ne fait plus d'allers-retours
-  if (etat === 'admire') return 330 - 14 * ease(k * 3);           // se redresse à peine pour admirer
-  if (etat === 'salut') return 330;
-  if (etat === 'fete') return 250;
+  if (etat === 'admire') return TX - 190 - 14 * ease(k * 3);      // se redresse à peine pour admirer
+  if (etat === 'salut') return TX - 190;
+  if (etat === 'fete') return TX - 250;
   const g = geste(t);
-  return g.n === 0 ? [205, 280, 230, 265][Math.floor(t / GESTE) % 4] : 250 + 12 * g.n;   // au repos : cent pas, puis un geste sur place
+  return g.n === 0 ? [245, 320, 270, 305][Math.floor(t / GESTE) % 4] : 290 + 12 * g.n;   // au repos : cent pas, puis un geste sur place
 }
 
 // Au repos (personne dans la file), un geste toutes les 6 s : il fait les cent pas, salue le public, montre la toile,

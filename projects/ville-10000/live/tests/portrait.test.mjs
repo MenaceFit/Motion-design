@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import sharp from 'sharp';
-import {makePortrait, fetchImage, lookColors, SIZE, ATLAS, blobRadius} from '../core/portrait.mjs';
+import {makePortrait, fetchImage, versionsHD, lookColors, SIZE, ATLAS, blobRadius} from '../core/portrait.mjs';
 import {startAvatarServer, FIX} from './helpers.mjs';
 
 let av;
@@ -122,4 +122,30 @@ test('couches du portrait : médaillon rond, croquis, encre, couleurs vives (pas
   assert.ok(sat / opaque > 0.25, `couleurs vives : ${(100 * sat / opaque).toFixed(1)} % de pixels saturés`);
   const b = px(SIZE + 256, 256)[2], edge = px(SIZE + 256, Math.round(256 - blobRadius(-Math.PI / 2)))[2];
   assert.ok(b > 200 && Math.abs(edge - 128) < 6, `forme : centre ${b}, bord ${edge} (≈128)`);
+});
+
+test('photo TikTok : la miniature 100 px est demandée en 720 px (adresse de repli conservée), rien hors du CDN de TikTok', async () => {
+  const sig = '?x-expires=1&x-signature=abc%3D';
+  assert.deepEqual(versionsHD(`https://p16-sign-va.tiktokcdn.com/tos-maliva-avt-0068/7310~c5_100x100.webp${sig}`)[0], `https://p16-sign-va.tiktokcdn.com/tos-maliva-avt-0068/7310~c5_720x720.webp${sig}`);
+  assert.deepEqual(versionsHD(`https://p77-sign-va.tiktokcdn.com/tos-maliva-avt-0068/ab~tplv-tiktokx-cropcenter:100:100.jpeg${sig}`)[0], `https://p77-sign-va.tiktokcdn.com/tos-maliva-avt-0068/ab~tplv-tiktokx-cropcenter:720:720.jpeg${sig}`);
+  assert.deepEqual(versionsHD('https://p16-sign.tiktokcdn-us.com/tos-useast5-avt-0068-tx/ab~c5_168x168.jpeg')[0], 'https://p16-sign.tiktokcdn-us.com/tos-useast5-avt-0068-tx/ab~c5_720x720.jpeg');
+  for (const u of ['https://p16.tiktokcdn.com/img/ab~c5_720x720.jpeg', 'http://127.0.0.1:8000/face/100x100.png', 'https://exemple.fr/ab~c5_100x100.jpg', '', null]) assert.deepEqual(versionsHD(u), [], String(u));
+  // grand format introuvable (hôte injoignable) : l'artiste ne lève pas, il peint un monogramme sans attendre des heures
+  const {prepare} = await import('../core/artist.mjs');
+  const t0 = Date.now();
+  const r = await prepare({pseudo: 'Hd', avatarUrl: 'https://p16-sign.tiktokcdn.invalid/avt/ab~c5_100x100.jpeg'}, {inline: true, fetchTimeoutMs: 1500});
+  assert.equal(r.peinture, null); assert.ok(r.secours); assert.ok(Date.now() - t0 < 6000, `${Date.now() - t0} ms`);
+});
+
+test('petite photo (100 px) : tableau 640 px lissé « peinture » (pas de pixels agrandis), grande photo : nette', async () => {
+  const {prepare} = await import('../core/artist.mjs');
+  const grand = fs.readFileSync(path.join(FIX, 'selfie.jpg'));
+  const petit = await sharp(grand).resize(100, 100).jpeg().toBuffer();
+  const [a, b] = await Promise.all([prepare({pseudo: 'P', avatarBuffer: petit}, {inline: true}), prepare({pseudo: 'G', avatarBuffer: grand}, {inline: true})]);
+  for (const r of [a, b]) assert.deepEqual([(await sharp(r.peinture).metadata()).width, (await sharp(r.peinture).metadata()).height], [640, 640]);
+  // marches d'escalier : différences entre pixels voisins (une miniature agrandie au plus proche en est pleine)
+  const marches = async (buf) => {const {data, info} = await sharp(buf).greyscale().raw().toBuffer({resolveWithObject: true}); let n = 0;
+    for (let y = 0; y < info.height; y++) for (let x = 1; x < info.width; x++) if (Math.abs(data[y * info.width + x] - data[y * info.width + x - 1]) > 24) n++; return n / (info.width * info.height);};
+  const brut = await sharp(petit).resize(640, 640, {kernel: 'nearest'}).jpeg().toBuffer();
+  assert.ok(await marches(a.peinture) < (await marches(brut)) / 3, `${await marches(a.peinture)} vs ${await marches(brut)}`);
 });
