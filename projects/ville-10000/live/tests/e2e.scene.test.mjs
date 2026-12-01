@@ -475,7 +475,7 @@ test('refonte : gentleman qui marche (pas posés), scènes qui changent à chaqu
     await waitFor(async () => (await live()).scene === 'coucher' && (await live()).rideau === 0, {timeout: 10000, what: 'scène coucher de soleil'});
     assert.ok(await page.getByTestId('tower-bridge').count(), 'Tower Bridge dans le décor');
     assert.ok(await nAnim() <= 60, `animations CSS du décor (coucher) : ${await nAnim()}`);
-    assert.match(await page.getByTestId('likes').innerText(), /NOUVELLE SCÈNE\s*:\s*LA NEIGE/);
+    assert.match(await page.getByTestId('likes').innerText(), /→\s*LA NEIGE/);   // barre compacte de la colonne de gauche : « ❤️ 25 % → LA NEIGE ❄️ »
     await page.screenshot({path: `${SHOTS}/londres-coucher.jpg`, type: 'jpeg', quality: 80});
     assert.deepEqual(errors, []);
   } finally {regie.close(); await page.close(); await srv.stop();}

@@ -26,7 +26,7 @@ export type PeintreProps = {
 const SOL_Y = 1700;                               // les pieds
 const EPAULE: [number, number] = [60, -556];      // épaule droite (bras du pinceau), repère du corps
 const EPAULE_G: [number, number] = [-52, -552];   // épaule gauche (palette)
-const L1 = 150, L2 = 138, BRP = 238;              // bras, avant-bras, pinceau (long pinceau d'artiste : il atteint toute la grande toile)
+const L1 = 150, L2 = 138, BRP = 262;              // bras, avant-bras, pinceau (long pinceau d'artiste : il atteint toute la grande toile)
 const HANCHE_Y = -345, CUISSE = 172, TIBIA = 158, CHEVILLE = 18;
 const PAS = 72;                                   // longueur d'un demi-pas (px)
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -77,8 +77,10 @@ export const pasPoses = () => rig.pasJoues;
 // (coordonnées « atelier » : la toile commence à ZONE.toile.x = 551 et fait 574 de côté)
 function station({t, etat, k, cible}: PeintreProps) {
   const TX = ZONE.toile.x;
-  // il se décale vers la droite quand le pinceau va loin, sans jamais passer devant la peinture
-  if (etat === 'peinture' && cible) return TX - 210 + clamp((cible[0] - TX - 80) * 0.32, 0, 150);
+  // il reste planté devant le chevalet pendant les 2 s de peinture (comme la référence) : le long pinceau et le buste
+  // qui se penche atteignent toute la toile. (Se décaler d'un bord à l'autre à chaque passage : le corps, plus lent que
+  // le pinceau, était toujours en retard et le bout du pinceau restait loin de la peinture.)
+  if (etat === 'peinture' && cible) return TX - 128;
   if (etat === 'accueil') return TX - 190;
   // rythme rapide (un portrait toutes les ~4 s) : il reste devant la toile, il ne fait plus d'allers-retours
   if (etat === 'admire') return TX - 190 - 14 * ease(k * 3);      // se redresse à peine pour admirer
@@ -150,13 +152,13 @@ export function animer(p: PeintreProps): PoseRig {
     const sp = Math.hypot(rig.vc[0], rig.vc[1]), cap = sp > 2500 ? 2500 / sp : 1;   // un saut (nouvelle couche) n'est pas une vitesse
     const av = 2 / rig.wm * cap;                                        // retard d'un ressort amorti à vitesse constante : 2·v/w
     // avance plafonnée : au demi-tour, la vitesse s'inverse et une avance non bornée ferait bondir la main
-    let ax = rig.vc[0] * av, ay = rig.vc[1] * av; const la = Math.hypot(ax, ay); if (la > 70) {ax *= 70 / la; ay *= 70 / la;}
+    let ax = rig.vc[0] * av, ay = rig.vc[1] * av; const la = Math.hypot(ax, ay); if (la > 100) {ax *= 100 / la; ay *= 100 / la;}   // (100 : grande toile)
     pa = {...p, cible: [p.cible[0] + ax, p.cible[1] + ay]};
   } else {rig.pc = null; rig.vc = [0, 0];}
   const v = voulu(pa, rig.x.v, y, rig.lean.v);
   // réactif quand la main suit le trait, plus doux quand elle doit aller loin (nouvelle couche, changement d'action)
   const loinMain = Math.hypot(v.hand[0] - rig.hx.v, v.hand[1] - rig.hy.v);
-  const wm = etat === 'peinture' && p.cible ? 13 + 17 * clamp(1 - (loinMain - 70) / 90) : v.w;   // continu : jamais d'à-coup
+  const wm = etat === 'peinture' && p.cible ? 15 + 23 * clamp(1 - (loinMain - 70) / 90) : v.w;   // continu : jamais d'à-coup (plus raide : grande toile, pinceau plus rapide)
   rig.wm = wm;
   suivre(rig.hx, v.hand[0], wm, dt); suivre(rig.hy, v.hand[1], wm, dt); suivre(rig.ang, v.ang, v.w * 0.9, dt);
   const gc = geste(t), chapeauGeste = etat === 'repos' && gc.n === 3 && gc.u > 0.22 && gc.u < 0.7 ? 1 : 0;
