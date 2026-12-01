@@ -5,6 +5,10 @@ description: Transforme un simple prompt (« fais une vidéo virale sur X ») en
 
 # Prompt → vidéo (texte 3D, 9:16)
 
+> **Aiguillage de style** : sujet marque/SaaS/business/productivité, ou demande « fond blanc »,
+> « minimal », « premium », « Apple » → skill `clarity-explainer` (`tools/clarity_build.py`, 2D,
+> ~2 min de rendu). Sinon (faits choc, psycho, motivation sur fond sombre) → cette skill (texte 3D).
+
 ## 1. Décisions à prendre seul (ne pas interroger l'utilisateur)
 - **Durée** : 20–35 s par défaut (viralité). Si l'utilisateur vise la rémunération TikTok : 61–75 s.
 - **Thème** selon le sujet : `neon` (psycho, cerveau, réseaux), `gold` (argent, réussite, luxe),

@@ -21,6 +21,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILE = os.path.join(ROOT, "references", "refs_profile.json")
 CONTENT_END = {"ref01": 45.0, "ref02": 29.5, "ref03": 62.3, "ref04": 36.5, "ref05": 25.3}
 STYLE_OF = {"ref01": "neon-explainer", "ref02": "golden-neuro", "ref03": "night-chat-story", "ref04": "minimal-line", "ref05": "minimal-line"}
+# Références ajoutées au profil sans motion.csv versionné (mesure : analyse() sur la vidéo sans carte de fin) :
+#   ref09 (clarity-white, 26,4 s de contenu, export Instagram) — fond blanc, transitions whip floutées.
+# Le profil par défaut (_range) reste celui des styles sombres ; --style clarity-white compare à ref09.
+STYLE_IGNORE = {"clarity-white": ["cuts_per_min"]}  # whips floutés : le détecteur de coupes ne les voit pas (0 coupe mesurée)
 
 
 def metrics(motion_rows, cuts, end=None, fps=30.0):
@@ -91,13 +95,17 @@ def main():
     prof = json.load(open(PROFILE))
     m = analyse(a.video)
     rng = prof["_range"]
+    single = False
     if a.style:
-        refs = [r for r in CONTENT_END if prof[r]["style"] == a.style]
-        rng = {k: [min(prof[r][k] for r in refs), max(prof[r][k] for r in refs)] for k in rng}
+        refs = [r for r in prof if not r.startswith("_") and prof[r]["style"] == a.style]
+        if not refs: sys.exit(f"style inconnu : {a.style}")
+        single = len(refs) == 1
+        rng = {k: [min(prof[r][k] for r in refs), max(prof[r][k] for r in refs)] for k in rng if k not in STYLE_IGNORE.get(a.style, [])}
     print(f"== Benchmark {os.path.basename(a.video)} vs références{' (' + a.style + ')' if a.style else ''}")
     ok = 0
     for k, (lo, hi) in rng.items():
         v = m[k]; tol = 0.15 * (hi - lo + 1e-6)
+        if single: tol = max(tol, 0.3 * max(abs(lo), abs(hi)))  # une seule référence : tolérance relative ±30 %
         st = "OK" if lo - tol <= v <= hi + tol else ("BAS" if v < lo else "HAUT")
         ok += st == "OK"
         print(f"  {k:<14} {v:>8}   refs [{lo} – {hi}]   {st}")

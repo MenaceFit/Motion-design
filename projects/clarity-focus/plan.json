@@ -1,0 +1,30 @@
+{
+  "slug": "clarity-focus",
+  "theme": "green",
+  "fps": 60,
+  "voice": {"engine": "pico", "speed": 1.12, "pitch": -60, "gap": 0.1},
+  "music": {"mood": "minimal", "bpm": 112, "seed": 5, "key": "C", "db": -21},
+  "scenes": [
+    {"type": "title", "text": "Ton focus vaut cher.", "accent": ["cher"], "symbol": "€", "lead": 2},
+    {"type": "dial", "text": "Parce que chaque minute", "serif": ["chaque", "minute"],
+     "body": "Chaque minute dispersée est une minute que tu ne récupères pas."},
+    {"type": "focus", "text": "Ton cerveau choisit.", "serif": ["choisit."],
+     "body": "Il ne suit vraiment qu’une seule chose à la fois."},
+    {"type": "cards", "text": "Et tout le monde le sollicite.",
+     "cards": [{"name": "Léa M.", "role": "Équipe produit", "quote": "Tu peux regarder ça vite fait ?"},
+               {"name": "Groupe Projet", "role": "3 nouveaux messages", "quote": "On en parle maintenant ?", "initials": "GP"},
+               {"name": "Agenda", "role": "Dans 5 min", "quote": "Point rapide (encore un).", "initials": "AG"}]},
+    {"type": "ring", "text": "Vingt-cinq minutes de vrai focus", "from": 0, "to": 25, "max": 25},
+    {"type": "hex", "text": "Des idées perdues. Un élan cassé. Des projets en pause.",
+     "items": [{"text": "Idées perdues", "say": "idées", "icon": "bulb"},
+               {"text": "Élan cassé", "say": "élan", "icon": "rocket"},
+               {"text": "Projets en pause", "say": "projets", "icon": "calendar"}]},
+    {"type": "words", "text": "Ceux qui avancent"},
+    {"type": "serif", "text": "ne forcent pas."},
+    {"type": "pills", "text": "Ils protègent leur temps. Une tâche. Zéro notif. Moins d'onglets. Ils disent non. Ils finissent avant de commencer.",
+     "items": [{"text": "Ils protègent leur temps", "say": "ils protègent"}, {"text": "Une tâche"}, {"text": "Zéro notif"},
+               {"text": "Moins d’onglets", "say": "moins"}, {"text": "Ils disent non"}, {"text": "Ils finissent avant de commencer", "say": "ils finissent"}]},
+    {"type": "punch", "text": "Le focus n'est pas un talent. C'est un choix.", "punch": "C'est un choix.", "hold": 0.4},
+    {"type": "outro", "handle": "@clarity.studio", "cta": "Abonne-toi", "hold": 1.5}
+  ]
+}

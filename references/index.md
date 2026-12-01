@@ -1,7 +1,9 @@
 # Index des références analysées
 
-Toutes les références : export TikTok re-téléchargé (H.264 30 fps, AAC 44,1 kHz stéréo), avec
-watermark TikTok animé et **carte de fin TikTok de ~3–4 s** (à exclure des mesures de rythme).
+ref01–08 : export TikTok re-téléchargé (H.264 30 fps, AAC 44,1 kHz stéréo), avec watermark TikTok
+animé et **carte de fin TikTok de ~3–4 s** (à exclure des mesures de rythme).
+ref09 : **export Instagram** (bouton « Télécharger ») : logo IG + pseudo en surimpression qui se déplace,
+**carte de fin grise IG de ~4 s** (à exclure aussi). Pleine résolution 1080×1920.
 
 | ID | Compte (watermark) | Format | Durée (contenu) | Plans | Durée moy. plan | Fiche de style |
 |---|---|---|---|---|---|---|
@@ -13,6 +15,7 @@ watermark TikTok animé et **carte de fin TikTok de ~3–4 s** (à exclure des m
 | ref06 | (série « Hugo », J-30) | 576×1024 (9:16) | 91,8 s (~89) | 20 | 4,6 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
 | ref07 | (série « Hugo », J-29) | 576×1024 (9:16) | 103,3 s (~99) | 21 | 4,9 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
 | ref08 | (série « Kevin », J-30) | 576×1024 (9:16) | 80,6 s (~77) | 30 | 2,7 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
+| ref09 | @divyansh.fx_ (export Instagram) | **1080×1920** (9:16), 30 fps HEVC | 30,4 s (26,4) | 11 devices, 0 coupe franche | 2,4 s | [Clarity White](visual-styles/clarity-white.md) |
 
 Notes :
 - Les 4 vidéos 16:9 sont des formats horizontaux publiés sur TikTok (bandes ou recadrage côté
@@ -32,3 +35,8 @@ Notes :
    → conclusion/punchline (+ CTA chez ref03).
 6. **Musique de fond discrète sous la voix** (nappes tonales/drone visibles au spectrogramme),
    SFX brefs et discrets, voix dominante.
+
+## Références non consultables
+| Lien | Pourquoi | Ce qu'on sait (métadonnées de page uniquement) |
+|---|---|---|
+| instagram.com/reel/DfcxCxTBVsw (@ultra.skills, 2026-11-07) | instagram.com bloqué par le réseau du conteneur ; absent de l'index Oriane | 166 117 vues · 3 419 j'aime · **9 146 commentaires** (5,5 % des vues) ; légende « Comment "ANIMATE" to receive the full effects » = mécanique **commentaire → DM** (aimant à prospects). Contenu vidéo **non vu** : fournir le fichier (enregistrement d'écran ou export) pour l'analyser. |

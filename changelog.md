@@ -173,3 +173,40 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   (moteur « file » de `tts_voice.py`). Mots placés sur la zone voisée au prorata des syllabes (±120 ms).
 - Connecteur ElevenLabs : génération possible mais « free generations busy » aux heures chargées ; l'audio généré n'est
   pas téléchargeable depuis le conteneur (api.us.elevenlabs.io, elevenlabsusercontent.com bloqués) → passer par un fichier.
+
+## 2026-12-01 — Nouveau style : Clarity White (ref09, fond blanc) + skill clarity-explainer
+### Référence
+- ref09 : export Instagram (signature @divyansh.fx_), 1080×1920 30 fps, 26,4 s de contenu + carte de
+  fin IG ~4 s. Premier style **clair** de la bibliothèque → fiche `references/visual-styles/clarity-white.md`.
+- Mesures : 11 devices en 26,4 s (2,4 s/plan), **0 coupe franche détectée** (tout en whips floutés),
+  -14,4 LUFS, LRA 2,6 LU, voix ≈ 2,7 mots/s, palette blanc 78 % / vert `#13b004`.
+- Reel @ultra.skills (lien fourni) **non consulté** : instagram.com bloqué (yt-dlp), absent de l'index
+  Oriane ; seules les métadonnées publiques ont été lues (mécanique « commentaire → DM », 5,5 % de
+  commentaires/vues) → `documentation/virality.md` §3b.
+
+### Créé
+- `templates/remotion-kinetic/src/clarity/` : thème (5 accents), `TypeLine` (type-on gris→encre,
+  grow/fixed, flou→net, serif accent, `fitSize`), effets (`DirBlur` flou SVG anisotrope, halos,
+  anneaux, crochets, ellipse tracée), 26 icônes line originales, 11 scènes-devices, transitions
+  whip/zoom/blur à chevauchement, compositions `ClarityStory` (60 fps) et `ClarityStory30`.
+- `tools/clarity_build.py` : plan → voix → scènes calées → SFX fonctionnels (`why`) → musique → mix →
+  rendu → finish → QC. Mood musical `minimal` dans `music_gen.py`.
+- Démo originale `projects/clarity-focus/plan.json` (« Ton focus vaut cher », 24,4 s) →
+  `documentation/test-renders/clarity_focus_demo.mp4` : QC OK, -13,8 LUFS, TP -2,5 dBTP,
+  synchro médiane -20 ms (avertissements : timings mot à mot Pico ±80–475 ms). Rendu 60 fps ≈ 2 min.
+- Polices Inter Tight + Instrument Serif (OFL). Skill `clarity-explainer` ; skills kinetic-typography,
+  motion-graphics, transition-design, sound-design, video-reference-analysis, prompt-to-video,
+  short-form-production mises à jour ; patterns A17–A27 au catalogue.
+- `compare_to_refs.py --style` sait comparer à un style unique (ref09 ajouté au profil).
+
+### Apprentissages (mesurés pendant les itérations)
+1. Benchmark v1 contre ref09 : mouvement 0,65 vs 1,83, plus long figé **4,1 s** (séquence pastilles
+   quasi immobile). Corrigé par dérive caméra par type, anneaux flous qui orbitent, cartes flottantes,
+   aiguille plus épaisse, push-in plus fort, transitions plus longues (0,22 + 0,34 s) → 0,88 et 1,6 s.
+2. Une partie du mouvement de ref09 vient du **filigrane Instagram animé** et du bruit HEVC des
+   dégradés (carte de différences) : ne pas viser l'égalité de `motion_mean`.
+3. Images blanches entre plans : faire démarrer l'entrée pendant la sortie ; 1er élément d'un plan à
+   `start` (« graine » visible) ; 1er mot du titre dès la frame 0.
+4. Texte sur 2 lignes et punchline décentrée : `fitSize` + `minWidth: 0` sur les colonnes flex.
+5. Le profil de benchmark par défaut (styles sombres) jugeait ref09 « trop clair » et « sans coupes » :
+   toujours comparer au style visé (`--style`).

@@ -10,6 +10,7 @@ import {TeddyEpisodeFull} from './teddy/EpisodeFull';
 import {TeddyEpisode2} from './teddy/Episode2';
 import {ProfilePic, profilePicDefaults} from './teddy/ProfilePic';
 import {TeddyEpisode3} from './teddy/Episode3';
+import {ClarityStory, clarityDefaults, clarityDuration} from './clarity/ClarityStory';
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -67,5 +68,12 @@ export const RemotionRoot: React.FC = () => (
       defaultProps={episodeDefaults} calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * 60)})} />
     <Composition id="TeddyEp03" component={TeddyEpisode3} width={1080} height={1920} fps={60} durationInFrames={3600}
       defaultProps={episodeDefaults} calculateMetadata={({props}) => ({durationInFrames: Math.ceil(props.duration * 60)})} />
+    {/* Style « Clarity » (famille ref09) : fond blanc, 1 accent, une scène-device par phrase */}
+    <Composition id="ClarityStory" component={ClarityStory} width={1080} height={1920} fps={60}
+      durationInFrames={clarityDuration(clarityDefaults, 60)} defaultProps={clarityDefaults}
+      calculateMetadata={({props}) => ({durationInFrames: clarityDuration(props, 60)})} />
+    <Composition id="ClarityStory30" component={ClarityStory} width={1080} height={1920} fps={30}
+      durationInFrames={clarityDuration(clarityDefaults, 30)} defaultProps={clarityDefaults}
+      calculateMetadata={({props}) => ({durationInFrames: clarityDuration(props, 30)})} />
   </>
 );

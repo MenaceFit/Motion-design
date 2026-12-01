@@ -37,6 +37,7 @@ durer est commité dans ce dépôt**.
 | download.pytorch.org | pas de PyTorch → pas de modèles audio/vidéo génératifs locaux | — |
 | Bing/Google TTS, **api.elevenlabs.io**, OpenAI | pas de voix neuronale en ligne | Pico hors ligne ; moteur ElevenLabs prêt dans `tools/tts_voice.py` (clé `ELEVENLABS_API_KEY` + domaine à autoriser) |
 | cdn.jsdelivr.net, unpkg.com, fonts.gstatic.com | pas de chargement de polices/libs à la volée | @fontsource via npm |
+| instagram.com (yt-dlp) | pas de téléchargement de reels | demander le fichier (export IG ou enregistrement d'écran) ; métadonnées de page via Firecrawl |
 
 → Pour débloquer : réglages de l'environnement cloud > Network access > ajouter les domaines
 autorisés (au minimum `huggingface.co` pour la transcription mot à mot).
@@ -54,6 +55,7 @@ Doc : https://code.claude.com/docs/en/cloud-environments#network-access
 | Rendu | Coût |
 |---|---|
 | 2D Remotion 1080×1920 | ~0,2 s/frame |
+| ClarityStory (2D + flous SVG) 1080×1920 60 fps | 1 462 frames en ~1 min 40 (concurrence 3) ≈ 0,07 s/frame |
 | Texte 3D WebGL 1080×1920 | 1,3–1,5 s/frame seul ; ~3 s/frame effectif à concurrence 4 (CPU saturé) |
 | Bloom postprocessing | +7 s/frame → remplacé par halo additif |
 | Blender Cycles 540×960, 24 samples | ~6 s/frame |
@@ -63,5 +65,5 @@ Doc : https://code.claude.com/docs/en/cloud-environments#network-access
   payante au-delà (vérifier remotion.dev/license avant usage commercial en structure).
 - Blender (GPL), ffmpeg (LGPL/GPL), librosa (ISC), OpenCV (Apache 2), PySceneDetect (BSD) :
   utilisables commercialement pour produire des vidéos.
-- Polices Montserrat / Inter / Anton / Archivo Black / Noto Color Emoji : SIL Open Font License (usage commercial OK).
+- Polices Montserrat / Inter / Inter Tight / Instrument Serif / Anton / Archivo Black / Noto Color Emoji : SIL Open Font License (usage commercial OK).
 - Three.js, react-three-fiber, postprocessing : MIT. pedalboard : GPLv3 (outil de production, n'affecte pas les vidéos). SVOX Pico : Apache 2.0.

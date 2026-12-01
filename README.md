@@ -12,6 +12,8 @@ testés et templates pour produire des vidéos courtes **originales** (TikTok, R
 | Skill | Usage |
 |---|---|
 | **prompt-to-video** | **Un prompt → vidéo virale finie (texte 3D 60 fps, voix, musique, SFX, QC)** |
+| **clarity-explainer** | **Style fond blanc + 1 accent (ref09) : un dispositif par phrase, whips floutés, 60 fps** |
+| teddy-series | Série glow-up interactive « J-30 : Teddy » (rig 2D, HUD, vote) |
 | video-reference-analysis | Décomposer une référence (plans, palette, typo, animations, son) |
 | kinetic-typography | Texte synchronisé voix (1 mot géant / sous-titres mot à mot) |
 | motion-graphics | Métaphores visuelles 2D, pictos, compteurs, HUD en Remotion/SVG |
@@ -24,7 +26,9 @@ testés et templates pour produire des vidéos courtes **originales** (TikTok, R
 
 ## Outils
 ```bash
-python3 tools/make_video.py projects/<slug>/plan.json     # prompt → vidéo complète
+python3 tools/make_video.py projects/<slug>/plan.json     # prompt → vidéo complète (texte 3D)
+python3 tools/clarity_build.py projects/<slug>/plan.json  # style Clarity White (fond blanc)
+python3 tools/compare_to_refs.py rendu.mp4 --style clarity-white  # benchmark mesuré vs référence
 python3 tools/tts_voice.py script.json out/               # voix hors ligne + timings
 python3 tools/music_gen.py music.wav --mood hype --drop 2 # musique originale
 python3 tools/mix_audio.py master.wav --voice v.wav --music m.wav --sfx sfx.json

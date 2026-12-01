@@ -52,6 +52,16 @@ sur mobile et un rythme short-form.
 - **Timings** : poids de chaque mot = durée du mot synthétisé seul (plus précis que les syllabes).
 - Mise en page avec scène : objet en haut (~25 %), mot-clé 3D au centre-bas, sous-titres en bas.
 
+## Révélations « Clarity » (fond blanc, ref09) — `src/clarity/text.tsx` (`TypeLine`)
+| Révélation | Réglage | Quand |
+|---|---|---|
+| **Type-on gris → encre** | `reveal="type"` : lettre par lettre (≤ 0,38 s/mot), chaque lettre naît gris clair et vire à l'encre en 0,28 s | phrases d'explication |
+| *grow* vs *fixed* | `layout="grow"` : la ligne reste centrée en grandissant ; `fixed` : mise en page finale, lettres allumées sur place | grow = titre/punch ; fixed = phrase avec décor autour |
+| **Flou → net géant** | `leadBlur={n}` + `blurScale={2.6}` : les n premiers mots arrivent ×2,6, flou 16 px | 1re image de la vidéo |
+| **Accent serif** | mot `kind: "serif"` → Instrument Serif Italic, couleur d'accent, ×1,18–1,3 | 1 mot émotionnel par phrase |
+| **Lettres floues → nettes** | `charBlur` + `fontFamily={SERIF}` | phrase-pivot en italique noir |
+Taille : `fitSize(texte, largeur, base)` évite les retours à la ligne (≈ 0,5 em/caractère, 0,4 en serif).
+
 ## Règles de design
 - Zone sûre 9:16 : garder le texte entre 15 % et 75 % de la hauteur (UI TikTok en bas/droite).
 - Taille : mot unique ≈ 70–78 % de la largeur max ; auto-fit selon la longueur (déjà codé).

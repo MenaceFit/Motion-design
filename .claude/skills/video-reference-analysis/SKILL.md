@@ -43,6 +43,16 @@ Vidéo/capture de référence reçue ; demande de reproduire un style ; comparai
 - Planche contact à 0,5 s : rate les événements de 2–5 frames (glitch, flash). Extraire à pleine
   cadence sur la zone suspecte.
 
+- **Export Instagram** (bouton Télécharger) : logo IG + pseudo en surimpression *qui se déplace* et
+  **carte de fin grise ~4 s** → exclure la carte ; le filigrane mobile gonfle `motion_mean` (vérifié par
+  carte de différences image à image) : comparer les zones, pas seulement la moyenne.
+- **Liens Instagram/TikTok** : instagram.com est bloqué par le réseau du conteneur (yt-dlp refusé) ;
+  la page publique via Firecrawl ne donne que les métadonnées (légende, vues, commentaires) ; l'index
+  Oriane peut ne pas contenir le reel (0 crédit si vide). Ne jamais décrire une vidéo non vue :
+  demander le fichier (export ou enregistrement d'écran).
+- Benchmark : `compare_to_refs.py --style <style>` compare au style concerné (le profil par défaut est
+  calibré sur les styles sombres ; un style clair y serait jugé « trop clair »).
+
 ## Checklist
 - [ ] Métadonnées (FPS, résolution, ratio, durée contenu vs totale)
 - [ ] Palette mesurée (hex) + couleurs d'accent

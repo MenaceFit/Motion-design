@@ -22,6 +22,8 @@ musique (licence ?) · CTA.
 ## 3. Direction artistique
 Partir de la fiche `references/visual-styles/<style>.md` ; définir palette (hex), police (libre :
 Google Fonts via @fontsource), personnages/pictos originaux, règle de rythme.
+Styles prêts à produire : Neon/Gold/… 3D (`prompt-to-video`), **Clarity White** fond blanc
+(`clarity-explainer`), Teddy glow-up (`teddy-series`), Minimal Line (`LineStory`).
 
 ## 4. Storyboard (tableau)
 `TC · durée · visuel · composition · animation (pattern Axx) · transition · texte · SFX`.

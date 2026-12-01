@@ -49,6 +49,13 @@ artificiellement la rétention, YouTube exclut les relectures des *engaged views
 Contraintes : phrases ≤ 8 mots, ~2,5–3 mots/s, 1 mot-clé accentué par phrase (max 2),
 1 emoji max par phrase, tutoiement, zéro jargon.
 
+## 3b. Mécanique « commentaire → DM » (observée, 2026-12-01)
+Reel @ultra.skills (motion design, 2026-11-07) : légende « Comment "ANIMATE" to receive the full
+effects » → **9 146 commentaires pour 166 117 vues (5,5 %)**, 3 419 j'aime (métadonnées publiques de
+la page, vidéo non consultée). Un mot-clé à commenter en échange d'une ressource multiplie les
+commentaires (signal fort pour l'algorithme) et alimente une liste de prospects. À utiliser seulement
+si la ressource promise existe réellement (sinon : tromperie, risque de signalement).
+
 ## 4. Ce que nous ne pouvons pas mesurer ici
 Pas d'accès aux analytics des comptes. Après publication, relever : % vues > 3 s (ou « viewed vs
 swiped away » sur Shorts), durée moyenne, complétion, partages/enregistrements → les consigner dans

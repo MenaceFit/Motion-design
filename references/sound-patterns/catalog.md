@@ -33,3 +33,7 @@ Les sons de `tools/sfx_synth.py` sont synthétisés (originaux, libres de droits
 - ref04/05 : drone grave permanent < 300 Hz = signature « contemplative ».
 - ref01/ref02 : nappe tonale + transitoires larges bande aux coupes.
 - ref03 : densité d'onsets la plus élevée → SFX UI fréquents probables (bulles, notifs).
+- ref09 (fond blanc, B2B) : LRA 2,6 LU (le plus compressé des refs), lit grave < 75 Hz continu,
+  whoosh probable sur le whip (balayage 2→8 kHz), tics probables pendant le compteur, arrêt net du lit
+  avant le logo puis tics aigus épars (« signature » du créateur). Densité SFX modérée : 1 son par
+  apparition d'élément (pastille, hexagone, carte), jamais par lettre tapée.

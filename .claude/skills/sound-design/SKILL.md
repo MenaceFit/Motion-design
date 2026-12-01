@@ -33,6 +33,14 @@ loudness conforme aux plateformes, zéro problème de droits.
 `type · timecode · durée · intensité relative · rôle · point de synchro`
 ex. `whoosh_in_02 · 00:07.53 · 0,55 s · 0,5 · transition chapitre 2 · pic sur frame 232 (light sweep)`
 
+## Carte SFX automatique du style Clarity (`tools/clarity_build.py`)
+Chaque entrée de `sfx.json` porte un champ `why`. whoosh_in sur whip/zoom (début -0,2 s pour que le
+pic tombe à vitesse max) · swish sur transition floue · sub_hit (0,28) au 1er mot + shimmer (0,26) sur
+le mot-clé · tick (0,16) par cran d'aiguille · pop (0,2–0,3) par carte / hexagone / pastille, variantes
+alternées · ticks de compteur ≤ 14 + blip_up à l'arrivée · click (0,15) par mot en mode `words` ·
+swish + shimmer sur la punchline · **silence** sur la phrase serif (contraste) · jamais un son par lettre.
+Musique `music_gen.py --mood minimal` (Imaj7–vi7–IVmaj7–V, sub doux, pluck clairsemé) à -21 dB, ducking 8 dB.
+
 ## Erreurs fréquentes
 - True peak > -1 dBTP après AAC (constaté au test : -0,8) → viser -1,5 en sortie de loudnorm.
 - Le même pop sur 40 mots → alterner les variantes, baisser le volume.

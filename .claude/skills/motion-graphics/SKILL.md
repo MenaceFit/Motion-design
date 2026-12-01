@@ -39,6 +39,15 @@ en < 2 s.
 emoji en 3D. Entrée élastique, vie (flottement + animation propre), sortie en relais, light sweep
 et poussée caméra au changement. Vérifier toute nouvelle icône sur la planche `Gallery3D`.
 
+## Devices 2D « Clarity » prêts à l'emploi (`src/clarity/scenes.tsx`, style ref09)
+Cadran géant en très gros plan (aiguille par crans + roulis caméra) · viseur à crochets d'angle +
+rangée de pictos avec flou de profondeur (le sujet net, les autres flous) · cartes flottantes
+(initiales, jamais de photos) + « ? » en contour · anneau de progression qui monte et compte ·
+réseau d'hexagones à coins noirs + connecteurs coudés + caméra qui suit le barycentre · nuage de
+pastilles plein/contour · ellipse tracée à la main + halo. Icônes line originales : `src/clarity/icons.tsx`.
+Pilotés par `tools/clarity_build.py` (skill `clarity-explainer`) ou directement en props.
+Règle fond blanc : profondeur par le **flou** et le **gris**, pas par la lumière ; une seule couleur d'accent.
+
 ## Erreurs fréquentes
 - Trop d'éléments animés simultanément → l'œil ne sait pas où regarder.
 - `Math.random()` → rendu non déterministe (scintillement entre frames rendues en parallèle).

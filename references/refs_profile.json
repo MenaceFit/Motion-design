@@ -49,6 +49,16 @@
   "luma_mean": 7.8,
   "style": "minimal-line"
  },
+ "ref09": {
+  "duration_s": 26.4,
+  "motion_mean": 1.83,
+  "static_ratio": 0.422,
+  "max_static_s": 1.8,
+  "events_per_s": 1.02,
+  "cuts_per_min": 0.0,
+  "luma_mean": 247.4,
+  "style": "clarity-white"
+ },
  "_range": {
   "motion_mean": [
    0.56,

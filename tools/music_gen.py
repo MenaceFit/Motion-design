@@ -25,6 +25,7 @@ PROGS = {
     "hype": [[0, 3, 7], [-4, 0, 3], [-9, -5, -2], [-2, 2, 5]],       # i – VI – III – VII
     "inspire": [[-4, 0, 3], [-9, -5, -2], [-2, 2, 5], [0, 3, 7]],    # VI – III – VII – i
     "tension": [[0, 3, 7], [1, 4, 8], [0, 3, 7], [-1, 3, 6]],        # i – bII – i – vii°
+    "minimal": [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5]],  # Imaj7 – vi7 – IVmaj7 – V : lit « corporate clean » (ref09)
 }
 
 
@@ -133,6 +134,11 @@ def render(mood, bpm, duration, drop, seed, key):
                 if s % 4 == 0: place(L["bass"], k808(mtof(ch[0] - 24), beat * 0.5), t, 0.5 if after else 0.3)
                 if after and s % 2 == 1: place(L["lead"], pluck(mtof(ch[(s // 2) % 3] + 24), beat * 0.4, rng), t, 0.18)
                 if after and s in (0, 8): place(L["drums"], kick(rng, 0.7), t, 0.6)
+            if mood == "minimal":  # sub doux + pluck clairsemé + charleston très léger : reste SOUS la voix
+                if s == 0: place(L["bass"], np.sin(2 * np.pi * mtof(ch[0] - 24) * np.arange(int(bar * SR)) / SR) * env(int(bar * SR), 0.05, 0.6), t, 0.42)
+                if s in (0, 6, 10) and after: place(L["lead"], pluck(mtof(ch[(s // 4) % len(ch)] + 12), beat * 0.8, rng), t, 0.14)
+                if after and s % 4 == 2: place(L["drums"], fx(noise_hit(rng, 0.04, 0.006), Pedalboard([HighpassFilter(8000)])), t, 0.12)
+                if after and s in (0, 8): place(L["drums"], kick(rng, 0.35), t, 0.3)
             if mood == "dark" and after and s == 0 and b % 2 == 0:
                 place(L["drums"], kick(rng, 0.3), t, 0.35)
 

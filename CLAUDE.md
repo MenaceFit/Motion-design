@@ -32,6 +32,8 @@ Langue de travail : **français**.
 Skill `prompt-to-video` : écrire `projects/<slug>/plan.json` puis
 `python3 tools/make_video.py projects/<slug>/plan.json --out renders/` (texte 3D 60 fps, voix,
 musique, SFX, mix, QC). Règles virales et contraintes de monétisation : `documentation/virality.md`.
+Style fond blanc / premium / B2B (ref09) : skill `clarity-explainer` →
+`python3 tools/clarity_build.py projects/<slug>/plan.json --out renders/`.
 
 ## Démarrage rapide (conteneur cloud)
 ```bash
