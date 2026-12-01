@@ -301,3 +301,6 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 ## 2026-11-29 — « Comment je les touche à ce prix » (Suppliers.tsx)
 - 24,4 s, hook frame 0 (2 photos + « COMMENT JE LES TOUCHE À CE PRIX ? »), étiquettes 12 € / 10 € qui tombent, globe → maison + cartons « vente en lot », jauges « valeur perçue », Phenom grisée « chez eux » vs dorée « chez nous », punchline « les babies de ta classe » (cœurs), cadenas « fournisseurs : pas ici », CTA groupe.
 - Prix et modèle d'approvisionnement = déclarations de l'utilisateur ; aucune mention « neuf »/« authentique » à l'écran.
+
+## 2026-12-01 — « 70 € ou 300 € ? » Burberry Regis (BurberryRegis.tsx)
+- 21,7 s : hook frame 0 (70 € vs ???, photo de la paire), tampon « même modèle », étiquette 70 € + « plan : 50 € », annonce Vestiaire recréée en pixel (tartan CSS, pas de capture du vendeur, 336 € = prix de l'annonce fournie, ×4,8), mur des running Nike déjà trouvées, CTA groupe.
