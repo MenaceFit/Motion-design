@@ -18,7 +18,8 @@ export const T = {p300: 1.56, same: 2.72, regis: 3.4, moi: 4.48, t70: 5.4, plan:
   run: [14.14, 14.78, 15.6, 16.36], nike: 17.22, tout: 18.34, priv: 19.06, bio: 19.62};
 const SCENES = [0, T.moi, T.vc, T.grp, T.tout, 99];
 const WORDS: [number, number][] = [[0, 4.2], [4.48, 8.3], [8.7, 11.1], [11.52, 13.8], [14.14, 18.0], [18.34, 20.1]];
-const RUN = [['phenom/full_auth.jpg', 'PHENOM ELITE'], ['trail/full_auth.jpg', 'NIKE TRAIL'], ['thermavest/full_auth.jpg', 'THERMA-FIT'], ['nrdstorm/full_auth.jpg', 'STORM-FIT']] as const;
+const PAID = ['12€', '15€', '15€', '45€'];
+const RUN = [['phenom/full_auth.jpg', 'PHENOM ELITE'], ['trail/full_auth.jpg', 'NIKE TRAIL'], ['burberry/thermavest_tight.jpg', 'THERMA-FIT'], ['nrdstorm/full_auth.jpg', 'STORM-FIT']] as const;
 const Txt: React.FC<{children: React.ReactNode; size: number; color?: string; style?: React.CSSProperties}> = ({children, size, color = C.white, style}) => (
   <div style={{fontFamily: F, fontWeight: 700, fontSize: size, color, letterSpacing: 2, lineHeight: 1.05, textAlign: 'center',
     textShadow: `${size / 14}px ${size / 14}px 0 ${C.ink}, 0 0 ${size / 3}px rgba(0,0,0,.45)`, ...style}}>{children}</div>
@@ -183,24 +184,24 @@ export const BurberryRegis: React.FC = () => {
           <div style={{display: 'flex', alignItems: 'center', gap: 16}}><Txt size={48}>MÊME À</Txt><PriceBox label="" value="50€" color={C.green} glow w={300} /></div></Center>}
       </>}
 
-      {/* 3 — Vestiaire Collectif : carte annonce recréée (pas de capture du vendeur) */}
+      {/* 3 — Vestiaire Collectif : capture de l'annonce fournie par l'utilisateur */}
       {sc === 2 && <>
         <Typed text="SUR VESTIAIRE COLLECTIF ?" at={T.vc} t={t} size={44} top={140} />
-        <div style={{position: 'absolute', left: W / 2 - 330, top: 270, width: 660, transform: `translateY(${ease(t, T.vc, 0.35, 900, 0, Easing.out(Easing.back(1.2)))}px) rotate(-1deg)`,
-          background: '#f4f1ea', border: `6px solid ${C.ink}`, borderRadius: 22, boxShadow: `10px 10px 0 ${C.ink}`, overflow: 'hidden'}}>
-          <div style={{background: C.ink, padding: '14px 24px', fontFamily: F, fontWeight: 700, fontSize: 24, color: '#f4f1ea', letterSpacing: 2, whiteSpace: 'nowrap'}}>ANNONCE · VESTIAIRE COLLECTIF</div>
-          <div style={{height: 300, background: '#d9c19a', backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 70px, rgba(0,0,0,.75) 70px 92px, transparent 92px 120px, rgba(255,255,255,.55) 120px 126px, transparent 126px 150px), repeating-linear-gradient(0deg, transparent 0 70px, rgba(0,0,0,.75) 70px 92px, transparent 92px 120px, rgba(200,30,44,.8) 120px 126px, transparent 126px 150px)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Chip label="REGIS" bg="#f4f1ea" size={40} /></div>
-          <div style={{padding: '18px 28px 26px'}}>
-            <div style={{fontFamily: F, fontWeight: 700, fontSize: 44, color: C.ink}}>BURBERRY</div>
-            <div style={{fontFamily: F, fontSize: 30, color: '#555', marginTop: 6}}>BASKETS REGIS · TRÈS BON ÉTAT</div>
-            <div style={{fontFamily: F, fontWeight: 700, fontSize: 120, color: t >= T.n300 ? '#c81e2c' : C.ink, marginTop: 10, lineHeight: 1}}>
-              {t >= T.n300 - 0.4 ? `${count(t, T.n300 - 0.4, 336, 0.5)}€` : '…'}</div>
+        <div style={{position: 'absolute', left: W / 2 - 290, top: 240, transform: `translateY(${ease(t, T.vc, 0.35, 900, 0, Easing.out(Easing.back(1.2)))}px) rotate(-1.5deg) scale(${t >= T.n300 ? ease(t, T.n300, 0.25, 1.04, 1) : 1})`}}>
+          <div style={{width: 580, height: 873, padding: 10, background: '#111', borderRadius: 34, border: `6px solid ${C.ink}`, boxShadow: `10px 10px 0 ${C.ink}${t >= T.n300 ? `, 0 0 60px 10px ${C.red}` : ''}`}}>
+            <div style={{width: '100%', height: '100%', borderRadius: 24, overflow: 'hidden', position: 'relative'}}>
+              <Img src={staticFile('burberry/vestiaire.jpg')} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+              {/* surlignage du prix (≈ 87 % de la hauteur de la capture) */}
+              {t >= T.n300 - 0.3 && <div style={{position: 'absolute', left: 8, top: 800, width: 150, height: 52, border: `6px solid ${C.red}`, borderRadius: 14,
+                opacity: ease(t, T.n300 - 0.3, 0.2, 0, 1), transform: `scale(${pop(t, T.n300 - 0.3)})`}} />}
+            </div>
           </div>
+          {t >= T.n300 && <div style={{position: 'absolute', left: 0, width: 580, top: 900, display: 'flex', justifyContent: 'center'}}><Stamp t={t} at={T.n300} text="336 €" color={C.red} size={96} rot={-6} /></div>}
         </div>
-        {t >= T.n300 + 0.15 && <div style={{position: 'absolute', left: 760, top: 250, transform: `scale(${pop(t, T.n300 + 0.15, 0.35)}) rotate(10deg)`}}>
+        {t >= T.n300 + 0.15 && <div style={{position: 'absolute', left: 780, top: 200, transform: `scale(${pop(t, T.n300 + 0.15, 0.35)}) rotate(10deg)`}}>
           <div style={{width: 220, height: 220, borderRadius: '50%', background: C.yellow, border: `7px solid ${C.ink}`, boxShadow: `8px 8px 0 ${C.ink}, 0 0 50px ${C.yellow}`,
             display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Txt size={54} color={C.ink} style={{textShadow: 'none', letterSpacing: 0}}>×4,8</Txt></div></div>}
-        {t >= T.n300 + 0.5 && <Center top={1200} s={pop(t, T.n300 + 0.5)}><Txt size={50} color={C.yellow}>70€ → 336€</Txt></Center>}
+        {t >= T.n300 + 0.5 && <Center top={1350} s={pop(t, T.n300 + 0.5)}><Txt size={50} color={C.yellow}>70€ → 336€</Txt></Center>}
         <Sparkles t={t} at={T.n300} cx={W / 2} cy={880} />
       </>}
 
@@ -218,6 +219,8 @@ export const BurberryRegis: React.FC = () => {
           return <div key={k} style={{position: 'absolute', left: x, top: y, transform: `translateY(${ease(t, at, 0.3, -900, 0, Easing.out(Easing.back(1.3)))}px) rotate(${[-4, 3, 3, -3][k]}deg)`}}>
             <Photo src={src} w={430} h={450} />
             <div style={{position: 'absolute', left: 0, width: 430, top: -28, display: 'flex', justifyContent: 'center'}}><Chip label={name} bg="#dfe8ff" size={32} /></div>
+            <div style={{position: 'absolute', left: 0, width: 430, top: 250, display: 'flex', justifyContent: 'center'}}>
+              <Stamp t={t} at={at + 0.3} text={`TOUCHÉ ${PAID[k]}`} color={C.green} size={44} rot={[-10, 8, -8, 10][k]} /></div>
           </div>;
         })}
         {t >= T.nike && <div style={{position: 'absolute', left: 250, width: W - 280, top: 1340, display: 'flex', justifyContent: 'center', transform: `scale(${pop(t, T.nike, 0.35) * (1 + 0.04 * Math.sin(frame / 3))}) rotate(-3deg)`}}><Chip label="✔ RUNNING NIKE AUSSI" bg={C.green} size={38} /></div>}
