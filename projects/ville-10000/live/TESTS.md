@@ -1,5 +1,16 @@
 # Rapport de tests — live « Le peintre de Londres » (et la Grande Place 3D)
 
+Exécution du 2026-12-01 (mise en page recalée sur la référence ref15 : panneaux à taille réelle, file 2 × 7 photos,
+toile de 488 px, bulle au-dessus du chapeau ; qualité : photos TikTok en 720 px, textes fixes, neige allégée) :
+`npm test` 114/115 (seul échec : le seuil de vitesse « 15 portraits < 500 ms », déjà en échec sur cette machine avant
+ces changements ; 2 tests nouveaux : adresses 720 px des photos TikTok + repli sans blocage, petites photos lissées 3×
+moins « en escalier » qu'un agrandissement brut). Navigateur : suite complète 18/21, puis les 3 corrigés ou expliqués —
+barre de likes (libellé compact, test adapté), « peintre fluide » (écart 48 px > 45 sur la grande toile : le gentleman
+reste maintenant devant le chevalet pendant la peinture, bras plus réactif -> 28 à 39 px sur trois essais, 0 à 1 pic),
+et la capture de la ville 3D à 5 000 habitants (délai, machine chargée, comme avant). Relance des 11 tests de la scène
+de Londres après ces corrections : **11/11**. Test de la bulle réécrit : queue à < 95 px de la bouche et à sa gauche,
+bulle au-dessus du chapeau ; test « pinceau sur la toile » : bornes lues dans `window.__live.toile` (coordonnées vidéo).
+
 Exécution du 2026-11-30 (soir : peinture 4 s avec glacis, photo 640 px, bulles rapides, bras plafonné aux demi-tours) :
 `npm test` 112/113 (seul échec : seuil de vitesse des photos, 591 ms, machine plus lente), navigateur 19/21 dans la
 suite enchaînée — « pas de fuite » (ville 3D, textures 25 -> 27) et la capture de la ville 3D à 5 000 habitants (délai)
@@ -45,7 +56,7 @@ npm run live:review    # captures de chaque phase dans stills/live-review/ (revu
 | `entrants.test.mjs` | 5 | Utilisateurs TikTok v1 et v3, photo de profil, URL non http refusées, séries de cadeaux, `!moi`, **commentaire « moi » / « me » / « moiii »** (place dans la file ; « merci », « meme », « trop bien moi » ne comptent pas) |
 | `queue.test.mjs` | 8 | Cycle complet aux durées exactes, panique = portrait « retiré » (jamais sur la corde), ordre strict, secours compté depuis la tête de file, rythme, pause, panique, retrait, doublons, **40 graines × 2 000 opérations aléatoires** |
 | `registry.test.mjs` | 6 | Plantage avant écriture : rien de perdu (journal), ligne coupée, rejeu idempotent, fichier corrompu mis de côté, JSON toujours valide, **fichier verrouillé sous Windows** (antivirus/OneDrive : réessais, copie, sinon journal gardé et rejoué) |
-| `portrait.test.mjs` | 10 | Vraies photos → **atlas 1024×512** (portrait 12 couleurs + couches croquis / encre / forme du médaillon) ; **couches vérifiées au pixel** (médaillon rond, 2–35 % de traits, zones d'encre, ≥ 25 % de pixels saturés : pas un portrait terne), déterminisme, entrées invalides, bombe de décompression, avatar gris, PNG transparent, GIF, 6 000², toutes les pannes de téléchargement |
+| `portrait.test.mjs` | 12 | Vraies photos → **atlas 1024×512** (portrait 12 couleurs + couches croquis / encre / forme du médaillon) ; **couches vérifiées au pixel** (médaillon rond, 2–35 % de traits, zones d'encre, ≥ 25 % de pixels saturés : pas un portrait terne), déterminisme, entrées invalides, bombe de décompression, avatar gris, PNG transparent, GIF, 6 000², toutes les pannes de téléchargement |
 | `portrait-pool.test.mjs` | 3 | Threads : résultat identique, fil principal jamais bloqué > 60 ms, thread qui ne démarre pas → repli |
 | `tiktok-contract.test.mjs` | 9 | **Vraies trames binaires TikTok** dans le **vrai décodeur** : abonnement, chat, partage, likes, cadeaux, 200 événements, trames corrompues, **nombre de spectateurs** ; reconnexion 5→60 s ; **chien de garde** : connexion figée 3 min → relance, seuil doublé si le live reste calme, remis à 3 min dès que ça reparle |
 | `claude-contract.test.mjs` | 9 | Faux serveur de l'API Claude : requête exacte, photo refusée, refus, sorties invalides, 500, 429, lenteur → graffeur local |
