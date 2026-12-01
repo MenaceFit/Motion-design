@@ -457,3 +457,20 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   et la barre qui défile étaient ré-encodés à chaque image. (5) Neige 120 -> 44 flocons, scintillement doux. (6) Police
   Bitter (empattements épais) pour les petits textes. Non vérifiable ici : le rendu final dans LIVE Studio et le débit
   de l'utilisateur ; le dépannage « image floue » liste les réglages à contrôler.
+
+## 2026-12-01 (21) — Live : « COMMENTE, même une lettre », abonné = +20 places, dessin plus rapide, cadre animé
+- Demande : il suffit de commenter (même une lettre) pour être dessiné ; s'abonner fait gagner 20 places ; dessin plus
+  rapide ; animations sur le cadre. Nouveau réglage `declencheur` ("tout" par défaut, "moi" = ancien fonctionnement) ;
+  `prioriteAbonne` 20 par défaut (le risque vis-à-vis des règles de monétisation est écrit dans le mode d'emploi, 0 =
+  sans avantage). Enseigne « COMMENTE — même une lettre → je peins ton portrait », bandeau et toile vide assortis ; les
+  3 répliques enregistrées « écris « moi » » ne sont plus dites dans ce mode (une bulle écrite « même une lettre » à la
+  place). Test d'intégration : une lettre suffit, commentaire vide/insultant ou pseudo insultant refusés, une seule
+  place par personne, pas de toast répété ; en mode "moi", seul « moi » entre.
+- Rythmes : normal 4,0 -> 3,2 s (peinture 2 -> 1,5 s), soutenu 2,55 s, rush 2,02 s. Le test « peintre fluide » a
+  échoué (écart pinceau/peinture 56–64 px > 45) : la main anticipait avec une vitesse ESTIMÉE (moyenne glissante, en
+  retard aux demi-tours). Comme le trajet du pinceau est connu d'avance, la main vise maintenant le point du trajet où
+  sera le pinceau dans 2/w s (retard exact d'un ressort amorti) : 31–33 px, 0 pic, plus rapide ET plus précis qu'avant.
+- Cadre animé (`Cadre.tsx`) : moulure dorée à perles + rosaces, reflet qui tourne (4 s par tour, 2 reflets 3× plus
+  vite quand c'est fini), liseré lumineux = progression de la peinture, rebond à chaque nouveau portrait, rosaces qui
+  s'illuminent et étincelles des coins à la fin, frisson à l'effacement. Piège trouvé à la capture : un
+  `filter: drop-shadow` sur un trait de ce SVG (1×1 px, overflow visible) le rendait invisible -> halo = trait large.

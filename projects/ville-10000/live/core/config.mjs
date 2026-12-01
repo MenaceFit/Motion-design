@@ -10,16 +10,33 @@ export const DEFAULTS = Object.freeze({
   tiktok: '',            // ton pseudo TikTok (sans @) : le live s'y connecte
   objectif: 20,          // objectif d'abonnés pendant CE live (affiché à l'écran, célébré quand il est atteint)
   objectifLikes: 500,    // objectif de likes : la barre se remplit, puis feu d'artifice (paliers suivants : +objectifLikes)
-  appel: 'commentaire',  // texte d'appel : « commentaire » (« écris moi », le plus sûr vis-à-vis des règles TikTok) | « abonnement »
+  appel: 'commentaire',  // texte d'appel : « commentaire » (affiche « COMMENTE ») | « abonnement » (« ABONNE-TOI »)
+  declencheur: 'tout',   // qui entre dans la file : « tout » = n'importe quel commentaire, même une lettre | « moi » = seulement « moi »
   palier: 0,             // une fois atteint, l'objectif monte de ce palier (0 = de la valeur de départ : 20 -> 40 -> 60)
-  rythme: 'auto',        // auto (accélère quand la file s'allonge) | normal | soutenu | rush | calme (10,6 s par spectateur)
+  rythme: 'auto',        // auto (accélère quand la file s'allonge) | normal (3,2 s) | soutenu | rush | calme (10,6 s par spectateur)
   port: 8787,
   silenceMinutes: 3,     // sans aucun message de TikTok pendant ce temps : reconnexion automatique
   ouvrirNavigateur: true,
   voix: true,
   voteMinutes: 5,
-  prioriteAbonne: 0,     // places gagnées dans la file par un nouvel abonné (0 = aucune : le plus sûr vis-à-vis des règles TikTok)
+  prioriteAbonne: 20,    // places gagnées dans la file par un nouvel abonné (« ABONNE-TOI = +20 PLACES ») ; 0 = aucune
+  reglagesVersion: 2,    // version du fichier (ne pas modifier) : sert à mettre à jour les anciens fichiers
 });
+
+/**
+ * Le lanceur écrit reglages.json avec TOUTES les valeurs par défaut du moment : un fichier d'avant le 01/12 (sans
+ * « reglagesVersion ») contient donc « prioriteAbonne: 0 » sans que l'utilisateur l'ait choisi. Mise à jour une seule
+ * fois vers la nouvelle valeur par défaut (+20 places, demandée le 01/12) ; ensuite, un 0 écrit à la main est respecté.
+ */
+export function migrerReglages(values) {
+  if (Number(values?.reglagesVersion ?? 1) >= DEFAULTS.reglagesVersion) return {values, notes: [], change: false};
+  const v = {...values, reglagesVersion: DEFAULTS.reglagesVersion}, notes = [];
+  if (values.prioriteAbonne !== undefined && Number(values.prioriteAbonne) === 0) {   // absent : la valeur par défaut s'applique déjà
+    v.prioriteAbonne = DEFAULTS.prioriteAbonne;
+    notes.push(`mise à jour de reglages.json : « prioriteAbonne » passe à ${DEFAULTS.prioriteAbonne} (un nouvel abonné gagne ${DEFAULTS.prioriteAbonne} places dans la file). Mets 0 pour l'enlever.`);
+  }
+  return {values: v, notes, change: true};
+}
 export const KEY_NAMES = ['ANTHROPIC_API_KEY', 'EULER_API_KEY', 'GRAFFEUR_MODEL'];
 export const KEY_FILES = ['cles.txt', 'cles.txt.txt', 'clés.txt', 'clés.txt.txt', '.env'];
 const PLACEHOLDER = /^(|sk-ant-\.\.\.|colle.*|ta[-_ ]?cle.*|xxx+|\.\.\.)$/i;
@@ -85,11 +102,15 @@ export function normalizeSettings(raw = {}) {
     if (!s.tiktok) warnings.push(`pseudo TikTok invalide : ${JSON.stringify(raw.tiktok)} (lettres, chiffres, point et _ seulement).`);
   }
   int('objectif', 1, 10000); int('palier', 0, 10000); int('port', 1024, 65535); int('silenceMinutes', 1, 60);
-  int('objectifLikes', 10, 10_000_000); int('voteMinutes', 0, 120); int('prioriteAbonne', 0, 20);
+  int('objectifLikes', 10, 10_000_000); int('voteMinutes', 0, 120); int('prioriteAbonne', 0, 100);
   for (const k of ['jeu', 'devineToutesLes']) if (raw[k] !== undefined) warnings.push(`« ${k} » est ignoré : le mini-jeu « Devine le dessin » a été retiré du live.`);
   if (raw.appel !== undefined) {
     if (['commentaire', 'abonnement'].includes(raw.appel)) s.appel = raw.appel;
     else warnings.push(`« appel » doit être "commentaire" ou "abonnement" (reçu : ${JSON.stringify(raw.appel)}) : commentaire utilisé.`);
+  }
+  if (raw.declencheur !== undefined) {
+    if (['tout', 'moi'].includes(raw.declencheur)) s.declencheur = raw.declencheur;
+    else warnings.push(`« declencheur » doit être "tout" (n'importe quel commentaire) ou "moi" (reçu : ${JSON.stringify(raw.declencheur)}) : tout utilisé.`);
   }
   if (raw.rythme !== undefined) {
     if (RYTHMES_REGLABLES.includes(raw.rythme)) s.rythme = raw.rythme;
@@ -108,13 +129,21 @@ export function normalizeSettings(raw = {}) {
 export function loadConfig({liveDir, argv = [], env = process.env, useFiles = true} = {}) {
   const arg = (k) => {const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined;};
   const file = path.join(liveDir, 'reglages.json');
-  const {values, error} = useFiles ? readSettingsFile(file) : {values: {}, error: null};
+  const lu = useFiles ? readSettingsFile(file) : {values: {}, error: null};
+  const {error} = lu;
+  let values = lu.values;
+  const notes = [];
+  if (useFiles && !error && fs.existsSync(file)) {
+    const m = migrerReglages(values);
+    if (m.change) {values = m.values; notes.push(...m.notes); try {fs.writeFileSync(file, JSON.stringify({...DEFAULTS, ...values}, null, 2) + '\n');} catch {}}
+  }
   const merged = {...values};
   if (env.TIKTOK_USER) merged.tiktok = env.TIKTOK_USER;
   if (env.PORT) merged.port = env.PORT;
   for (const [k, a] of [['tiktok', 'user'], ['port', 'port'], ['objectif', 'objectif']]) if (arg(a) !== undefined) merged[k] = arg(a);
   const {settings, warnings} = normalizeSettings(merged);
   if (error) warnings.unshift(error);
+  warnings.push(...notes);
   const keyFile = useFiles ? findKeyFile(liveDir) : null;
   const fromFile = keyFile ? parseKeyFile(fs.readFileSync(keyFile, 'utf8')) : {};
   if (keyFile && /\.txt\.txt$/.test(keyFile)) warnings.push(`le fichier de clés s'appelle « ${path.basename(keyFile)} » (double extension) : il est lu quand même.`);

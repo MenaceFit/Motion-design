@@ -11,7 +11,7 @@ type Perso = {cle: string; pseudo: string; n: number | null; arrive: number; bul
 // places sur la terrasse, à gauche du gentleman (du fond vers l'avant)
 const SLOTS: [number, number, number][] = [[38, 1585, 0.82], [104, 1572, 0.8], [168, 1590, 0.84], [62, 1650, 0.95], [132, 1662, 0.97], [16, 1712, 1.05], [92, 1726, 1.08], [166, 1740, 1.1], [222, 1660, 0.95]];
 
-export const Foule: React.FC<{fx: Fx[]; t: number; items: Item[]}> = ({fx, t, items}) => {
+export const Foule: React.FC<{fx: Fx[]; t: number; items: Item[]; mot?: string}> = ({fx, t, items, mot = 'moi !'}) => {
   const st = useRef<{vus: Set<string>; persos: Perso[]}>({vus: new Set(), persos: []});
   const s = st.current;
   for (const x of fx) {
@@ -21,7 +21,7 @@ export const Foule: React.FC<{fx: Fx[]; t: number; items: Item[]}> = ({fx, t, it
     s.vus.add(id); if (s.vus.size > 400) s.vus.clear();
     const cle = (x.pseudo ?? '').toLowerCase();
     if (!cle) continue;
-    const bulle = x.kind === 'place' ? 'moi !' : EMOJIS[(x.at + cle.length) % EMOJIS.length];
+    const bulle = x.kind === 'place' ? mot : EMOJIS[(x.at + cle.length) % EMOJIS.length];
     const p = s.persos.find((q) => q.cle === cle);
     if (p) {p.bulle = bulle; p.bulleAt = t; if (x.n) p.n = x.n; continue;}
     const libres = SLOTS.map((_, i) => i).filter((i) => !s.persos.some((q) => q.slot === i));

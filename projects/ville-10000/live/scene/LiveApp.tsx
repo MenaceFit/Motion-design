@@ -31,7 +31,7 @@ export type Session = {abonnes: number; objectif: number; base: number; atteints
 export type LiveState = {mode: string; connected: boolean; paused: boolean; graffeur: string; total: number; goal: number; liveFollows: number;
   scene?: 'peintre' | 'tour'; tour?: TourSnap | null;
   session?: Session; voix?: boolean; partages?: number; prioriteAbonne?: number; ambiance?: {mot: string; couleur: string} | null;
-  vote?: {options: {mot: string; couleur: string}[]; compte: Record<string, number>; resteS: number; dureeS: number} | null; album?: {total: number; items: {n: number; pseudo: string; src: string}[]}; appel?: 'commentaire' | 'abonnement'; queueTotal?: number; queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
+  vote?: {options: {mot: string; couleur: string}[]; compte: Record<string, number>; resteS: number; dureeS: number} | null; album?: {total: number; items: {n: number; pseudo: string; src: string}[]}; appel?: 'commentaire' | 'abonnement'; declencheur?: 'tout' | 'moi'; queueTotal?: number; queue: Item[]; recent: Item[]; current: {item: Item; timings: Timings; rythme: string; phase: string; elapsed: number} | null};
 export type Brique = {n: number; pseudo: string; type: 'chat' | 'abonne' | 'bonus'; c: number; live: number};
 export type TourSnap = {total: number; hauteur: number; haut: Brique[]; repere: {m: number; nom: string; icone: string} | null; prochain: {m: number; nom: string; icone: string} | null;
   briquesAvantProchain: number; likes: number; palierLikes: number; posesCeLive: number; abonnesCeLive: number; lives: number; batisseurs: number};

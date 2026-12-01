@@ -144,7 +144,7 @@ test('écran qui se (re)connecte en pleine peinture : reçoit la peinture en cou
     await waitFor(() => c.of('paint').length, {what: 'paint à la connexion'});
     const p = c.of('paint')[0];
     assert.equal(p.item.n, 1);
-    assert.ok(p.elapsed > 1.2 && p.elapsed < 2.25, `écoulé ${p.elapsed} (approche 0,25 s + 1,2 s de peinture ; la peinture dure 2 s)`);
+    assert.ok(p.elapsed > 1.2 && p.elapsed < 1.75, `écoulé ${p.elapsed} (approche 0,2 s + 1,2 s de peinture ; la peinture dure 1,5 s)`);
     assert.ok(c.of('state')[0].current, 'état complet envoyé');
     c.close();
   } finally {await srv.stop();}
@@ -477,9 +477,9 @@ test('La Tour des 10 000 (--scene tour) : « moi » pose une brique (une par liv
   } finally {c.close(); await srv.stop(); fs.rmSync(path.join(ROOT, fichier), {force: true});}
 });
 
-test('option prioriteAbonne (désactivée par défaut) : un abonné déjà dans la file avance de N places ; sans l’option, rien ne change', async () => {
-  for (const [args, attendu] of [[[], null], [['--priorite-abonne', '3'], 3]]) {
-    const srv = await srv0(['--rythme', 'normal', ...args]);
+test('prioriteAbonne (+20 par défaut) : un abonné déjà dans la file avance de N places ; à 0, rien ne change', async () => {
+  for (const [args, attendu] of [[[], 20], [['--priorite-abonne', '0'], null], [['--priorite-abonne', '3'], 3]]) {
+    const srv = await srv0(['--rythme', 'normal', ...args], {defauts: true});
     const c = await wsClient(srv.url, {cle: null});
     try {
       await srv.frame(F.frame(...[1, 2, 3, 4, 5, 6].map((i) => F.chat(user(150 + i), 'moi'))));
@@ -490,10 +490,45 @@ test('option prioriteAbonne (désactivée par défaut) : un abonné déjà dans 
       const m = c.of('abonne')[0];
       await sleep(200);
       const ordre = c.last('state').queue.map((w) => w.pseudo);
-      if (attendu) {assert.deepEqual([m.places, m.rang], [3, 3]); assert.equal(ordre.indexOf('fan_156'), 1, ordre.join(','));}
-      else {assert.equal(m.places, undefined); assert.equal(ordre.indexOf('fan_156'), 4, 'aucun passe-droit par défaut');}
+      if (attendu === 3) {assert.deepEqual([m.places, m.rang], [3, 3]); assert.equal(ordre.indexOf('fan_156'), 1, ordre.join(','));}
+      else if (attendu === 20) {assert.deepEqual([m.places, m.rang], [20, 2], 'en tête de la file (juste après le portrait en cours)'); assert.equal(ordre.indexOf('fan_156'), 0, ordre.join(','));}
+      else {assert.equal(m.places, undefined); assert.equal(ordre.indexOf('fan_156'), 4, 'aucun passe-droit à 0');}
     } finally {c.close(); await srv.stop();}
   }
 });
 
-async function srv0(args, opts) {return startServer(args, opts);}
+// Les tests de parcours vérifient l'ordre d'arrivée : sauf mention contraire, sans les places gagnées par les abonnés
+// (réglage par défaut : +20 ; testé à part). {defauts: true} = réglages par défaut du live, tels quels.
+async function srv0(args, opts = {}) {
+  const a = opts.defauts || args.includes('--priorite-abonne') ? args : [...args, '--priorite-abonne', '0'];
+  return startServer(a, opts);
+}
+
+test('déclencheur « tout » (par défaut) : n’importe quel commentaire, même une lettre, donne une place ; « moi » : seulement « moi »', async () => {
+  for (const mode of ['tout', 'moi']) {
+    const srv = await srv0(['--rythme', 'lent', ...(mode === 'moi' ? ['--declencheur', 'moi'] : [])], {defauts: mode === 'tout'});
+    const c = await wsClient(srv.url, {cle: null});
+    try {
+      await waitFor(() => c.last('state'), {what: 'état'});
+      assert.equal(c.last('state').declencheur, mode);
+      await srv.frame(F.frame(F.chat(user(601), 'a'), F.chat(user(602), 'salut tout le monde'), F.chat(user(603), 'moi'), F.chat(user(604), '   '),
+        F.chat(user(605), 'espèce de connard'), F.chat(F.tiktokUser({id: 9100, nickname: 'connard', displayId: 'c9100'}), 'b')));
+      await sleep(600);
+      // la même personne qui commente plusieurs fois : une seule place, aucun message « habite déjà la ville »
+      await srv.frame(F.frame(F.chat(user(601), 'b'), F.chat(user(601), 'c'), F.chat(F.tiktokUser({id: 9100, nickname: 'connard', displayId: 'c9100'}), 'd')));
+      await sleep(400);
+      const noms = () => [...(c.last('state').current ? [c.last('state').current.item.pseudo] : []), ...c.last('state').queue.map((w) => w.pseudo)];
+      if (mode === 'tout') {
+        await waitFor(() => noms().length === 3, {what: '3 entrés'});
+        assert.deepEqual(noms(), ['fan_601', 'fan_602', 'fan_603'], 'une lettre suffit ; vide, insulte et pseudo insultant : non');
+        assert.equal(c.of('toast').filter((m) => /habite déjà/.test(m.text)).length, 0, 'pas de message à chaque commentaire');
+        // un commentaire correct après une insulte : la personne entre
+        await srv.frame(F.frame(F.chat(user(605), 'pardon, joli live')));
+        await waitFor(() => noms().includes('fan_605'), {what: 'entrée après un commentaire correct'});
+      } else {
+        await waitFor(() => noms().length === 1, {what: '1 entré'});
+        assert.deepEqual(noms(), ['fan_603'], 'seul « moi » fait entrer');
+      }
+    } finally {c.close(); await srv.stop();}
+  }
+});

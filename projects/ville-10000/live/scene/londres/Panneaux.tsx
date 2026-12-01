@@ -43,7 +43,7 @@ const contour = (c: string, e = 2) => `${e}px 0 0 ${c}, -${e}px 0 0 ${c}, 0 ${e}
 const rebond = (t: number, periode = 8, decal = 0) => {const u = ((t + decal) % periode) / 0.7; return u < 1 ? Math.sin(Math.PI * u) : 0;};
 
 // ------------------------------------------------------------------ enseigne
-export const Enseigne: React.FC<{t: number; appel: 'commentaire' | 'abonnement'; party: {kind: string; atteint?: number; prochain?: number; k: number; scene?: string} | null}> = ({t, appel, party}) => {
+export const Enseigne: React.FC<{t: number; appel: 'commentaire' | 'abonnement'; declencheur?: 'tout' | 'moi'; party: {kind: string; atteint?: number; prochain?: number; k: number; scene?: string} | null}> = ({t, appel, declencheur = 'tout', party}) => {
   const Z = ZONE.enseigne;
   return (
     <div style={{position: 'absolute', left: Z.x, top: Z.y, width: Z.w, height: Z.h, zIndex: 5, borderRadius: 18, background: 'linear-gradient(#97202f, #6a1220 60%, #561019)',
@@ -61,9 +61,12 @@ export const Enseigne: React.FC<{t: number; appel: 'commentaire' | 'abonnement';
       ) : <>
         <div data-testid="appel" style={{fontFamily: TITRE, fontWeight: 900, fontSize: 58, lineHeight: 1.05, marginTop: 8, color: '#fff3cf', letterSpacing: '0.02em', textShadow: contour('#3a0610'),
           transform: `scale(${1 + 0.06 * rebond(t)})`}}>
-          {appel === 'abonnement' ? 'ABONNE-TOI' : 'ÉCRIS « MOI »'}
+          {appel === 'abonnement' ? 'ABONNE-TOI' : declencheur === 'tout' ? 'COMMENTE' : 'ÉCRIS « MOI »'}
         </div>
-        <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 36, lineHeight: 1.15, color: '#ffd56b', textShadow: '0 3px 0 #3a0610'}}>et je peins ton portrait 🎨</div>
+        {appel !== 'abonnement' && declencheur === 'tout'
+          ? <div data-testid="appel-detail" style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 33, lineHeight: 1.2, color: '#ffd56b', textShadow: '0 3px 0 #3a0610', whiteSpace: 'nowrap'}}>
+              même une lettre <span style={{fontStyle: 'normal'}}>→</span> je peins ton portrait 🎨</div>
+          : <div style={{fontFamily: TITRE, fontStyle: 'italic', fontWeight: 700, fontSize: 36, lineHeight: 1.15, color: '#ffd56b', textShadow: '0 3px 0 #3a0610'}}>et je peins ton portrait 🎨</div>}
       </>}
     </div>
   );
@@ -145,7 +148,7 @@ export const PanneauFile: React.FC<{state: LiveState | null; courant: number | n
         overflow: 'hidden', height: 32, lineHeight: '32px', whiteSpace: 'nowrap'}}>
         <div style={{transform: `translateY(${message ? (message.k < 0.06 ? (1 - message.k / 0.06) * 26 : message.k > 0.94 ? -((message.k - 0.94) / 0.06) * 26 : 0) : 0}px)`,
           opacity: message ? Math.min(1, message.k / 0.06, (1 - message.k) / 0.06) : 1}}>
-          {message?.texte ?? (appel === 'abonnement' ? '➕ abonne-toi ou 💬 « moi » = ta place dans la file' : '💬 un commentaire « moi » = ta place dans la file')}
+          {message?.texte ?? (state?.declencheur === 'moi' ? '💬 un commentaire « moi » = ta place dans la file' : '💬 Un commentaire = ta place dans la file')}
         </div>
       </div>
     </div>

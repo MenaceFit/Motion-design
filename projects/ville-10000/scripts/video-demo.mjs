@@ -68,21 +68,17 @@ const log = (m) => console.log(`  ${((Date.now() - t0) / 1000).toFixed(1).padSta
 
 log('attente : gestes du gentleman');
 await sleep(1500); regie.send({cmd: 'dire', categorie: 'calme'}); log('il parle (bulle)');
-await sleep(6500); await frame(F.chat(u(1, 'Max'), 'trop beau')); log('commentaire');
-await sleep(8000); regie.send({cmd: 'dire', categorie: 'calme'}); log('il parle encore');
-await sleep(5000);
-await frame(F.chat(u(2, 'Lea_ldn'), 'moi')); log('Lea_ldn écrit « moi »');
-await sleep(1200); await frame(F.chat(u(3, 'Ines'), 'moi stp'), F.like(u(9, 'fan'), 8));
-await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture'}); log('il peint Lea_ldn');
-await sleep(2500); await frame(F.follow(u(4, 'Jade'))); log('Jade s’abonne');
-await waitFor(async () => (await live()).phase === 'pose', {timeout: 30000, what: 'pose'}); log('signature + bulle');
-await waitFor(async () => (await live()).phase === 'effacement', {timeout: 30000, what: 'salut'}); log('coup de chapeau, envol');
-await waitFor(async () => (await live()).n === 2 && (await live()).phase === 'peinture', {timeout: 30000, what: '2e portrait'}); log('il peint Ines');
-await waitFor(async () => (await live()).n === 2 && (await live()).phase === 'pose', {timeout: 40000, what: 'pose 2'}); log('2e signature');
-await waitFor(async () => (await live()).phase === 'attente', {timeout: 30000, what: 'retour au repos'}); log('file vide : gestes');
-await sleep(4000); await frame(F.like(u(9, 'fan'), 60)); log('objectif de likes -> feu d’artifice, rideau');
+await sleep(4500);
+await frame(F.chat(u(2, 'Lea_ldn'), 'a')); log('Lea_ldn commente une seule lettre : « a »');
+await sleep(900); await frame(F.chat(u(3, 'Ines'), 'trop beau ce live'), F.chat(u(1, 'Max'), 'salut'), F.like(u(9, 'fan'), 8)); log('Ines et Max commentent');
+await waitFor(async () => (await live()).phase === 'peinture', {timeout: 30000, what: 'peinture'}); log('il peint Lea_ldn (1,5 s)');
+await sleep(600); await frame(F.follow(u(4, 'Jade'))); log('Jade s’abonne : +20 places');
+await waitFor(async () => (await live()).phase === 'pose', {timeout: 30000, what: 'pose'}); log('signature, cadre doré, étincelles');
+await waitFor(async () => (await live()).n !== 2 && (await live()).phase === 'peinture', {timeout: 30000, what: '2e portrait'}); log(`2e portrait : n°${(await live()).n}`);
+await waitFor(async () => (await live()).phase === 'attente', {timeout: 60000, what: 'retour au repos'}); log('file vide : gestes');
+await sleep(3000); await frame(F.like(u(9, 'fan'), 60)); log('objectif de likes -> feu d’artifice, rideau');
 await waitFor(async () => (await live()).scene === 'coucher' && (await live()).rideau === 0, {timeout: 15000, what: 'coucher'}); log('nouvelle scène');
-await sleep(7000); log('fin');
+await sleep(5000); log('fin');
 await cdp.send('Page.stopScreencast');
 const audioB64 = await p.evaluate(() => new Promise((ok) => {window.__rec.onstop = async () => {
   const buf = await new Blob(window.__chunks, {type: 'audio/webm'}).arrayBuffer(); let s = ''; const a = new Uint8Array(buf);

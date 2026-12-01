@@ -12,6 +12,8 @@ let courant: {r: Replique; fin: number; prio: number} | null = null;
 let charge = false, essais = 0, dites = 0, derniereCategorie: string | null = null, dernierePrise = 0;
 export const voix = {
   actif: true,
+  /** répliques à ne pas dire (ex. « écris « moi » » quand n'importe quel commentaire suffit) */
+  exclure: null as ((r: {texte: string}) => boolean) | null,
   async init() {
     if (charge || essais > 3) return;
     essais++;
@@ -31,7 +33,7 @@ export const voix = {
   /** prononce une réplique de la catégorie. proba : chance de parler ; prio : 1 bavardage … 5 régie. */
   dire(categorie: string, {proba = 1, prio = 1} = {}): boolean {
     if (!this.actif || !charge) return false;
-    const pool = pools.get(categorie); if (!pool?.length) return false;
+    const pool = (pools.get(categorie) ?? []).filter((x) => !this.exclure?.(x)); if (!pool.length) return false;
     const now = performance.now();
     if (courant && now < courant.fin && courant.prio >= prio) return false;
     if (Math.random() >= proba) return false;

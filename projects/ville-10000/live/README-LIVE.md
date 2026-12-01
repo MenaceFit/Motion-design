@@ -5,8 +5,8 @@ nos propres décor, personnage et textes)** : panneaux à droite, **à taille r�
 aux mêmes tailles que la référence : néon **« ⭐ ABONNE-TOI ⭐ »** (titre 60 px, ampoules en chenillard, objectif
 d'abonnés), **file d'attente** « FILE D'ATTENTE (n) · 🎨 n aujourd'hui » en **2 rangées de 7 grandes photos (86 px)**
 numérotées (badge doré pour le n°1, étoile sur la rangée qui passe bientôt, « +N » au-delà de 14, le nouvel arrivé
-grossit puis prend sa place), pied « un commentaire « moi » = ta place dans la file » ; enseigne **« ÉCRIS « MOI » »**
-(58 px) ; **grande toile : 488 px peints** (avant ~405) dans un cadre crème façon polaroïd, le pseudo écrit à la main
+grossit puis prend sa place), pied « Un commentaire = ta place dans la file » ; enseigne **« COMMENTE — même une
+lettre → je peins ton portrait »** (58 px ; « ÉCRIS « MOI » » si `declencheur` vaut `"moi"`) ; **grande toile : 488 px peints** (avant ~405) dans un cadre crème façon polaroïd, le pseudo écrit à la main
 dans la bande du bas, plaque « Portrait n° » sous la tablette du chevalet. Colonne de gauche : Big Ben, barre de likes,
 les 3 derniers arrivés (photo + pseudo), compteur de l'album et la bulle du gentleman. Ruban « pseudo s'abonne » sur le
 panneau ABONNE-TOI.
@@ -116,7 +116,7 @@ Lancement : **menu du lanceur, choix 6 (répétition), 7 (live + lien https) ou 
 
 ## Entre deux portraits (version du 30/11)
 Le mini-jeu « Devine le dessin » et le croquis d'attente ont été **retirés**. Quand la file est vide, la toile reste
-prête (« TON PORTRAIT ICI ? écris « moi » dans le chat 👇 ») et le gentleman **enchaîne des gestes** (toutes les 6 s) :
+prête (« TON PORTRAIT ICI ? commente, même une lettre 👇 ») et le gentleman **enchaîne des gestes** (toutes les 6 s) :
 il fait les cent pas, **salue le public**, **montre la toile**, **soulève son chapeau**, **lisse sa moustache**. Un vrai
 spectateur qui écrit « moi » passe aussitôt. Si ton ancien `reglages.json` contient `jeu` ou `devineToutesLes`, ces
 lignes sont simplement ignorées (avertissement au lancement).
@@ -126,8 +126,12 @@ dans la colonne de gauche, **juste au-dessus de son chapeau** (elle ne cache jam
 descend à gauche du chapeau jusqu'à sa joue** et le suit (marche, saut, penché). Le texte s'écrit
 vite (au plus tard au tiers de la réplique) : on lit pendant qu'il parle. Quand il parle au public, il **regarde la caméra**.
 
-**Peinture (version du 30/11, soir — vitesse et qualité des références ref11/ref14)** : un portrait se peint en **2 s**,
-un spectateur passe **toutes les 4 s** (3,15 s puis 2,45 s quand la file s'allonge), le gentleman reste au chevalet. Grosses touches lisibles en moins d'une
+**Peinture (version du 01/12 — plus rapide)** : un portrait se peint en **1,5 s**, un spectateur passe **toutes les
+3,2 s** (2,55 s puis 2 s quand la file s'allonge), le gentleman reste au chevalet. Sa main vise le point du trajet où
+sera le pinceau un instant plus tard (le trajet est connu d'avance) : le pinceau colle à la peinture même à cette
+vitesse (écart médian ~32 px, aucun à-coup). **Cadre animé** : moulure dorée à perles et rosaces, un reflet de lumière
+en fait le tour en permanence, un liseré lumineux le parcourt au rythme de la peinture, petit rebond à chaque nouveau
+portrait, rosaces qui s'illuminent et étincelles qui jaillissent des coins quand le portrait est fini. Grosses touches lisibles en moins d'une
 seconde, touches de plus en plus fines, puis le **glacis** : le pinceau repasse et révèle la vraie photo (envoyée en
 640 px au lieu de 384) là où il passe : le tableau fini est **net et ressemble à la personne**, avec la texture des
 touches encore visible. Pendant la signature, un **reflet de vernis** balaie le tableau. Planche des étapes :
@@ -185,13 +189,14 @@ Créés au premier lancement. Ouvre-les avec le Bloc-notes (Windows) ou TextEdit
 | Réglage | Par défaut | Rôle |
 |---|---|---|
 | `tiktok` | `""` | ton pseudo TikTok, sans @ (le lanceur le demande au premier live) |
-| `appel` | `"commentaire"` | texte de l'enseigne : `"commentaire"` (« Écris « moi » », le plus sûr vis-à-vis des règles TikTok) ou `"abonnement"` (« Abonne-toi ») |
-| `prioriteAbonne` | `0` | nombre de places gagnées dans la file par un **nouvel abonné** (panneau « ABONNE-TOI = +N PLACES »). **0 par défaut** : offrir un avantage contre un abonnement peut être considéré par TikTok comme une incitation et rendre le live inéligible à la monétisation (section 6). À toi de décider ; mets par exemple `5` pour l'activer. |
+| `appel` | `"commentaire"` | texte de l'enseigne : `"commentaire"` (« COMMENTE — même une lettre → je peins ton portrait ») ou `"abonnement"` (« ABONNE-TOI ») |
+| `declencheur` | `"tout"` | qui entre dans la file : `"tout"` = **n'importe quel commentaire, même une seule lettre** (une place par personne, pas de doublon ; commentaire vide ou insultant ignoré) ; `"moi"` = seulement les commentaires « moi » (ancien fonctionnement, l'enseigne affiche alors « ÉCRIS « MOI » ») |
+| `prioriteAbonne` | `20` | places gagnées dans la file par un **nouvel abonné** (panneau « ABONNE-TOI = +20 PLACES DANS LA FILE », ruban « s'abonne · +20 places »). De 0 à 100 ; `0` = aucun avantage. ⚠ Offrir un avantage contre un abonnement peut être vu par TikTok comme une incitation (section 6) : c'est ton choix, mets `0` si tu veux le live le plus sûr pour la monétisation. |
 | `voteMinutes` | `5` | vote de couleur du chat toutes les N minutes (0 = seulement depuis la régie) |
 | `objectifLikes` | `500` | objectif de likes de la barre (puis +500 à chaque fois ; réglable en direct dans la régie) |
 | `objectif` | `20` | objectif d'abonnés pendant le live (🎯 dans le panneau de la file) |
 | `palier` | (absent) | de combien l'objectif d'abonnés monte une fois atteint ; absent = de sa valeur de départ |
-| `rythme` | `"auto"` | `auto` (normal 4 s par spectateur, soutenu 3,15 s dès 4 en attente, rush 2,45 s dès 11), `normal`, `soutenu`, `rush`, ou `calme` (10,6 s : live plus posé) |
+| `rythme` | `"auto"` | `auto` (normal 3,2 s par spectateur dont 1,5 s de peinture, soutenu 2,55 s dès 4 en attente, rush 2 s dès 11), `normal`, `soutenu`, `rush`, ou `calme` (10,6 s : live plus posé) |
 | `port` | `8787` | à changer seulement si le lanceur dit qu'il est occupé |
 | `silenceMinutes` | `3` | sans aucun message de TikTok pendant ce temps : reconnexion automatique |
 | `ouvrirNavigateur` | `true` | ouvre la régie et la fenêtre de capture au démarrage |
@@ -258,8 +263,11 @@ recherche : tiktok.com n'était pas joignable depuis mon atelier, vérifie la pa
 - les règles communautaires excluent aussi les écrans noirs, vides ou flous.
 
 **Ce que fait le live** :
-- l'appel principal est **« écris « moi » dans le chat »** (comme les lives « commente et je peins ton portrait »),
-  pas « abonne-toi en échange d'un portrait » ; les abonnés entrent quand même dans la file ;
+- l'appel principal est **« COMMENTE — même une lettre »** (comme les lives « commente et je peins ton portrait ») ;
+- **par défaut (à ta demande du 01/12), un nouvel abonné gagne 20 places dans la file** (`prioriteAbonne`). C'est
+  exactement le genre d'avantage contre un abonnement que les règles citées plus haut peuvent sanctionner : si ton
+  live doit être monétisé, mets `"prioriteAbonne": 0` dans `reglages.json` (le panneau dit alors « pour ne rater aucun
+  portrait de l'atelier », sans promesse) ;
 - **personne n'est servi en priorité contre un cadeau** ; les cadeaux et les likes ne déclenchent que des effets visuels ;
 - tout est **dessiné en direct** et réagit aux spectateurs (pas de vidéo en boucle) ; écran jamais noir, même en panne ;
 - **photos vérifiées par Claude** (avec ta clé) : choquante, document privé, jeune enfant visible → monogramme ;

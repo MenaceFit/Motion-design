@@ -16,6 +16,7 @@ export type PeintreProps = {
   etat: PeintreEtat;
   k: number;                 // progression 0..1 de l'état
   cible: [number, number] | null;   // point visé par le pinceau (coordonnées du cadre 1080×1920)
+  cibleAvance?: ((s: number) => [number, number]) | null;   // le point que peindra le pinceau dans s secondes (trajet connu à l'avance)
   couleur: string;           // peinture au bout du pinceau
   regard?: [number, number] | null; // ce que regarde le gentleman (sinon : le pinceau ou les spectateurs)
   parle?: number;            // 0..1 : volume de la voix en ce moment (bouche synchronisée sur l'audio)
@@ -146,7 +147,13 @@ export function animer(p: PeintreProps): PoseRig {
   const y = SOL_Y - saut - m * 7 * Math.abs(Math.sin(rig.pas));
   // anticipation : la main vise là où sera le point peint (un ressort amorti traîne de 2·v/w derrière une cible qui avance)
   let pa = p;
-  if (etat === 'peinture' && p.cible) {
+  if (etat === 'peinture' && p.cible && p.cibleAvance) {
+    // trajet connu : la main vise le point du trajet où sera le pinceau dans 2/w s (le retard du ressort). La cible
+    // reste SUR le trajet, même aux demi-tours : ni saut ni à-coup, et le bout du pinceau retombe sur le point peint
+    // quelle que soit la vitesse (peinture de 1 s à 5 s)
+    pa = {...p, cible: p.cibleAvance(2 / rig.wm)};
+    rig.pc = null; rig.vc = [0, 0];
+  } else if (etat === 'peinture' && p.cible) {
     if (rig.pc && dt > 0) {const k = 0.22; rig.vc = [rig.vc[0] * (1 - k) + (p.cible[0] - rig.pc[0]) / dt * k, rig.vc[1] * (1 - k) + (p.cible[1] - rig.pc[1]) / dt * k];}
     rig.pc = p.cible;
     const sp = Math.hypot(rig.vc[0], rig.vc[1]), cap = sp > 2500 ? 2500 / sp : 1;   // un saut (nouvelle couche) n'est pas une vitesse

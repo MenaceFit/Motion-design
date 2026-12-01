@@ -71,6 +71,13 @@ Rendu logiciel : 20–33 img/s (la 3D : 1–4). Mesure de la cible du pinceau te
   551/771/574 -> vidéo 468/850/488 px) ; `versVideo()` convertit ; `window.__live.peintre.pinceau/cible/bouche/chapeau`
   et `window.__live.toile` sont en coordonnées VIDÉO. Stations du gentleman calées sur `ZONE.toile.x`, pinceau 238.
   Zones TikTok visibles avec `?zones` ; `scripts/cadrage.mjs <dossier>` = captures (file pleine avec photos) + zones.
+- 01/12 (2) : `declencheur` = "tout" (défaut : n'importe quel commentaire non vide entre, via `handlers.comment` ->
+  `enter({silencieux: true})` : pas de toast « habite déjà », pseudo refusé une seule fois, commentaire insultant ignoré)
+  | "moi". `prioriteAbonne` = 20 par défaut (0-100). Rythmes normal 3,2 s (peinture 1,5), soutenu 2,55, rush 2,02.
+  Bras : `cibleAvance(s)` = point du trajet dans s secondes (LondresApp) ; la main vise `cibleAvance(2 / rig.wm)` (retard
+  du ressort) : plus d'estimation de vitesse, ni saut aux demi-tours. `Cadre.tsx` = cadre animé (reflet `cadre-reflet`,
+  progression `cadre-progression` data-k, rosaces, étincelles) ; jamais de `filter: drop-shadow` sur un trait de ce SVG
+  1×1 (le trait disparaît) : halo = trait large translucide. Répliques « écris « moi » » écartées (`voix.exclure`).
 - Qualité dans le live : textes fixes (rebond toutes les 8 s), ampoules par paliers, neige 44 flocons, Bitter pour les
   petits textes, `main.tsx` garde k = 1 entre 0,94 et 1,06 ; photos TikTok demandées en 720 px (`versionsHD`, repli
   sur la miniature), petites photos lissées (median 7) au lieu d'accentuées.

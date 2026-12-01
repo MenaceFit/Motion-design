@@ -38,6 +38,8 @@ const SCENE = ['peintre', 'tour'].includes(arg('scene')) ? arg('scene') : 'peint
 // option (désactivée par défaut) : un nouvel abonné avance de N places dans la file. ATTENTION règles TikTok : offrir un
 // avantage en échange d'un abonnement peut rendre le live inéligible à la monétisation (voir README-LIVE, section 6).
 const PRIORITE = Number(arg('priorite-abonne', CFG.settings.prioriteAbonne ?? 0)) || 0;
+// qui entre dans la file : « tout » = n'importe quel commentaire (même une lettre), « moi » = seulement « moi »
+const DECLENCHEUR = ['tout', 'moi'].includes(arg('declencheur')) ? arg('declencheur') : CFG.settings.declencheur ?? 'tout';
 const HOST = arg('host', '127.0.0.1'); // régie sans mot de passe : local par défaut
 const TIKTOK_USER = CFG.settings.tiktok || null;
 const RYTHME = arg('rythme', CFG.settings.rythme === 'auto' ? null : CFG.settings.rythme);
@@ -137,7 +139,7 @@ const itemOut = (it, {galerie = false} = {}) => it && ({n: it.n, pseudo: it.pseu
 function publicState() {
   const q = queue.snapshot();
   return {type: 'state', mode: S.mode, connected: S.connected, paused: q.paused, graffeur: graffeurMode,
-    scene: SCENE, tour: tour?.snapshot() ?? null, prioriteAbonne: PRIORITE, total: registry.size, goal: GOAL, voix: voixOn, album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel,
+    scene: SCENE, tour: tour?.snapshot() ?? null, prioriteAbonne: PRIORITE, total: registry.size, goal: GOAL, voix: voixOn, album: albumOut(), vote: vote.snapshot(), ambiance, partages: S.shares, liveFollows: session.abonnes, likes: S.likes, session: session.snapshot(), appel: CFG.settings.appel, declencheur: DECLENCHEUR,
     // les 60 premiers suffisent à l'écran et à la régie (un état léger, même avec 1 000 personnes en attente)
     queue: q.waiting.slice(0, 60).map((w) => ({...w, portrait: w.hasPortrait ? `/portrait/${w.n}.png` : null, peinture: peintures.has(w.n) ? `/portrait/${w.n}-p.jpg` : null})), queueTotal: q.waiting.length,
     current: q.current && {item: itemOut(q.current.item), timings: q.current.timings, rythme: q.current.rythme, phase: q.current.phase, elapsed: q.current.elapsed},
@@ -200,18 +202,25 @@ function runPreparation(r, who) {
   }).catch((e) => {log(`⚠ préparation N°${r.n} : ${e?.message ?? e}`); queue.markReady(r.n, {secours: 'erreur de préparation', hasPortrait: false});});
 }
 /** who = {tiktokId, uniqueId, nickname, avatarUrl?, avatarBuffer?, texte?, via} */
+// commentaires ordinaires (déclencheur « tout ») : un pseudo refusé l'est une fois, pas à chaque message du chat
+const refusesSilencieux = new Set();
 function enter(who) {
   const raw = who.nickname || who.uniqueId;
+  const cle = String(who.tiktokId || who.uniqueId || raw || '');
+  if (who.silencieux && refusesSilencieux.has(cle)) return {ok: false, reason: 'déjà refusé'};
   let {display, reason} = cleanPseudo(raw);
   if (!display && who.uniqueId && who.uniqueId !== raw) ({display, reason} = cleanPseudo(who.uniqueId));
-  if (!display) return reject({pseudo: raw, tiktokId: who.tiktokId}, reason);
-  const bad = moderate(display) ?? moderate(who.uniqueId ?? '') ?? moderate(who.texte ?? '');
-  if (bad) return reject({pseudo: display, tiktokId: who.tiktokId}, bad);
+  if (!display) {if (who.silencieux) refusesSilencieux.add(cle); return reject({pseudo: raw, tiktokId: who.tiktokId}, reason);}
+  const badPseudo = moderate(display) ?? moderate(who.uniqueId ?? '');
+  if (badPseudo) {if (who.silencieux) refusesSilencieux.add(cle); return reject({pseudo: display, tiktokId: who.tiktokId}, badPseudo);}
+  // commentaire ordinaire insultant : ce message-là est ignoré (un prochain commentaire correct fera entrer)
+  const badTexte = moderate(who.texte ?? '');
+  if (badTexte) return who.silencieux ? {ok: false, reason: badTexte} : reject({pseudo: display, tiktokId: who.tiktokId}, badTexte);
   const key = dedupKey(display.replace('…', ''));
   const known = registry.find((r) => (who.tiktokId && r.tiktokId === who.tiktokId) || r.key === key);
   if (known) {
     if (known.banni) return {ok: false, reason: 'retiré par la régie'};
-    if (who.via === 'chat') broadcast({type: 'toast', text: `${known.pseudo} habite déjà la ville : N°${known.n}`});
+    if (who.via === 'chat' && !who.silencieux) broadcast({type: 'toast', text: `${known.pseudo} habite déjà la ville : N°${known.n}`});
     return {ok: false, reason: 'déjà habitant', n: known.n};
   }
   if (registry.residents.length >= GOAL) {broadcast({type: 'toast', text: 'La ville est complète : 10 000 habitants !'}); return {ok: false, reason: 'complet'};}
@@ -260,6 +269,8 @@ const handlers = {
   // n'importe quel commentaire : petite réaction à l'écran (pseudo seulement, jamais le texte du commentaire)
   comment: (u, texte = '') => {
     if (vote.actif && vote.vote(u?.tiktokId || u?.uniqueId, texte)) {S.votes++; pushState();}
+    // déclencheur « tout » : n'importe quel commentaire (même une seule lettre) donne une place dans la file
+    if (DECLENCHEUR === 'tout' && SCENE !== 'tour' && String(texte).trim()) enter({...u, texte: String(texte).slice(0, 120), via: 'chat', silencieux: true});
     const {display} = cleanPseudo(u?.nickname || u?.uniqueId || '');
     if (!display || moderate(display) || moderate(u?.uniqueId ?? '')) return;
     const now = Date.now();

@@ -84,3 +84,20 @@ test('clé mal copiée signalée ; saveSettings garde les autres champs', () => 
   assert.equal(v.objectif, 35); assert.equal(v.tiktok, 'lea_92'); assert.equal(v.rythme, 'auto');
   assert.deepEqual(normalizeSettings({objectif: '25'}).settings.objectif, 25, 'nombre écrit entre guillemets accepté');
 });
+
+test('reglages.json d’avant le 01/12 (prioriteAbonne: 0 écrit par le lanceur) : passe à +20 une seule fois ; un 0 choisi ensuite est respecté', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reglages-'));
+  const f = path.join(dir, 'reglages.json');
+  fs.writeFileSync(f, JSON.stringify({tiktok: 'moncompte', objectif: 30, appel: 'commentaire', prioriteAbonne: 0, rythme: 'auto'}, null, 2));
+  const a = loadConfig({liveDir: dir, env: {}});
+  assert.equal(a.settings.prioriteAbonne, 20); assert.equal(a.settings.tiktok, 'moncompte'); assert.equal(a.settings.objectif, 30);
+  assert.ok(a.warnings.some((w) => /prioriteAbonne.*20/.test(w)), a.warnings.join(' | '));
+  const ecrit = JSON.parse(fs.readFileSync(f, 'utf8'));
+  assert.deepEqual([ecrit.reglagesVersion, ecrit.prioriteAbonne, ecrit.tiktok, ecrit.declencheur], [2, 20, 'moncompte', 'tout']);
+  // l'utilisateur remet 0 à la main : plus aucune migration
+  fs.writeFileSync(f, JSON.stringify({...ecrit, prioriteAbonne: 0}, null, 2));
+  const b = loadConfig({liveDir: dir, env: {}});
+  assert.equal(b.settings.prioriteAbonne, 0); assert.ok(!b.warnings.some((w) => /prioriteAbonne/.test(w)));
+  assert.equal(JSON.parse(fs.readFileSync(f, 'utf8')).prioriteAbonne, 0);
+  fs.rmSync(dir, {recursive: true, force: true});
+});

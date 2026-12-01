@@ -9,6 +9,7 @@ import {Decor, SCENES, type SceneId} from './Decor';
 import {Rideau} from './Rideau';
 import {CarteRejoint, RubanAbonne} from './Carte';
 import {Foule} from './Foule';
+import {CadreAnime} from './Cadre';
 import {Peintre, pinceauMonde, teteMonde, geste as gesteRepos, TraineePinceau, pasPoses, type PeintreEtat} from './Peintre';
 import {Peinture, pinceauUV, posees, touches, tableaux, PAPIER} from './Peinture';
 import '@fontsource/caveat/700.css';
@@ -73,6 +74,8 @@ export const LondresApp: React.FC = () => {
   }, []);
   useEffect(() => {sound.init(); voix.init();}, []);
   voix.actif = state?.voix !== false;
+  // n'importe quel commentaire suffit : le gentleman ne dit plus « écris « moi » » (répliques enregistrées écartées)
+  voix.exclure = state?.declencheur === 'moi' ? null : (r) => /«\s*moi\s*»/i.test(r.texte);
 
   // ---------------------------------------------------------------- phases (vraie peinture ou invitation)
   const realPh = phaseOf(paint);
@@ -128,10 +131,16 @@ export const LondresApp: React.FC = () => {
   });
   // calme : rien de vrai à l'écran et personne n'a parlé depuis 14 s
   useEffect(() => {
-    const id = setInterval(() => {if (!calmeRef.current) return; if (voix.depuis() > 14) voix.dire('calme');}, 1000);
+    const id = setInterval(() => {
+      if (!calmeRef.current || voix.depuis() <= 14) return;
+      // une fois sur deux, l'appel écrit « même une lettre » (aucune réplique enregistrée ne le dit encore)
+      if (declencheurRef.current === 'tout' && Math.random() < 0.5) voix.bulle('Un commentaire, même une seule lettre… et je peins ton portrait !', {duree: 3.4});
+      else voix.dire('calme');
+    }, 1000);
     return () => clearInterval(id);
   }, []);
   const calmeRef = useRef(false);
+  const declencheurRef = useRef('tout'); declencheurRef.current = state?.declencheur ?? 'tout';
   calmeRef.current = !realActive && online && !state?.paused;
 
   // ---------------------------------------------------------------- fêtes (objectifs, cadeaux)
@@ -198,11 +207,14 @@ export const LondresApp: React.FC = () => {
   const uv = etat === 'peinture' && !signe ? pinceauUV(reveal, seed) : null;
   const plume: [number, number] = [T.x + 30 + ecrit * (T.size - 60), T.y + T.size + NOM / 2 + 4 + 8 * Math.sin(t * 30)];
   const cible: [number, number] | null = signe ? plume : uv ? [T.x + uv[0] * T.size, T.y + uv[1] * T.size] : null;
+  // le trajet du pinceau est connu à l'avance : où sera-t-il dans s secondes (la main anticipe sans deviner la vitesse)
+  const dr = ph?.phase === 'peinture' && shown ? 1 / Math.max(0.2, shown.timings.peinture) : 0;
+  const cibleAvance = uv && dr ? (s: number): [number, number] => {const q = pinceauUV(Math.min(1, reveal + s * dr), seed); return [T.x + q[0] * T.size, T.y + q[1] * T.size];} : null;
   const couleur = signe ? '#1d1832' : couleurPinceau.current || (it?.look?.tenue ?? '#ff4f8b');
   // quand il parle (sans peindre), il regarde le public ; au repos, il regarde la toile quand il la montre
   const g = gesteRepos(t);
   const regard: [number, number] | null = etat === 'repos' && g.n === 2 ? [T.x + T.size / 2, T.y + T.size / 2] : null;
-  const peintreProps = {t, etat, k: ek, cible, couleur, regard, public: !!voix.texte && etat !== 'peinture' && !regard,
+  const peintreProps = {t, etat, k: ek, cible, cibleAvance, couleur, regard, public: !!voix.texte && etat !== 'peinture' && !regard,
     parle: sound.level() || (voix.parle && sound.ctxState !== 'running' ? 0.35 + 0.35 * Math.sin(t * 22) : 0), hoche};
   const tip = pinceauMonde(peintreProps);
   // sons du geste : un frottement de pinceau à chaque balayage, de petits tapotements, un son à chaque pas
@@ -273,12 +285,14 @@ export const LondresApp: React.FC = () => {
         <rect x={T.x + T.size / 2 - 48} y={T.y - 54} width={96} height={34} rx={5} fill="#8b5a2b" stroke="#4a2c12" strokeWidth={3} />
         <rect x={T.x - 34} y={T.y + T.size + NOM + 10} width={T.size + 68} height={20} rx={6} fill="#8b5a2b" stroke="#4a2c12" strokeWidth={3} />
         {ambiance && <rect data-testid="ambiance" x={T.x - 60} y={T.y - 58} width={T.size + 120} height={T.size + NOM + 116} rx={40} fill={ambiance} opacity={0.3} style={{filter: 'blur(18px)'}} />}
-        <rect x={T.x - 20} y={T.y - 20} width={T.size + 40} height={T.size + NOM + 28} rx={5} fill="#fbf6e9" stroke={ambiance ?? '#8b5a2b'} strokeWidth={ambiance ? 12 : 7} />
+        <rect x={T.x - 20} y={T.y - 20} width={T.size + 40} height={T.size + NOM + 28} rx={5} fill="#fbf6e9" />
       </svg>
       <div style={{position: 'absolute', left: T.x, top: T.y, width: T.size, height: T.size}}>
         <Peinture source={active ? src as CanvasImageSource : null} cle={active && it ? `${it.n}:${isDemo ? 'd' + Math.round(shown!.t0) : 'r'}:${src ? 1 : 0}` : 'vide'}
           seed={seed} reveal={reveal} erase={erase} size={T.size} n={realActive && it && photo ? it.n : null} onCouleur={(c) => {couleurPinceau.current = c;}} />
       </div>
+      {/* cadre doré animé (reflet qui tourne, progression de la peinture, étincelles à la fin) */}
+      <CadreAnime x={T.x - 20} y={T.y - 20} w={T.size + 40} h={T.size + NOM + 28} t={t} phase={realActive && ph ? ph.phase : null} k={ph?.k ?? 0} reveal={reveal} />
       {/* pseudo écrit à la main sous le tableau, puis cadre doré quand il est fini */}
       <Signature texte={active && it && !isDemo ? it.pseudo : ''} k={ecrit} x={T.x} y={T.y + T.size} w={T.size} h={NOM} />
       {active && !isDemo && ph && (ph.phase === 'pose' || ph.phase === 'effacement') && (() => {
@@ -296,8 +310,8 @@ export const LondresApp: React.FC = () => {
         </div>;
       })()}
       <Eclaboussures tip={etat === 'peinture' && !signe ? pinceauMonde(peintreProps) : null} couleur={couleur} t={t} />
-      {idle && <Invitation t={t} appel={state?.appel ?? 'commentaire'} />}
-      <Foule fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} />
+      {idle && <Invitation t={t} appel={state?.appel ?? 'commentaire'} declencheur={state?.declencheur ?? 'tout'} />}
+      <Foule fx={fx} t={t} items={[...(state?.queue ?? []), ...(paint ? [paint.item] : [])]} mot={state?.declencheur === 'moi' ? 'moi !' : '✍️ !'} />
       <svg width={1080 / ATELIER.s} height={1920 / ATELIER.s} style={{position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none'}}>
         <Peintre {...peintreProps} />
         <TraineePinceau couleur={couleur} t={t} />
@@ -305,9 +319,9 @@ export const LondresApp: React.FC = () => {
       <Plaque it={realActive ? it : null} phase={realActive ? ph?.phase ?? null : null} k={ph?.k ?? 0} />
       </div>
       {/* PANNEAUX à taille réelle (coordonnées vidéo) */}
-      <Enseigne t={t} appel={state?.appel ?? 'commentaire'} party={party ? {kind: party.kind, atteint: party.atteint, prochain: party.prochain, k: (nowFrame() - party.at) / 165, scene: `${sceneVoulue.icone} ${sceneVoulue.nom}`} : null} />
+      <Enseigne t={t} appel={state?.appel ?? 'commentaire'} declencheur={state?.declencheur ?? 'tout'} party={party ? {kind: party.kind, atteint: party.atteint, prochain: party.prochain, k: (nowFrame() - party.at) / 165, scene: `${sceneVoulue.icone} ${sceneVoulue.nom}`} : null} />
       {state?.session && <BarreLikes likes={state.session.likes ?? 0} objectif={state.session.likesObjectif ?? 500} base={state.session.likesBase ?? 0} prochaine={`${prochaineScene.court} ${prochaineScene.icone}`} />}
-      <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} message={ticker({t, album: albumTotal, vote: !!state?.vote, appel: state?.appel ?? 'commentaire'})} />
+      <PanneauFile state={state} courant={realActive ? it?.n ?? null : null} message={ticker({t, album: albumTotal, vote: !!state?.vote, declencheur: state?.declencheur ?? 'tout', places: state?.prioriteAbonne ?? 0})} />
       <PanneauAbonne t={t} abonnes={state?.session?.abonnes ?? 0} objectif={state?.session?.objectif ?? 20} places={state?.prioriteAbonne ?? 0} />
       {envol && (() => {
         // le tableau fini s'envole vers l'album (colonne de gauche) en tournant un peu
@@ -358,10 +372,11 @@ const MemoDecor = React.memo(Decor);
 
 // Bandeau d'appels à l'action, en rotation (invitations simples : rien n'est promis en échange d'un abonnement,
 // d'un partage ou d'un cadeau — règles TikTok).
-function ticker({t, album, vote, appel}: {t: number; album: number; vote: boolean; appel: string}) {
+function ticker({t, album, vote, declencheur, places}: {t: number; album: number; vote: boolean; declencheur: string; places: number}) {
   const msgs = [
-    appel === 'abonnement' ? '🎨 Abonne-toi ou écris « moi » pour entrer dans la file' : '💬 Écris « moi » dans le chat pour entrer dans la file',
-    '❤️ Abonne-toi pour ne rater aucun live de l’atelier',
+    declencheur === 'moi' ? '💬 Écris « moi » dans le chat pour entrer dans la file' : '💬 Un commentaire = ta place dans la file',
+    ...(declencheur === 'moi' ? [] : ['✍️ Même une seule lettre suffit pour entrer dans la file']),
+    places > 0 ? `⭐ Abonne-toi : +${places} places dans la file` : '❤️ Abonne-toi pour ne rater aucun live de l’atelier',
     '🔁 Partage le live à un ami qui aime l’art',
     vote ? '🗳 Vote en cours : écris ta couleur !' : '🗳 Bientôt : le chat choisit la couleur de l’atelier',
     '🎩 Chaque portrait est signé à ton nom et part dans l’album du live',
@@ -426,11 +441,11 @@ const Pile: React.FC<{fx: import('../LiveApp').Fx[]; items: Item[]}> = ({fx, ite
 };
 
 // Toile prête quand personne n'attend : l'invitation respire, une main dorée montre le chat (plus de croquis d'attente).
-const Invitation: React.FC<{t: number; appel: string}> = ({t, appel}) => (
+const Invitation: React.FC<{t: number; appel: string; declencheur: string}> = ({t, appel, declencheur}) => (
   <div data-testid="idle" style={{position: 'absolute', left: T.x, top: T.y + 96, width: T.size, textAlign: 'center', fontFamily: '"Archivo Black", sans-serif', color: '#3a2b6b', zIndex: 3}}>
     <div style={{fontSize: 64, lineHeight: 1.08}}>TON PORTRAIT<br />ICI ?</div>
     <div style={{fontFamily: '"Playfair Display", Georgia, serif', fontStyle: 'italic', fontWeight: 700, fontSize: 40, marginTop: 26, color: '#c8323a'}}>
-      {appel === 'abonnement' ? 'abonne-toi ou écris « moi »' : <>écris{' '}<b style={{fontStyle: 'normal', fontSize: 48, display: 'inline-block', transform: `scale(${1 + 0.1 * Math.max(0, Math.sin(t * 4)) ** 8})`}}>« moi »</b>{' '}dans le chat</>}
+      {declencheur === 'tout' ? <>commente,{' '}<b style={{fontStyle: 'normal', fontSize: 48, display: 'inline-block', transform: `scale(${1 + 0.1 * Math.max(0, Math.sin(t * 4)) ** 8})`}}>même une lettre</b></> : appel === 'abonnement' ? 'abonne-toi ou écris « moi »' : <>écris{' '}<b style={{fontStyle: 'normal', fontSize: 48, display: 'inline-block', transform: `scale(${1 + 0.1 * Math.max(0, Math.sin(t * 4)) ** 8})`}}>« moi »</b>{' '}dans le chat</>}
     </div>
     <div style={{fontSize: 64, marginTop: 30, transform: `translateY(${8 * Math.sin(t * 4)}px)`}}>👇</div>
   </div>

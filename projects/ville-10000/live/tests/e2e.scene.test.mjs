@@ -312,7 +312,12 @@ test('Londres : décor animé, Big Ben à l’heure réelle, peintre dont le pin
   const regie = await wsClient(srv.url);
   try {
     assert.equal((await live()).decor, 'londres');
-    assert.match(await page.getByTestId('appel').innerText(), /ÉCRIS\s*«\s*MOI\s*»/, 'appel par commentaire (règles TikTok)');
+    assert.match(await page.getByTestId('appel').innerText(), /COMMENTE/, 'affiche : il suffit de commenter');
+    assert.match(await page.getByTestId('appel-detail').innerText(), /même une lettre/);
+    assert.match(await page.getByTestId('appel-abonne').innerText(), /\+20 PLACES DANS LA FILE/, 'abonné = +20 places (réglage par défaut)');
+    // cadre animé : le reflet fait le tour du cadre en permanence
+    const reflet = () => page.evaluate(() => document.querySelector('[data-testid=cadre-reflet] path:last-child').getAttribute('stroke-dashoffset'));
+    const r1 = await reflet(); await sleep(300); assert.notEqual(await reflet(), r1, 'le reflet tourne');
     // animations en cours (CSS) : étoiles, nuages, grande roue, bus, Tamise, guirlande, enseigne, textes
     // (fluidité : animations groupées / calques GPU -> on ne compte plus des centaines d'animations, on vérifie que
     //  chaque élément vivant du décor est bien animé)
@@ -332,14 +337,17 @@ test('Londres : décor animé, Big Ben à l’heure réelle, peintre dont le pin
     await srv.frame(F.frame(...[1, 2, 3, 4].map((i) => F.follow(user(140 + i, av.url(i % 2 ? '/ok/selfie.jpg' : '/ok/chat.webp'))))));
     await waitFor(async () => (await page.getByTestId('avatar').count()) === 3 && (await live()).phase === 'peinture', {timeout: 30000, what: '3 en attente + 1 en peinture'});
     // le pinceau suit la peinture : bout du pinceau sur la toile pendant la peinture
-    let surToile = 0, mesures = 0;
+    let surToile = 0, mesures = 0; const progression = [], etats = new Set();
     for (let i = 0; i < 12; i++) {
       const l = await live();
-      if (l.phase === 'peinture') {mesures++; const [x, y] = l.peintre.pinceau, T = l.toile; if (x >= T.x - 24 && x <= T.x + T.size + 24 && y >= T.y - 24 && y <= T.y + T.size + 24) surToile++;}
+      if (l.phase === 'peinture') {mesures++; const [x, y] = l.peintre.pinceau, T = l.toile; if (x >= T.x - 24 && x <= T.x + T.size + 24 && y >= T.y - 24 && y <= T.y + T.size + 24) surToile++;
+        const k = await page.evaluate(() => document.querySelector('[data-testid=cadre-progression]')?.getAttribute('data-k')); if (k) progression.push(Number(k)); etats.add(l.peintre.etat);}
       await sleep(150);
     }
     assert.ok(mesures > 3 && surToile === mesures, `pinceau sur la toile ${surToile}/${mesures}`);
-    assert.equal((await live()).peintre.etat, 'peinture');
+    // le liseré lumineux du cadre avance avec la peinture (jamais en arrière pendant un même portrait)
+    assert.ok(progression.length >= 3 && new Set(progression).size >= 2, `progression du cadre : ${progression}`);
+    assert.deepEqual([...etats], ['peinture'], 'il peint pendant toute la peinture (1,5 s : la vérification se fait pendant, pas après)');
     // likes : la barre avance, puis feu d'artifice + bandeau
     regie.send({cmd: 'objectifLikes', value: 30});
     await sleep(300);
