@@ -305,3 +305,7 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 ## 2026-12-01 — « 70 € ou 300 € ? » Burberry Regis (BurberryRegis.tsx)
 - 21,7 s : hook frame 0 (70 € vs ???, photo de la paire), tampon « même modèle », étiquette 70 € + « plan : 50 € », annonce Vestiaire recréée en pixel (tartan CSS, pas de capture du vendeur, 336 € = prix de l'annonce fournie, ×4,8), mur des running Nike déjà trouvées, CTA groupe.
 - v2 (demande utilisateur) : capture réelle de l'annonce Vestiaire Collectif (cadre téléphone, prix surligné, tampon « 336 € »), running sur fond parquet (Phenom, Trail, Storm-FIT ; Therma-FIT recadrée serrée, aucune photo parquet dispo) + tampons « TOUCHÉ 12/15/15/45 € » (prix d'achat des vidéos précédentes).
+
+## 2026-12-01 — « Division à 60 € sur WeChat » (WechatDivision.tsx)
+- 22 s : hook frame 0 (capture contact WeChat — pseudo, photo et ID floutés à la source), bas Division + étiquette 60 €, « WeChat = messagerie privée chinoise », personal shopper + tampon « seconde main », jauges valeur perçue, 60 € → 180 €, tampon +120 €, cadenas « contact : pas ici », CTA groupe.
+- Seconde main et prix = déclarations de l'utilisateur ; photo du bas = Division authentique du legit check (illustration du modèle).
