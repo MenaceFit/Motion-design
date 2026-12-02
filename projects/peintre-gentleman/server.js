@@ -1,0 +1,236 @@
+// Le Peintre Gentleman — serveur : lit le live TikTok (abonnements, cadeaux), gère la file, pousse au navigateur.
+// Usage : node server.js            -> se connecte au live de @TON_PSEUDO_TIKTOK
+//         node server.js --demo     -> faux abonnés pour tester sans live
+const http = require('http'), fs = require('fs'), path = require('path');
+const { WebSocketServer } = require('ws');
+const { spawn } = require('child_process');
+
+// ---------- promos : 1 clip par heure de live, 7 max par jour (réglable)
+const PROMO_EVERY = (+process.env.PROMO_EVERY_MIN || 60) * 60000, PROMO_MAX = +process.env.PROMO_MAX || 7;
+const PSTATE = path.join(__dirname, 'promos', 'etat.json');
+const today = () => new Date().toISOString().slice(0, 10);
+function promoState() { try { return JSON.parse(fs.readFileSync(PSTATE, 'utf8')); } catch { return { day: '', count: 0, last: 0 }; } }
+function promoDue() { const s = promoState(); if (s.day !== today()) { s.day = today(); s.count = 0; } return s.count < PROMO_MAX && Date.now() - s.last > PROMO_EVERY ? s : null; }
+function promoTaken(s) { s.count++; s.last = Date.now(); fs.mkdirSync(path.dirname(PSTATE), { recursive: true }); fs.writeFileSync(PSTATE, JSON.stringify(s)); }
+
+const USER = process.env.TT_USER || 'TON_PSEUDO_TIKTOK';
+const PORT = +process.env.PORT || 8765;
+const DEMO = process.argv.includes('--demo');
+const PUB = path.join(__dirname, 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+// ---------- serveur HTTP (page + proxy d'avatars pour le canvas)
+// accès depuis Internet (lien https Cloudflare) : clé secrète obligatoire, sinon refus
+const PAGE_KEY = fs.existsSync(path.join(__dirname, 'cle_page.txt')) ? fs.readFileSync(path.join(__dirname, 'cle_page.txt'), 'utf8').trim() : null;
+const fromInternet = req => !!req.headers['cf-connecting-ip'];
+const keyOk = (req, u) => !fromInternet(req) || (PAGE_KEY && (u.searchParams.get('k') === PAGE_KEY || (req.headers.referer || '').includes('k=' + PAGE_KEY) || (req.headers.cookie || '').includes('pk=' + PAGE_KEY)));
+const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (!keyOk(req, u)) { res.writeHead(403); return res.end('Accès refusé'); }
+  if (fromInternet(req) && u.searchParams.get('k') === PAGE_KEY) res.setHeader('Set-Cookie', 'pk=' + PAGE_KEY + '; Path=/; Secure; SameSite=None');
+  if (fromInternet(req) && u.pathname === '/asset') { res.writeHead(403); return res.end(); }
+  if (u.pathname === '/asset') {                            // dépôt d'images générées (fond, peintre)
+    res.setHeader('Access-Control-Allow-Origin', 'https://chatgpt.com');
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    res.setHeader('Access-Control-Allow-Headers', 'content-type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    const name = (u.searchParams.get('name') || '').replace(/[^a-z0-9_.-]/gi, '');
+    if (req.method !== 'POST' || !/\.(png|jpe?g|webp)$/i.test(name)) { res.writeHead(400); return res.end(); }
+    const dir = path.join(PUB, 'assets'); fs.mkdirSync(dir, { recursive: true });
+    const w = fs.createWriteStream(path.join(dir, name)); req.pipe(w);
+    return w.on('finish', () => { console.log('Image reçue :', name); res.end('ok'); });
+  }
+  if (u.pathname === '/save' && req.method === 'POST') {   // enregistrement de test / clips promo
+    const promo = u.searchParams.has('promo');
+    const out = path.join(__dirname, promo ? 'promos/brut' : 'enregistrements'); fs.mkdirSync(out, { recursive: true });
+    const f = path.join(out, `${promo ? 'clip' : 'live'}_${Date.now()}.webm`), w = fs.createWriteStream(f);
+    req.pipe(w); return w.on('finish', () => {
+      console.log('Enregistré :', f); res.end(f);
+      if (promo) {                                         // montage automatique de la vidéo promo
+        const p = spawn('python', [path.join(__dirname, 'promo.py'), f], { cwd: __dirname });
+        p.stdout.on('data', d => process.stdout.write('[promo] ' + d)); p.stderr.on('data', d => process.stdout.write('[promo] ' + d));
+      }
+    });
+  }
+  if (u.pathname === '/img') {
+    const src = u.searchParams.get('u') || '';
+    let host = '';
+    try { host = new URL(src).hostname; } catch {}
+    if (!/(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg|muscdn|byteimg)\.com$/.test(host)) { res.writeHead(403); return res.end(); }
+    try {
+      const r = await fetch(src);
+      res.writeHead(r.ok ? 200 : 502, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'max-age=3600' });
+      return res.end(Buffer.from(await r.arrayBuffer()));
+    } catch { res.writeHead(502); return res.end(); }
+  }
+  const f = path.join(PUB, path.normalize(u.pathname === '/' ? '/index.html' : u.pathname));
+  if (!f.startsWith(PUB) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+const wss = new WebSocketServer({ server, verifyClient: (info) => keyOk(info.req, new URL(info.req.url, 'http://x')) });
+const send = (o) => { const s = JSON.stringify(o); wss.clients.forEach(c => c.readyState === 1 && c.send(s)); };
+
+// ---------- file d'attente
+// entrées : 0 = commentaire, 1 = abonnement (+20 places), 2 = cadeau (+10 places par pièce)
+const queue = [];          // {id, name, avatar, tier}
+const painted = new Set(); // déjà peints pendant ce live (un portrait par personne)
+const recent = [];         // spectateurs récents (pour les croquis quand la file est vide)
+let painting = null, lastActivity = Date.now();
+const DFILE = path.join(__dirname, 'promos', 'portraits_jour.json');
+let done = 0; if (!DEMO) try { const d = JSON.parse(fs.readFileSync(DFILE, 'utf8')); if (d.day === new Date().toISOString().slice(0, 10)) done = d.done; } catch {}
+const saveDone = () => { if (DEMO) return; try { fs.mkdirSync(path.dirname(DFILE), { recursive: true }); fs.writeFileSync(DFILE, JSON.stringify({ day: new Date().toISOString().slice(0, 10), done })); } catch {} };
+const crown = c => c >= 500 ? 'diamant' : c >= 100 ? 'emeraude' : c >= 10 ? 'or' : c >= 5 ? 'rose' : null;
+const state = () => ({ type: 'queue', queue: queue.slice(0, 14).map(q => ({ id: q.id, name: q.name, avatar: q.avatar, crown: crown(q.coins || 0), sub: !!q.sub })), waiting: queue.length, done });
+const TAG = ['[COMMENTAIRE]', '[ABONNÉ]', '[CADEAU]'];
+
+function remember(user) {
+  if (!user || !user.avatar || painted.has(user.id)) return;
+  const i = recent.findIndex(r => r.id === user.id); if (i >= 0) recent.splice(i, 1);
+  recent.push(user); if (recent.length > 30) recent.shift();
+}
+
+// désabonné pendant l'attente : retiré de la file sans rien afficher (détecté quand la personne commente)
+function unfollowed(user) {
+  const i = queue.findIndex(q => q.id === user.id && q.sub);
+  if (i < 0) return;
+  queue.splice(i, 1); painted.add(user.id);
+  console.log(`[DÉSABONNÉ] ${user.name} retiré de la file  (file : ${queue.length})`); send(state());
+}
+
+// COUPE-FILE (comme X3NON) : commentaire = entrée en fin de file ; abonnement = +5 places (une fois) ; cadeau = +10 places par pièce
+function add(user, tier, coins = 0) {
+  if (!user || !user.id || painted.has(user.id) || (painting && painting.id === user.id && !painting.sketch)) return;
+  let i = queue.findIndex(q => q.id === user.id), item, gain = 0;
+  if (i < 0) { item = { ...user, coins: 0, sub: false }; queue.push(item); i = queue.length - 1; }
+  else { item = queue[i]; if (tier === 0) return; }
+  if (tier === 1) { if (item.sub) return; item.sub = true; gain = 20; }
+  if (tier === 2) { item.coins = (item.coins || 0) + coins; gain = coins * 10; }
+  if (gain) { const to = Math.max(0, i - gain); queue.splice(i, 1); queue.splice(to, 0, item); }
+  console.log(`${TAG[tier]} ${user.name}${gain ? ` +${gain} places` : ''}  (file : ${queue.length})`);
+  const pos = queue.indexOf(item) + 1;
+  send({ type: 'join', name: user.name, avatar: user.avatar, pos, tier, gain, vip: tier === 2 });   // annonce à l'écran
+  send(state());
+}
+
+let jidSeq = 0, paintedBy = null, paintStart = 0, lastGrand = Date.now();
+const GRAND_MS = (process.env.GRAND_MIN !== undefined ? +process.env.GRAND_MIN : 10) * 60000;   // grand portrait toutes les 10 min (0 = désactivé)
+function next() {
+  // sécurité : portrait bloqué (> 20 s) ou écran fermé -> on le remet en tête de file
+  if (painting && (Date.now() - paintStart > 20000 || (paintedBy && paintedBy.readyState !== 1))) {
+    console.log('[sécurité] portrait relancé :', painting.name); if (!painting.sketch) queue.unshift(painting); painting = null;
+  }
+  if (painting) return;
+  paintedBy = [...wss.clients].filter(c => c.readyState === 1).pop() || null;   // l'écran connecté le plus récent
+  if (!paintedBy) return;
+  if (!queue.length) {             // file vide : petit croquis d'un spectateur récent, pour que l'écran vive toujours
+    if (Date.now() - lastActivity < 3000) return;
+    const pool = recent.filter(r => !painted.has(r.id) && !r.sketched);
+    const who = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    if (!who) return;
+    who.sketched = true; painting = { ...who, sketch: true, jid: ++jidSeq }; paintStart = Date.now();
+    send({ type: 'paint', who: painting }); return;
+  }
+  if (GRAND_MS && queue.length >= 3 && Date.now() - lastGrand > GRAND_MS) {   // grand portrait : un spectateur tiré au sort passe en premier
+    const j = Math.floor(Math.random() * queue.length), it = queue.splice(j, 1)[0]; it.grand = true; queue.unshift(it); lastGrand = Date.now();
+    console.log(`[GRAND PORTRAIT] ${it.name} tiré au sort`);
+  }
+  painting = queue.shift(); painting.jid = ++jidSeq; paintStart = Date.now(); painted.add(painting.id);
+  const ps = DEMO && !process.env.PROMO_EVERY_MIN ? null : promoDue();   // pas de promo en démo (sauf test)
+  if (ps && painting.avatar) { promoTaken(ps); paintedBy.send(JSON.stringify({ type: 'rec', secs: 21 })); console.log(`[promo] clip ${ps.count}/${PROMO_MAX} du jour`); }
+  send({ type: 'paint', who: painting });   // tous les écrans (aperçu + diffusion de LIVE Studio) peignent le même portrait
+  send(state());
+}
+
+const BOOT = Date.now();
+wss.on('connection', ws => {
+  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day }));   // la page se recharge si le programme a été relancé
+  ws.send(JSON.stringify(state()));
+  ws.on('message', m => {
+    let o; try { o = JSON.parse(m); } catch { return; }
+    if (o.type === 'ready' && (!painting || (o.jid && o.jid === painting.jid) || ws === paintedBy)) { /* le 1er écran qui finit fait avancer la file */ if (o.finished && painting && !painting.sketch) { done++; saveDone(); } painting = null; lastActivity = Date.now(); send(state()); next(); }
+  });
+});
+setInterval(next, 500);
+
+// ---------- conversion d'un utilisateur TikTok
+const avatarOf = (u) => {
+  const l = (u?.avatarLarge || u?.avatarMedium || u?.avatarThumb)?.urlList || [];
+  const url = l.find(x => /\.jpe?g|\.webp|\.png/.test(x)) || l[0];
+  return url ? '/img?u=' + encodeURIComponent(url) : null;
+};
+// filtre anti-grossièretés (pseudos signés + commentaires affichés) : FR, EN, arabe translittéré, autres langues courantes
+const BAD = ['pute','putain','salope','connard','connasse','encule','enculer','batard','fdp','ntm','nique','niquer','tamere','ta mere','pd','pede','tapette','bougnoul','negro','negre','bite','couille','chatte','branle','suce','sucer',
+  'fuck','fck','shit','bitch','dick','cock','pussy','cunt','nigga','nigger','whore','slut','porn','sex','nazi','hitler',
+  'zebi','zeb','nik','nikmok','nikomok','qahba','kahba','9ahba','sharmouta','charmouta','zamel','zemel','miboun','hmar',
+  'kurva','anyad','puta','puto','mierda','cabron','cazzo','merda','vaffanculo','scheisse','fotze','hure','blyat','suka','pizda','kurwa','orospu','sik','amk'];
+const norm = t => (t || '').normalize('NFKC').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[0@]/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/[5$]/g, 's');
+const isBad = t => { const n = norm(t), flat = n.replace(/[^a-z]/g, ''), words = n.split(/[^a-z0-9]+/);
+  return BAD.some(b => b.length <= 4 ? words.includes(b.replace(' ', '')) || (b.includes(' ') && n.includes(b)) : flat.includes(b.replace(' ', ''))); };
+
+// pseudo affiché : le surnom s'il contient au moins 2 lettres/chiffres, sinon le @identifiant
+const nameOf = (u) => { const n = (u.nickname || '').replace(/[ㅤᅟᅠﾠ￰-￿​-‏⁠-⁯]/g, '').trim(); return /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(n) && n.length <= 30 ? n : (/[\p{L}\p{N}]/u.test(u.uniqueId || '') ? u.uniqueId : 'Un abonné'); };
+const toUser = (u) => u && ({ id: u.uniqueId || u.userId || u.nickname, name: (n => isBad(n) || isBad(u.uniqueId) ? 'Un abonné' : n)(nameOf(u)), handle: u.uniqueId, avatar: avatarOf(u) });
+if (process.env.DEBUG_AVATAR) setInterval(() => queue[0] && console.log('AVATAR', queue[0].avatar), 5000);
+
+// ---------- connexion au live
+let lastRoom = null, lastFx = 0;
+// cycle jour / nuit : toutes les 10 min la file repart à zéro et le décor alterne (jour au départ)
+const THEME_MS = (+process.env.THEME_MIN || 10) * 60000;
+let day = true, themeAt = Date.now();
+function switchTheme(why) { day = !day; themeAt = Date.now(); queue.length = 0; painted.clear(); recent.length = 0; send(state()); send({ type: 'theme', day }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (${why}) : file remise à zéro`); }
+setInterval(() => { if (Date.now() - themeAt >= THEME_MS) switchTheme('10 min'); }, 5000);
+// mots-clés des commentaires -> effets visuels pour tout le monde (aucune récompense)
+const fxOf = (c) => { const n = norm(c || ''); const m = n.match(/\b(rouge|bleu|vert|rose|or|violet|neige)\b/) || (/arc ?en ?ciel/.test(n) ? ['arcenciel', 'arcenciel'] : null); return m ? m[1] : null; };
+async function live() {
+  const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
+  const conn = new TikTokLiveConnection(USER, { signApiKey: process.env.EULER_KEY || undefined });
+  conn.on(WebcastEvent.CHAT, d => {                 // commentaire : affiché à l'écran + entrée dans la file
+    const u = toUser(d.user); if (!u) return; remember(u);
+    if (d.userIdentity && d.userIdentity.isFollowerOfAnchor === false) unfollowed(u);   // s'est désabonné ?
+    if (!isBad(d.comment)) send({ type: 'chat', name: u.name, avatar: u.avatar, text: String(d.comment || '').slice(0, 80) });
+    add(u, 0);
+  });
+  conn.on(WebcastEvent.MEMBER, d => remember(toUser(d.user)));
+  conn.on(WebcastEvent.LIKE, d => send({ type: 'like', n: d.likeCount || 1 }));
+  conn.on(WebcastEvent.FOLLOW, d => { const u = toUser(d.user); remember(u); add(u, 1); });
+  conn.on(WebcastEvent.GIFT, d => {
+    if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;   // série en cours : on attend la fin
+    const u = toUser(d.user); remember(u);
+    add(u, 0);   // cadeau : simple entrée dans la file (aucun avantage), le gentleman remercie
+    send({ type: 'thanks', name: u && u.name, avatar: u && u.avatar });
+  });
+  conn.on(ControlEvent.DISCONNECTED, () => { console.log('Déconnecté — nouvelle tentative dans 20 s'); setTimeout(tryConnect, 20000); });
+  conn.on(WebcastEvent.STREAM_END, () => console.log('Live terminé.'));
+  async function tryConnect() {
+    try { const s = await conn.connect(); console.log(`Connecté au live de @${USER} (room ${s.roomId})`);
+      if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); } day = true; themeAt = Date.now(); send({ type: 'theme', day }); console.log('[DÉCOR] jour (début du live)'); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
+    catch (e) { console.log(`Pas encore en live (${e.constructor?.name || e.message}) — nouvel essai dans 20 s`); setTimeout(tryConnect, 20000); }
+  }
+  tryConnect();
+}
+
+// ---------- mode démo
+const NAMES = ['Inès_rose', 'karim.officiel', 'Lou 🌸', 'theo_mtl', 'Yasmine', 'nathan.prd', 'Sofia ✨', 'Mehdi93', 'clara.lune', 'Rayan', 'Jade_08', 'adam.bzh', 'Léa', 'zakaria_x', 'Manon'];
+const DEMO_TXT = ['moi stp 🙏', 'trop beau 😍', 'il peint vite 😂', 'je veux mon portrait', 'magnifique', 'c\'est quand mon tour ?', 'Paris ❤️', 'wow'];
+function demo() {
+  let k = 0;
+  const tick = () => {
+    const n = NAMES[k % NAMES.length] + (k >= NAMES.length ? k : '');
+    const pics = fs.existsSync(path.join(PUB, 'demo')) ? fs.readdirSync(path.join(PUB, 'demo')).filter(f => /\.jpe?g$/.test(f)) : [];
+    const u = { id: 'demo' + k, name: n, handle: n, avatar: pics.length && k % 2 === 0 ? '/demo/' + pics[(k / 2) % pics.length] : '/demo/' + pics[k % pics.length], demo: k };
+    remember({ id: 'viewer' + k, name: 'spectateur_' + k, avatar: '/demo/' + pics[(k + 1) % pics.length] });   // simple spectateur (croquis)
+    if (process.env.DEMO_STOP && k >= +process.env.DEMO_STOP) return;
+    const r = Math.random(); remember(u);
+    if (Math.random() < .7) send({ type: 'like', n: 1 + Math.floor(Math.random() * 15) });
+    if (r < .65) { send({ type: 'chat', name: n, avatar: u.avatar, text: DEMO_TXT[k % DEMO_TXT.length] }); add(u, 0); }
+    else add(u, 1);
+    k++; setTimeout(tick, process.env.DEMO_FAST ? 600 + Math.random() * 1200 : 2500 + Math.random() * 4000);
+  };
+  tick();
+}
+
+server.listen(PORT, () => {
+  console.log(`Peintre prêt : http://localhost:${PORT}  ${DEMO ? '(MODE DÉMO)' : '(live @' + USER + ')'}`);
+  DEMO ? demo() : live();
+});

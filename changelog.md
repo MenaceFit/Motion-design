@@ -474,3 +474,13 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   vite quand c'est fini), liseré lumineux = progression de la peinture, rebond à chaque nouveau portrait, rosaces qui
   s'illuminent et étincelles des coins à la fin, frisson à l'effacement. Piège trouvé à la capture : un
   `filter: drop-shadow` sur un trait de ce SVG (1×1 px, overflow visible) le rendait invisible -> halo = trait large.
+
+## 2026-12-02 (22) — Nouveau projet de référence : « Le Peintre Gentleman » (projects/peintre-gentleman)
+- Zip fourni par l'utilisateur (chemins Windows, extrait en les convertissant), analysé : `ANALYSE.md`. Il devient la
+  SEULE référence pour le live (CLAUDE.md mis à jour) ; l'ancien live de ville-10000 est conservé mais n'en est plus une.
+- `Installer et lancer le live.bat` : vérifie Node 18+ (installation proposée via winget), `npm ci` au premier
+  lancement, pillow + numpy si Python est là, désactive les clips promo s'il manque un prérequis, demande le pseudo
+  TikTok une fois (`pseudo_tiktok.txt`, passé en `TT_USER`), alertes seulement si `ntfy_sujet.txt` existe, refuse de
+  lancer un 2e serveur sur le port 8765, menu live / démo. Texte ASCII + fins de ligne CRLF (lisible par cmd).
+- Vérifié ici (Linux) : `npm ci`, `node server.js --demo`, page rendue, et les trois commandes Node du .bat (version,
+  adaptation unique de alertes.js, port occupé/libre). NON vérifié : le .bat lui-même (pas de Windows ici).

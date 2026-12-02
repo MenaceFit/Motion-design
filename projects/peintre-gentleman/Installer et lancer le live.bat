@@ -1,0 +1,195 @@
+@echo off
+rem ===========================================================================
+rem  Le Peintre Gentleman : installe les dependances puis lance le live.
+rem  A placer dans le dossier du projet (a cote de server.js), puis double-clic.
+rem  1er lancement : verifie Node.js (18 ou plus), installe les modules npm,
+rem  installe pillow + numpy si Python est la, demande ton pseudo TikTok.
+rem  Lancements suivants : demarre directement.
+rem ===========================================================================
+setlocal
+title Le Peintre Gentleman - installation et lancement
+cd /d "%~dp0"
+echo.
+echo  ==========================================================
+echo    LE PEINTRE GENTLEMAN - installation et lancement du live
+echo  ==========================================================
+echo.
+
+rem ---------- 0) bon dossier ?
+if not exist "server.js" goto :mauvais_dossier
+if not exist "public\index.html" goto :mauvais_dossier
+
+rem ---------- 1) Node.js 18 ou plus
+where node >nul 2>&1
+if errorlevel 1 goto :pas_de_node
+node -e "process.exit(+process.versions.node.split('.')[0]>=18?0:1)" >nul 2>&1
+if errorlevel 1 goto :node_trop_vieux
+for /f "delims=" %%v in ('node -v') do echo  [OK] Node.js %%v
+goto :npm
+
+:node_trop_vieux
+echo  [!] Node.js est trop ancien : il faut la version 18 ou plus.
+goto :installer_node
+:pas_de_node
+echo  [!] Node.js n'est pas installe.
+:installer_node
+where winget >nul 2>&1
+if errorlevel 1 goto :node_manuel
+choice /c ON /n /m "     L'installer maintenant (version LTS) ? O = oui, N = non : "
+if errorlevel 2 goto :node_manuel
+winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
+echo.
+echo  Node.js est installe. FERME cette fenetre puis relance ce fichier :
+echo  Windows doit d'abord recharger le chemin de Node.js.
+goto :fin_pause
+:node_manuel
+echo      Installe "Node.js LTS" depuis https://nodejs.org puis relance ce fichier.
+start "" "https://nodejs.org/fr/download"
+goto :fin_erreur
+
+rem ---------- 2) modules npm (tiktok-live-connector, ws)
+:npm
+if not exist "node_modules\tiktok-live-connector\package.json" goto :npm_installer
+if not exist "node_modules\ws\package.json" goto :npm_installer
+echo  [OK] Dependances Node deja installees
+goto :python
+:npm_installer
+echo  ... installation des dependances npm : 1 a 2 minutes ...
+if exist "package-lock.json" call npm ci --no-audit --no-fund
+if not exist "node_modules\tiktok-live-connector\package.json" call npm install --no-audit --no-fund
+if not exist "node_modules\tiktok-live-connector\package.json" goto :npm_echec
+if not exist "node_modules\ws\package.json" goto :npm_echec
+echo  [OK] Dependances Node installees
+goto :python
+:npm_echec
+echo  [X] Echec de l'installation des dependances npm.
+echo      Verifie ta connexion Internet, puis relance ce fichier.
+goto :fin_erreur
+
+rem ---------- 3) clips promo automatiques (facultatifs)
+rem  server.js enregistre un clip par heure et lance promo.py : il faut Python + pillow + numpy,
+rem  ffmpeg, la cle ELEVENLABS_API_KEY et la police Poppins-Bold. S'il manque quelque chose,
+rem  les clips sont desactives (PROMO_MAX=0) : le live, lui, marche sans.
+:python
+set "PROMOS=1"
+python -c "import sys" >nul 2>&1
+if errorlevel 1 goto :pas_de_python
+python -c "import PIL, numpy" >nul 2>&1
+if not errorlevel 1 goto :python_ok
+echo  ... installation de pillow et numpy pour les clips promo ...
+python -m pip install --user --quiet --disable-pip-version-check pillow numpy
+python -c "import PIL, numpy" >nul 2>&1
+if errorlevel 1 goto :python_libs_ko
+:python_ok
+echo  [OK] Python + pillow + numpy
+goto :ffmpeg
+:pas_de_python
+echo  [i] Python absent : clips promo desactives.
+set "PROMOS=0"
+goto :ffmpeg
+:python_libs_ko
+echo  [i] pillow ou numpy non installes : clips promo desactives.
+set "PROMOS=0"
+:ffmpeg
+where ffmpeg >nul 2>&1
+if not errorlevel 1 goto :cle_elevenlabs
+echo  [i] ffmpeg absent : clips promo desactives. Facultatif : winget install Gyan.FFmpeg
+set "PROMOS=0"
+:cle_elevenlabs
+if defined ELEVENLABS_API_KEY goto :police
+echo  [i] Cle ELEVENLABS_API_KEY non definie : clips promo desactives.
+set "PROMOS=0"
+:police
+if exist "%LOCALAPPDATA%\Microsoft\Windows\Fonts\Poppins-Bold.ttf" goto :promos_bilan
+echo  [i] Police Poppins-Bold non installee pour ton compte : clips promo desactives.
+set "PROMOS=0"
+:promos_bilan
+if "%PROMOS%"=="1" echo  [OK] Clips promo automatiques actifs
+if "%PROMOS%"=="0" set "PROMO_MAX=0"
+
+rem ---------- 4) ton pseudo TikTok (garde dans pseudo_tiktok.txt ; supprime ce fichier pour en changer)
+:pseudo
+set "TT_USER="
+if exist "pseudo_tiktok.txt" set /p TT_USER=<"pseudo_tiktok.txt"
+if defined TT_USER goto :pseudo_lu
+echo.
+set /p "TT_USER=  Ton pseudo TikTok, sans le @ : "
+if not defined TT_USER goto :pseudo
+if "%TT_USER%"=="TON_PSEUDO_TIKTOK" goto :pseudo
+>"pseudo_tiktok.txt" echo %TT_USER%
+:pseudo_lu
+if "%TT_USER:~0,1%"=="@" set "TT_USER=%TT_USER:~1%"
+echo  [OK] Compte TikTok : @%TT_USER%
+
+rem ---------- 5) alertes telephone (facultatif : il faut ntfy_sujet.txt, voir LISEZMOI_POUR_CLAUDE.md)
+set "ALERTES=0"
+if not exist "ntfy_sujet.txt" goto :alertes_non
+if not exist "alertes.js" goto :alertes_non
+rem  alertes.js a le pseudo ecrit en dur : une seule fois, il apprend a lire TT_USER
+node -e "const fs=require('fs');let t=fs.readFileSync('alertes.js','utf8');const o=`const USER = 'TON_PSEUDO_TIKTOK'`;if(t.includes(o)){fs.writeFileSync('alertes.js',t.replace(o,`const USER = process.env.TT_USER || 'TON_PSEUDO_TIKTOK'`));console.log('  [OK] alertes.js lit maintenant ton pseudo')}"
+set "ALERTES=1"
+echo  [OK] Alertes telephone actives (ntfy)
+goto :port
+:alertes_non
+echo  [i] Alertes telephone desactivees (pas de ntfy_sujet.txt) : facultatif.
+
+rem ---------- 6) le serveur ne tourne pas deja ?
+:port
+node -e "require('net').connect(8765,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))" >nul 2>&1
+if errorlevel 1 goto :menu
+echo.
+echo  [!] Le port 8765 est deja utilise : le serveur du peintre tourne peut-etre deja.
+echo      Ferme la fenetre "Peintre - serveur" (ou "Peintre - demo"), puis relance ce fichier.
+goto :fin_erreur
+
+rem ---------- 7) lancement
+:menu
+echo.
+echo   [1] Lancer le live TikTok de @%TT_USER%
+echo   [2] Tester sans live : mode demo, s'ouvre dans le navigateur
+choice /c 12 /n /t 15 /d 1 /m "  Ton choix : 1 ou 2 (1 tout seul dans 15 s) : "
+if errorlevel 2 goto :demo
+
+:live
+start "Peintre - serveur" cmd /k node server.js
+if "%ALERTES%"=="1" start "Peintre - alertes" /min cmd /k "node alertes.js 50 >> alertes.log 2>&1"
+echo.
+echo  Le serveur demarre dans la fenetre "Peintre - serveur".
+echo.
+echo  Dans TikTok LIVE Studio :
+echo    1. Ajouter une source : Lien
+echo    2. Adresse : http://localtest.me:8765
+echo    3. Format vertical 1080 x 1920
+echo    4. Demarre ton live : le peintre s'y connecte tout seul (nouvel essai toutes les 20 s).
+echo.
+echo  Pour tout arreter : ferme la fenetre "Peintre - serveur".
+goto :fin
+
+:demo
+start "Peintre - demo" cmd /k node server.js --demo
+timeout /t 2 /nobreak >nul
+start "" "http://localhost:8765"
+echo.
+echo  Mode demo : faux commentaires et faux abonnes, rien n'est envoye sur TikTok.
+echo  Pour arreter : ferme la fenetre "Peintre - demo".
+goto :fin
+
+:mauvais_dossier
+echo  [X] Ce fichier doit etre dans le dossier du projet, a cote de server.js.
+echo      Dezippe d'abord le projet, copie ce fichier dans le dossier
+echo      "peintre-gentleman", puis double-clique dessus.
+goto :fin_erreur
+
+:fin
+echo.
+echo  Tu peux fermer cette fenetre.
+timeout /t 30 >nul
+exit /b 0
+:fin_pause
+echo.
+pause
+exit /b 0
+:fin_erreur
+echo.
+pause
+exit /b 1
