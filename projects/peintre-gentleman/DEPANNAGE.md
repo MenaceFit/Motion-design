@@ -34,7 +34,13 @@ l'agrandit d'environ 1,8 fois : **floue**, et les bords sont coupés.
    le mode d'emploi s'affiche aussi à côté de l'image (hors du cadre vertical).
 4. LIVE Studio → Paramètres → Vidéo : orientation portrait, **1080 × 1920**, **30 i/s**, débit le plus élevé proposé
    (6 000 kbit/s ou plus si ta connexion envoie au moins 10 Mbit/s), encodeur matériel s'il est proposé.
-5. Ferme les programmes lourds pendant le live.
+5. Ferme les programmes lourds pendant le live. La fenêtre du serveur affiche la fluidité réelle de l'écran toutes
+   les minutes en cas de problème (« ⚠ L'écran du live saccade : 18 images/s ») ; il en faut 30.
+6. Son : active le son de la source « Lien » dans LIVE Studio (voix du gentleman, pinceau).
+
+## Le serveur s'est arrêté
+La fenêtre « Peintre - serveur » le relance toute seule au bout de 5 s ; la page se reconnecte et se recharge
+d'elle-même. Pour tout arrêter : ferme cette fenêtre.
 
 Les images d'origine (fond, gentleman) font 1024 × 1536 : elles sont légèrement agrandies pour remplir 1080 × 1920.
 C'est fixe et peu visible ; le gros du flou vient toujours du réglage de la source.

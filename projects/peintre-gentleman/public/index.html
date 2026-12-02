@@ -26,8 +26,14 @@ let queue=[],waiting=0,done=0,gallery=[],job=null,lastSend=0,armRot=0;
 const seenAt={},toasts=[],chats=[];
 let energy=0,energyShown=0;const ENERGY_MAX=+new URLSearchParams(location.search).get('energy')||300;   // likes nécessaires pour le feu d'artifice   // apparition des avatars + annonces « X rejoint la file »
 const imgCache={};
+// cache borné : sur un live de plusieurs heures, des milliers de photos de profil passent ; on garde les 160 dernières
+// (jamais celles affichées en ce moment) pour que la mémoire de la page ne grossisse pas sans fin
+const imgOrdre=[];
+function enUsage(u){return (queue||[]).some(q=>q.avatar===u)||chats.some(c=>c.avatar===u)||toasts.some(t=>t.avatar===u)||(typeof job!=='undefined'&&job&&job.who&&job.who.avatar===u);}
 function loadImg(url){ if(!url) return null; if(imgCache[url]) return imgCache[url];
-  const im=new Image(); im.onload=()=>im.ok=true; im.onerror=()=>im.bad=true; im.src=url; return imgCache[url]=im; }
+  const im=new Image(); im.onload=()=>im.ok=true; im.onerror=()=>im.bad=true; im.src=url; imgCache[url]=im; imgOrdre.push(url);
+  for(let n=0;imgOrdre.length>160&&n<imgOrdre.length;n++){const u=imgOrdre.shift();if(enUsage(u))imgOrdre.push(u);else delete imgCache[u];}
+  return im; }
 // style « dessin plat » : tout le décor et le gentleman sont dessinés par le programme (aucune image importée)
 
 // ---------- décor plat dessiné en code : ciel (derrière) + ville/terrasse (devant les nuages)
@@ -314,7 +320,9 @@ function drawUI(g,now){
   g.save();g.translate(0,-180);   // file d'attente tout en haut
   g.fillStyle='rgba(8,12,28,.8)';roundRect(g,332,206,710,334,18);g.fill();g.strokeStyle='rgba(212,175,55,.7)';g.lineWidth=2;roundRect(g,332,206,710,334,18);g.stroke();
   g.textAlign='center';g.font=`bold 23px ${SERIF}`;{const ph=(now/3500)%2,a=Math.min(1,Math.abs(Math.sin(ph*Math.PI))*3);g.globalAlpha=a;g.fillStyle=GOLD;
-   g.fillText('💬 Un commentaire = ta place dans la file',687,526+Math.sin(now/400)*3);g.globalAlpha=1;}g.textAlign='left';
+   const reste=themeFin?(themeFin-now)/1000:1e9;
+   if(reste>0&&reste<=60){g.globalAlpha=1;g.fillStyle='#ffb347';const s=Math.ceil(reste);g.fillText(`⏳ Nouveau décor dans 0:${String(s).padStart(2,'0')} · la file repart à zéro`,687,526);}
+   else g.fillText('💬 Un commentaire = ta place dans la file',687,526+Math.sin(now/400)*3);g.globalAlpha=1;}g.textAlign='left';
   g.textAlign='left';g.fillStyle=GOLD;g.font=`bold 30px ${SERIF}`;g.fillText("FILE D'ATTENTE",354,248+Math.sin(now/500)*2);
   const hw=g.measureText("FILE D'ATTENTE").width;g.fillStyle=CREAM;g.font=`26px ${SERIF}`;g.fillText(`(${waiting})`,354+hw+10,248);
   g.textAlign='right';g.fillStyle=GOLD;g.font=`bold 21px ${SERIF}`;g.save();g.translate(1024,240);const bp=1+Math.max(0,Math.sin(now/300))*.06;g.scale(bp,bp);g.fillText(`🎨 ${done} aujourd'hui`,0,7);g.restore();g.textAlign='left';
@@ -376,7 +384,11 @@ function drawGrand(g,now){
     g.save();g.globalAlpha=1-a;g.translate(c.x+c.vx*t,c.y+c.vy*t+420*t*t);g.rotate(c.r+a*12);g.fillStyle=c.c;g.fillRect(-6,-3,12,6);g.restore();}}
 
 // ---------- boucle
+// fluidité réelle (images par seconde) envoyée au serveur toutes les 10 s : une page qui saccade dans LIVE Studio
+// (ordinateur trop chargé) se voit tout de suite dans la fenêtre du serveur
+let perfN=0,perfT0=0;
 function frame(now){
+  perfN++;if(!perfT0)perfT0=now;if(now-perfT0>=10000){send({type:'perf',fps:Math.round(perfN*1000/(now-perfT0)),mem:performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):null});perfN=0;perfT0=now;}
   if(!bgReady)buildBg();
   ctx.drawImage(bgSky,0,0);
   drawSky(ctx,now);
@@ -549,16 +561,19 @@ async function say(cat,prob=1,prio=false){
 sfx.start();['click','keydown'].forEach(e=>addEventListener(e,()=>sfx.start()));
 
 // ---------- connexion au serveur
+let themeFin=0;   // instant (performance.now) du prochain changement de décor, donné par le serveur
 let ws;function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
 function connect(){ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/${location.search}`);
   ws.onopen=()=>{send({type:'ready'});send({type:'ecran',w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1});};
   ws.onmessage=e=>{const m=JSON.parse(e.data);
-    if(m.type==='hello'||m.type==='theme')setDay(m.day);
+    if(m.type==='hello'||m.type==='theme'){setDay(m.day);if(m.next!=null)themeFin=performance.now()+m.next;}
     if(m.type==='hello'){if(window.__boot&&window.__boot!==m.boot)location.reload();window.__boot=m.boot;}
     if(m.type==='queue'){queue=m.queue;waiting=m.waiting;done=m.done;queue.forEach(q=>loadImg(q.avatar));}
     if(m.type==='rec')record(m.secs,'/save?promo=1');
     if(m.type==='chat'){chats.push({...m,t:performance.now()});if(chats.length>3)chats.shift();loadImg(m.avatar);}
     if(m.type==='like'){energy+=m.n;spawnHearts(Math.min(m.n,6));if(false){say('fireworks',1,true);toasts.push({say:"🎆 Merci pour les likes ! Feu d'artifice sur Paris !",t:0});}}
+    if(m.type==='arrive'){const t=performance.now();if(t>talkUntil&&(!speech||t>speech.until)&&t-(window.__arrive||-1e9)>10000){window.__arrive=t;nodAt=t;
+      speech={text:`Bienvenue ${String(m.name||'').slice(0,18)} ! Commente pour ton portrait 🎨`,t,until:t+2800};}}
     if(m.type==='rappel'){nodAt=performance.now();toasts.push({name:m.name,avatar:m.avatar,fxText:m.text,t:0});if(toasts.length>4)toasts.splice(0,toasts.length-4);loadImg(m.avatar);}
     if(m.type==='thanks'){say('thanks',1,true);toasts.push({say:`Merci ${m.name||''} ! ❤️`.slice(0,40),t:0});}
     if(m.type==='join'){if(m.tier===1&&performance.now()-(window.__lastFollowSay||-1e9)>10000){window.__lastFollowSay=performance.now();say('follow',1);}nodAt=performance.now();toasts.push({...m,t:0});if(toasts.length>4)toasts.splice(0,toasts.length-4);loadImg(m.avatar);sfx.pop&&sfx.pop(m.vip);}
@@ -578,7 +593,8 @@ aideCadrage();
 let recording=false;
 function record(secs,url){if(recording)return;recording=true;const MUET=new URLSearchParams(location.search).has('muet');if(!MUET)sfx.start();const st=cv.captureStream(30);
   if(!MUET)try{const A=sfx.ctx();if(A){const d=A.createMediaStreamDestination();sfx.out().connect(d);d.stream.getAudioTracks().forEach(t=>st.addTrack(t));}}catch(e){}
-  const mr=new MediaRecorder(st,{mimeType:'video/webm;codecs=vp9,opus',videoBitsPerSecond:12e6}),parts=[];
+  const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));   // VP8 : encodage léger, le live ne saccade pas
+  const mr=new MediaRecorder(st,{mimeType:mime,videoBitsPerSecond:10e6}),parts=[];
   mr.ondataavailable=e=>parts.push(e.data);
   mr.onstop=()=>{recording=false;st.getTracks().forEach(t=>t.stop());fetch(url,{method:'POST',body:new Blob(parts,{type:'video/webm'})}).then(r=>r.text()).then(t=>document.title='SAVED '+t);};
   mr.start(1000);setTimeout(()=>mr.stop(),secs*1000);}

@@ -151,7 +151,8 @@ choice /c 12 /n /t 15 /d 1 /m "  Ton choix : 1 ou 2 (1 tout seul dans 15 s) : "
 if errorlevel 2 goto :demo
 
 :live
-start "Peintre - serveur" cmd /k node server.js
+rem  serveur relance tout seul s'il s'arrete (plantage, coupure) : la page se reconnecte d'elle-meme
+start "Peintre - serveur" cmd /k "for /l %%i in (0,0,1) do (node server.js & echo. & echo  [!] Serveur arrete - redemarrage dans 5 s - ferme cette fenetre pour tout arreter & timeout /t 5 /nobreak >nul)"
 if "%ALERTES%"=="1" start "Peintre - alertes" /min cmd /k "node alertes.js 50 >> alertes.log 2>&1"
 echo.
 echo  Le serveur demarre dans la fenetre "Peintre - serveur".
@@ -162,6 +163,7 @@ echo    2. Adresse : http://localtest.me:8765
 echo    3. Clic droit sur la source, Proprietes : Resolution personnalisee 1080 x 1920
 echo       puis clic droit : Ajuster a l'ecran (PAS "Remplir l'ecran" : image floue)
 echo    4. Demarre ton live : le peintre s'y connecte tout seul (nouvel essai toutes les 20 s).
+echo    5. Son : active le son de la source Lien (voix du gentleman, pinceau).
 echo.
 echo  La fenetre "Peintre - serveur" te dit tout :
 echo    - "CONNECTE au live" puis une ligne [CHAT] pour chaque commentaire recu ;

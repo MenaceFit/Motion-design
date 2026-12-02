@@ -56,7 +56,7 @@ const server = http.createServer(async (req, res) => {
     const src = u.searchParams.get('u') || '';
     let host = '';
     try { host = new URL(src).hostname; } catch {}
-    if (!/(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg|muscdn|byteimg)\.com$/.test(host)) { res.writeHead(403); return res.end(); }
+    if (!/(^|\.)(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg|muscdn|byteimg)\.com$/.test(host)) { res.writeHead(403); return res.end(); }   // (et pas « faux-tiktokcdn.com »)
     try {
       const r = await fetch(src);
       res.writeHead(r.ok ? 200 : 502, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'max-age=3600' });
@@ -168,13 +168,22 @@ function ecran(ws, o) {
     `     puis clic droit → « Ajuster à l'écran » (pas « Remplir l'écran »). (Un aperçu dans ton navigateur peut aussi afficher ce message.)`);
 }
 
+// fluidité réelle de chaque écran (toutes les 10 s) : prévenir quand l'ordinateur n'arrive plus à suivre
+function perf(ws, o) {
+  const fps = +o.fps || 0, t = Date.now();
+  if (fps && fps < 24 && t - (ws.perfAlerte || 0) > 60000) { ws.perfAlerte = t;
+    console.log(`⚠  L'écran du live saccade : ${fps} images/s (il en faut 30).${o.mem ? ` Mémoire de la page : ${o.mem} Mo.` : ''}\n   → ferme les programmes lourds (jeux, navigateurs, montage) ; LIVE Studio : encodeur matériel (NVIDIA/AMD/Intel) ; pas d'aperçu en double.`); }
+  else if (fps >= 24 && !ws.perfOk) { ws.perfOk = true; console.log(`🖥  Fluidité de l'écran : ${fps} images/s ✔`); }
+}
+
 const BOOT = Date.now();
 wss.on('connection', ws => {
-  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day }));   // la page se recharge si le programme a été relancé
+  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day, next: Math.max(0, themeAt + THEME_MS - Date.now()) }));   // la page se recharge si le programme a été relancé
   ws.send(JSON.stringify(state()));
   ws.on('message', m => {
     let o; try { o = JSON.parse(m); } catch { return; }
     if (o.type === 'ecran') { ecran(ws, o); return; }
+    if (o.type === 'perf') { perf(ws, o); return; }
     if (o.type === 'ready' && (!painting || (o.jid && o.jid === painting.jid) || ws === paintedBy)) { /* le 1er écran qui finit fait avancer la file */ if (o.finished && painting && !painting.sketch) { done++; saveDone(); } painting = null; lastActivity = Date.now(); send(state()); next(); }
   });
 });
@@ -201,7 +210,7 @@ const toUser = (u) => u && ({ id: u.uniqueId || u.userId || u.nickname, name: (n
 if (process.env.DEBUG_AVATAR) setInterval(() => queue[0] && console.log('AVATAR', queue[0].avatar), 5000);
 
 // ---------- connexion au live
-let lastRoom = null, lastFx = 0, nChats = 0;
+let lastRoom = null, lastFx = 0, nChats = 0, lastArrive = 0;
 // explication en clair des échecs de connexion les plus courants (le nom technique reste affiché)
 function aideConnexion(e) {
   const nom = e?.constructor?.name || 'Erreur', msg = String(e?.message || e || ''), t = nom + ' ' + msg;
@@ -217,7 +226,7 @@ setInterval(() => { if (lastRoom) console.log(`… ${nChats} commentaire(s) reç
 // cycle jour / nuit : toutes les 10 min la file repart à zéro et le décor alterne (jour au départ)
 const THEME_MS = (+process.env.THEME_MIN || 10) * 60000;
 let day = true, themeAt = Date.now();
-function switchTheme(why) { day = !day; themeAt = Date.now(); queue.length = 0; painted.clear(); retires.clear(); recent.length = 0; send(state()); send({ type: 'theme', day }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (${why}) : file remise à zéro`); }
+function switchTheme(why) { day = !day; themeAt = Date.now(); queue.length = 0; painted.clear(); retires.clear(); recent.length = 0; send(state()); send({ type: 'theme', day, next: THEME_MS }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (${why}) : file remise à zéro`); }
 setInterval(() => { if (Date.now() - themeAt >= THEME_MS) switchTheme('10 min'); }, 5000);
 // mots-clés des commentaires -> effets visuels pour tout le monde (aucune récompense)
 const fxOf = (c) => { const n = norm(c || ''); const m = n.match(/\b(rouge|bleu|vert|rose|or|violet|neige)\b/) || (/arc ?en ?ciel/.test(n) ? ['arcenciel', 'arcenciel'] : null); return m ? m[1] : null; };
@@ -231,7 +240,9 @@ async function live() {
     if (!isBad(d.comment)) send({ type: 'chat', name: u.name, avatar: u.avatar, text: String(d.comment || '').slice(0, 80) });
     add(u, 0);
   });
-  conn.on(WebcastEvent.MEMBER, d => remember(toUser(d.user)));
+  conn.on(WebcastEvent.MEMBER, d => { const u = toUser(d.user); remember(u);
+    // nouveau spectateur : le gentleman l'accueille par son nom (au plus 1 toutes les 12 s, file courte seulement)
+    if (u && u.name !== 'Un abonné' && !painted.has(u.id) && queue.length < 6 && Date.now() - lastArrive > 12000) { lastArrive = Date.now(); send({ type: 'arrive', name: u.name, avatar: u.avatar }); } });
   conn.on(WebcastEvent.LIKE, d => send({ type: 'like', n: d.likeCount || 1 }));
   conn.on(WebcastEvent.FOLLOW, d => { const u = toUser(d.user); remember(u); add(u, 1); });
   conn.on(WebcastEvent.GIFT, d => {
@@ -244,7 +255,7 @@ async function live() {
   conn.on(WebcastEvent.STREAM_END, () => console.log('Live terminé.'));
   async function tryConnect() {
     try { const s = await conn.connect(); console.log(`\n✅ CONNECTÉ au live de @${USER} (room ${s.roomId}).\n   Écris un commentaire dans ton live : il doit apparaître ici sous la forme [CHAT] … dans les secondes qui suivent.\n`);
-      if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); } day = true; themeAt = Date.now(); send({ type: 'theme', day }); console.log('[DÉCOR] jour (début du live)'); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
+      if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); } day = true; themeAt = Date.now(); send({ type: 'theme', day, next: THEME_MS }); console.log('[DÉCOR] jour (début du live)'); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
     catch (e) { console.log(`⏳ Pas connecté au live de @${USER} : ${aideConnexion(e)} — nouvel essai dans 20 s`); setTimeout(tryConnect, 20000); }
   }
   tryConnect();
@@ -263,6 +274,7 @@ function demo() {
     if (process.env.DEMO_STOP && k >= +process.env.DEMO_STOP) return;
     const r = Math.random(); remember(u);
     if (Math.random() < .7) send({ type: 'like', n: 1 + Math.floor(Math.random() * 15) });
+    if (k % 7 === 3 && Date.now() - lastArrive > 12000) { lastArrive = Date.now(); send({ type: 'arrive', name: 'spectateur_' + k, avatar: null }); }
     const revient = k % 5 === 4 ? [...queue, ...recent.filter(x => x.demo !== undefined)] : [];   // quelqu'un recommente
     if (revient.length) { const q = revient[Math.floor(Math.random() * revient.length)]; send({ type: 'chat', name: q.name, avatar: q.avatar, text: 'c\'est bientôt moi ?' }); add(q, 0); }
     else if (r < .65) { send({ type: 'chat', name: n, avatar: u.avatar, text: DEMO_TXT[k % DEMO_TXT.length] }); add(u, 0); }

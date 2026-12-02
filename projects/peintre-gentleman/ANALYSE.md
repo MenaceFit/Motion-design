@@ -42,3 +42,27 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
 - Vérifié ici : page 1080×1920 -> « image nette ✔ », page 1920×1080 -> avertissement + aide dans la bande ; réponses
   reçues en démo (« c'est ton tour », « déjà fait ») ; aucune erreur de page. Non vérifiable ici : la connexion à un
   vrai live TikTok et LIVE Studio.
+
+## Modifications du 02/12 (nuit) — autres axes
+- Fluidité réelle de l'écran (images/s, mémoire) envoyée toutes les 10 s : la fenêtre du serveur affiche
+  « Fluidité de l'écran : N images/s ✔ » ou « ⚠ L'écran du live saccade » avec quoi faire (vérifié : 45 i/s ici).
+- Cache des photos de la page borné à 160 (jamais celles affichées) : sur un live de plusieurs heures, la mémoire
+  ne grossit plus sans fin (vérifié : 160 après 400 chargements).
+- Compte à rebours dans le pied de la file pendant la dernière minute avant le changement de décor (« ⏳ Nouveau décor
+  dans 0:16 · la file repart à zéro ») : les spectateurs comprennent pourquoi la file se vide (vérifié en démo, décor
+  réglé à 1 min).
+- Accueil des nouveaux spectateurs par leur nom (« Bienvenue Léa ! Commente pour ton portrait 🎨 ») : bulle du
+  gentleman + coup de chapeau, au plus 1 toutes les 12 s, seulement quand la file est courte (< 6) et quand il ne
+  parle pas déjà (vérifié par injection ; en démo accélérée il parle sans arrêt, donc pas de place).
+- Clips promo enregistrés en VP8 (au lieu de VP9) : bien moins de calcul pendant le live, donc pas de saccade.
+- Relais des photos `/img` : seulement les vrais domaines de TikTok (« faux-tiktokcdn.com » était accepté).
+- Le .bat relance le serveur tout seul s'il s'arrête (la page se reconnecte et se recharge d'elle-même) et rappelle
+  d'activer le son de la source.
+- Vérifié dans la bibliothèque tiktok-live-connector 2.5.0 : après la fin d'un live, la reconnexion repart sur le
+  NOUVEAU live (le numéro de salle est remis à zéro) ; une erreur de connexion ne fait pas planter le serveur.
+
+## Pistes proposées, non faites (choix de l'utilisateur)
+- Retirer le dépôt d'images `/asset` ouvert à chatgpt.com.
+- Garder la file au changement de décor (aujourd'hui vidée toutes les 10 min, choix d'origine).
+- Vérifier les photos de profil avant de les peindre (aucune vérification aujourd'hui).
+- Créer son propre gentleman et sa propre voix (le LISEZMOI d'origine le conseille).

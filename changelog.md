@@ -493,3 +493,10 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Qualité : la page dessine en 1080×1920 et se réduit à la taille de la source ; une source « Lien » en 1920×1080 +
   « Remplir l'écran » = image ~1,8× agrandie, floue. La page envoie sa taille réelle, la fenêtre prévient avec le
   réglage exact ; mode d'emploi dans la bande en paysage. DEPANNAGE.md.
+
+## 2026-12-02 (24) — Peintre Gentleman : autres axes (fluidité, mémoire, compte à rebours, accueil, relance)
+- Fluidité réelle de l'écran remontée au serveur ; cache de photos borné (160) ; compte à rebours avant le
+  changement de décor (la file repart à zéro) ; accueil des nouveaux spectateurs par leur nom ; clips promo en VP8 ;
+  `/img` limité aux vrais domaines TikTok ; serveur relancé automatiquement par le .bat.
+- Leçon : la bulle d'accueil ne passait jamais en démo accélérée (le gentleman parle sans arrêt) -> condition relâchée
+  (il ne doit juste pas être en train de parler) et vérification par injection d'un message dans la page.
