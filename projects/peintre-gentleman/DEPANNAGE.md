@@ -1,0 +1,40 @@
+# Dépannage — Le Peintre Gentleman
+
+Tout se lit dans la fenêtre **« Peintre - serveur »** (ouverte par `Installer et lancer le live.bat`).
+
+## Quand j'écris dans le chat du live, rien ne se passe
+1. **La fenêtre affiche-t-elle `✅ CONNECTÉ au live de @ton_pseudo` ?**
+   - Non, elle répète `⏳ Pas connecté au live…` : la raison est écrite juste après.
+     - « pas en live en ce moment, ou pseudo faux » : vérifie `pseudo_tiktok.txt` (sans @). Pour changer de compte,
+       supprime ce fichier et relance le .bat.
+     - « service de signature saturé » : crée une clé gratuite sur eulerstream.com, puis définis la variable
+       d'environnement `EULER_KEY` (Windows : « Modifier les variables d'environnement pour votre compte »).
+     - « pas d'accès à TikTok » : connexion Internet, pare-feu ou VPN.
+   - Le serveur réessaie tout seul toutes les 20 s : lance le live dans LIVE Studio, il s'y connecte.
+2. **Connecté : chaque commentaire s'affiche dans la fenêtre sous la forme `[CHAT] pseudo : texte`.**
+   Si ton commentaire n'y apparaît pas, TikTok ne l'envoie pas (réessaie, ou depuis un autre compte).
+3. **Ce que tu dois voir à l'écran pour chaque commentaire :**
+   - la bulle du commentaire en bas à gauche ;
+   - 1er commentaire : « pseudo rejoint la file · n°X », le gentleman soulève son chapeau ;
+   - commentaires suivants (au plus un toutes les 20 s par personne) : « pseudo · tu es n°X dans la file »,
+     « · c'est ton tour, je te peins ! » ou « · ton portrait est déjà fait ✅ » (un portrait par personne et par
+     décor : la file repart à zéro au changement jour/nuit, toutes les 10 min).
+   Avant cette version, un 2e commentaire de la même personne n'affichait que sa bulle, sans aucune réaction du
+   gentleman ni de la file : c'est ce qu'on voit quand on teste avec son propre compte.
+
+## L'image du live est floue / mal cadrée
+La page dessine toujours une image de **1080 × 1920**, puis l'adapte à la taille de la source. Si la source « Lien »
+n'a pas cette taille (souvent **1920 × 1080** par défaut), l'image est réduite au milieu, puis « Remplir l'écran »
+l'agrandit d'environ 1,8 fois : **floue**, et les bords sont coupés.
+1. LIVE Studio : clic droit sur la source « Lien » → **Propriétés** → coche **Résolution personnalisée** →
+   largeur **1080**, hauteur **1920** → OK.
+2. Clic droit sur la source → **Ajuster à l'écran** (pas « Remplir l'écran », pas d'agrandissement à la main).
+3. La fenêtre du serveur doit afficher : `🖥  Écran connecté : 1080×1920 (vertical, pleine définition) : image nette ✔`.
+   Sinon elle affiche `⚠ Écran connecté : 1920×1080…` avec le réglage à corriger. Tant que la source est en paysage,
+   le mode d'emploi s'affiche aussi à côté de l'image (hors du cadre vertical).
+4. LIVE Studio → Paramètres → Vidéo : orientation portrait, **1080 × 1920**, **30 i/s**, débit le plus élevé proposé
+   (6 000 kbit/s ou plus si ta connexion envoie au moins 10 Mbit/s), encodeur matériel s'il est proposé.
+5. Ferme les programmes lourds pendant le live.
+
+Les images d'origine (fond, gentleman) font 1024 × 1536 : elles sont légèrement agrandies pour remplir 1080 × 1920.
+C'est fixe et peu visible ; le gros du flou vient toujours du réglage de la source.

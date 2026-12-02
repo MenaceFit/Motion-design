@@ -484,3 +484,12 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   lancer un 2e serveur sur le port 8765, menu live / démo. Texte ASCII + fins de ligne CRLF (lisible par cmd).
 - Vérifié ici (Linux) : `npm ci`, `node server.js --demo`, page rendue, et les trois commandes Node du .bat (version,
   adaptation unique de alertes.js, port occupé/libre). NON vérifié : le .bat lui-même (pas de Windows ici).
+
+## 2026-12-02 (23) — Peintre Gentleman : le chat réagit à chaque commentaire, diagnostic de connexion et de cadrage
+- Cause trouvée dans le code : un 2e commentaire de quelqu'un déjà dans la file (ou déjà peint) était ignoré sans
+  aucune réaction (seule la bulle du chat) — exactement ce qu'on voit en testant avec son propre compte. Maintenant :
+  bandeau « tu es n°X » / « c'est ton tour » / « déjà fait » + salut du gentleman (1 toutes les 20 s par personne).
+- La fenêtre du serveur explique la connexion (pseudo, live, signature, réseau) et liste chaque [CHAT] reçu.
+- Qualité : la page dessine en 1080×1920 et se réduit à la taille de la source ; une source « Lien » en 1920×1080 +
+  « Remplir l'écran » = image ~1,8× agrandie, floue. La page envoie sa taille réelle, la fenêtre prévient avec le
+  réglage exact ; mode d'emploi dans la bande en paysage. DEPANNAGE.md.

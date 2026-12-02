@@ -76,6 +76,7 @@ const send = (o) => { const s = JSON.stringify(o); wss.clients.forEach(c => c.re
 const queue = [];          // {id, name, avatar, tier}
 const painted = new Set(); // déjà peints pendant ce live (un portrait par personne)
 const recent = [];         // spectateurs récents (pour les croquis quand la file est vide)
+const retires = new Set(); // désabonnés pendant l'attente (pas « déjà peints »)
 let painting = null, lastActivity = Date.now();
 const DFILE = path.join(__dirname, 'promos', 'portraits_jour.json');
 let done = 0; if (!DEMO) try { const d = JSON.parse(fs.readFileSync(DFILE, 'utf8')); if (d.day === new Date().toISOString().slice(0, 10)) done = d.done; } catch {}
@@ -94,16 +95,27 @@ function remember(user) {
 function unfollowed(user) {
   const i = queue.findIndex(q => q.id === user.id && q.sub);
   if (i < 0) return;
-  queue.splice(i, 1); painted.add(user.id);
+  queue.splice(i, 1); painted.add(user.id); retires.add(user.id);
   console.log(`[DÉSABONNÉ] ${user.name} retiré de la file  (file : ${queue.length})`); send(state());
 }
 
 // COUPE-FILE (comme X3NON) : commentaire = entrée en fin de file ; abonnement = +5 places (une fois) ; cadeau = +10 places par pièce
+// réponse visible à CHAQUE commentaire, même de quelqu'un déjà dans la file ou déjà peint (au plus une toutes les
+// 20 s par personne) : sinon, quand on recommente, rien ne bouge et le live a l'air de ne pas lire le chat
+const rappels = new Map();
+function rappel(user, texte) {
+  if (!user || !user.id) return;
+  const t = Date.now(); if (t - (rappels.get(user.id) || 0) < 20000) return;
+  rappels.set(user.id, t); if (rappels.size > 1000) rappels.clear();
+  send({ type: 'rappel', name: user.name, avatar: user.avatar, text: texte });
+}
 function add(user, tier, coins = 0) {
-  if (!user || !user.id || painted.has(user.id) || (painting && painting.id === user.id && !painting.sketch)) return;
+  if (!user || !user.id || retires.has(user.id)) return;
+  if (painting && painting.id === user.id && !painting.sketch) { if (tier === 0) rappel(user, "· c'est ton tour, je te peins ! 🎨"); return; }
+  if (painted.has(user.id)) { if (tier === 0) rappel(user, '· ton portrait est déjà fait ✅'); return; }
   let i = queue.findIndex(q => q.id === user.id), item, gain = 0;
   if (i < 0) { item = { ...user, coins: 0, sub: false }; queue.push(item); i = queue.length - 1; }
-  else { item = queue[i]; if (tier === 0) return; }
+  else { item = queue[i]; if (tier === 0) { rappel(user, `· tu es n°${i + 1} dans la file`); return; } }
   if (tier === 1) { if (item.sub) return; item.sub = true; gain = 20; }
   if (tier === 2) { item.coins = (item.coins || 0) + coins; gain = coins * 10; }
   if (gain) { const to = Math.max(0, i - gain); queue.splice(i, 1); queue.splice(to, 0, item); }
@@ -142,12 +154,27 @@ function next() {
   send(state());
 }
 
+// Qualité : la page dessine en 1080×1920 puis s'adapte à la taille de la source. Une source « Lien » qui n'est pas en
+// 1080×1920 (souvent 1920×1080 par défaut) réduit l'image ; « Remplir l'écran » l'agrandit ensuite = image floue.
+function ecran(ws, o) {
+  const pw = Math.round((+o.w || 0) * (+o.dpr || 1)), ph = Math.round((+o.h || 0) * (+o.dpr || 1)), cle = pw + 'x' + ph;
+  if (!pw || !ph || ws.ecran === cle) return; ws.ecran = cle;
+  const vertical = Math.abs(pw / ph - 1080 / 1920) < 0.02;
+  if (vertical && pw >= 1070) console.log(`🖥  Écran connecté : ${pw}×${ph} (vertical, pleine définition) : image nette ✔`);
+  else console.log(`⚠  Écran connecté : ${pw}×${ph}. Ce n'est pas du 1080×1920 : la page est réduite, puis LIVE Studio l'agrandit = IMAGE FLOUE.
+` +
+    `   → LIVE Studio : clic droit sur la source « Lien » → Propriétés → « Résolution personnalisée » : largeur 1080, hauteur 1920 ;
+` +
+    `     puis clic droit → « Ajuster à l'écran » (pas « Remplir l'écran »). (Un aperçu dans ton navigateur peut aussi afficher ce message.)`);
+}
+
 const BOOT = Date.now();
 wss.on('connection', ws => {
   ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day }));   // la page se recharge si le programme a été relancé
   ws.send(JSON.stringify(state()));
   ws.on('message', m => {
     let o; try { o = JSON.parse(m); } catch { return; }
+    if (o.type === 'ecran') { ecran(ws, o); return; }
     if (o.type === 'ready' && (!painting || (o.jid && o.jid === painting.jid) || ws === paintedBy)) { /* le 1er écran qui finit fait avancer la file */ if (o.finished && painting && !painting.sketch) { done++; saveDone(); } painting = null; lastActivity = Date.now(); send(state()); next(); }
   });
 });
@@ -174,11 +201,23 @@ const toUser = (u) => u && ({ id: u.uniqueId || u.userId || u.nickname, name: (n
 if (process.env.DEBUG_AVATAR) setInterval(() => queue[0] && console.log('AVATAR', queue[0].avatar), 5000);
 
 // ---------- connexion au live
-let lastRoom = null, lastFx = 0;
+let lastRoom = null, lastFx = 0, nChats = 0;
+// explication en clair des échecs de connexion les plus courants (le nom technique reste affiché)
+function aideConnexion(e) {
+  const nom = e?.constructor?.name || 'Erreur', msg = String(e?.message || e || ''), t = nom + ' ' + msg;
+  if (USER === 'TON_PSEUDO_TIKTOK') return 'pseudo non réglé (lance « Installer et lancer le live.bat » ou définis TT_USER)';
+  if (/offline|not.*live|isn't online|UserOffline|LIVE has ended/i.test(t)) return `pas en live en ce moment, ou pseudo faux (vérifie pseudo_tiktok.txt : « ${USER} ») [${nom}]`;
+  if (/sign|rate.?limit|429|too many/i.test(t)) return `service de signature saturé ou refusé : crée une clé gratuite sur eulerstream.com et définis EULER_KEY [${nom} : ${msg.slice(0, 100)}]`;
+  if (/not.?found|USER_NOT_FOUND|19881007/i.test(t)) return `compte « ${USER} » introuvable : vérifie pseudo_tiktok.txt [${nom}]`;
+  if (/ENOTFOUND|ECONN|ETIMEDOUT|network|fetch failed/i.test(t)) return `pas d'accès à TikTok (connexion Internet, pare-feu ou VPN ?) [${nom} : ${msg.slice(0, 100)}]`;
+  return `${nom} : ${msg.slice(0, 160)}`;
+}
+// toutes les 2 min (connecté) : combien de commentaires sont arrivés — 0 alors que le chat parle = problème de lecture
+setInterval(() => { if (lastRoom) console.log(`… ${nChats} commentaire(s) reçu(s) depuis le lancement · ${queue.length} dans la file`); }, 120000);
 // cycle jour / nuit : toutes les 10 min la file repart à zéro et le décor alterne (jour au départ)
 const THEME_MS = (+process.env.THEME_MIN || 10) * 60000;
 let day = true, themeAt = Date.now();
-function switchTheme(why) { day = !day; themeAt = Date.now(); queue.length = 0; painted.clear(); recent.length = 0; send(state()); send({ type: 'theme', day }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (${why}) : file remise à zéro`); }
+function switchTheme(why) { day = !day; themeAt = Date.now(); queue.length = 0; painted.clear(); retires.clear(); recent.length = 0; send(state()); send({ type: 'theme', day }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (${why}) : file remise à zéro`); }
 setInterval(() => { if (Date.now() - themeAt >= THEME_MS) switchTheme('10 min'); }, 5000);
 // mots-clés des commentaires -> effets visuels pour tout le monde (aucune récompense)
 const fxOf = (c) => { const n = norm(c || ''); const m = n.match(/\b(rouge|bleu|vert|rose|or|violet|neige)\b/) || (/arc ?en ?ciel/.test(n) ? ['arcenciel', 'arcenciel'] : null); return m ? m[1] : null; };
@@ -186,7 +225,8 @@ async function live() {
   const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
   const conn = new TikTokLiveConnection(USER, { signApiKey: process.env.EULER_KEY || undefined });
   conn.on(WebcastEvent.CHAT, d => {                 // commentaire : affiché à l'écran + entrée dans la file
-    const u = toUser(d.user); if (!u) return; remember(u);
+    const u = toUser(d.user); if (!u) return; remember(u); nChats++;
+    console.log(`[CHAT] ${u.name} : ${String(d.comment || '').slice(0, 80)}`);
     if (d.userIdentity && d.userIdentity.isFollowerOfAnchor === false) unfollowed(u);   // s'est désabonné ?
     if (!isBad(d.comment)) send({ type: 'chat', name: u.name, avatar: u.avatar, text: String(d.comment || '').slice(0, 80) });
     add(u, 0);
@@ -203,9 +243,9 @@ async function live() {
   conn.on(ControlEvent.DISCONNECTED, () => { console.log('Déconnecté — nouvelle tentative dans 20 s'); setTimeout(tryConnect, 20000); });
   conn.on(WebcastEvent.STREAM_END, () => console.log('Live terminé.'));
   async function tryConnect() {
-    try { const s = await conn.connect(); console.log(`Connecté au live de @${USER} (room ${s.roomId})`);
+    try { const s = await conn.connect(); console.log(`\n✅ CONNECTÉ au live de @${USER} (room ${s.roomId}).\n   Écris un commentaire dans ton live : il doit apparaître ici sous la forme [CHAT] … dans les secondes qui suivent.\n`);
       if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); } day = true; themeAt = Date.now(); send({ type: 'theme', day }); console.log('[DÉCOR] jour (début du live)'); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
-    catch (e) { console.log(`Pas encore en live (${e.constructor?.name || e.message}) — nouvel essai dans 20 s`); setTimeout(tryConnect, 20000); }
+    catch (e) { console.log(`⏳ Pas connecté au live de @${USER} : ${aideConnexion(e)} — nouvel essai dans 20 s`); setTimeout(tryConnect, 20000); }
   }
   tryConnect();
 }
@@ -223,7 +263,9 @@ function demo() {
     if (process.env.DEMO_STOP && k >= +process.env.DEMO_STOP) return;
     const r = Math.random(); remember(u);
     if (Math.random() < .7) send({ type: 'like', n: 1 + Math.floor(Math.random() * 15) });
-    if (r < .65) { send({ type: 'chat', name: n, avatar: u.avatar, text: DEMO_TXT[k % DEMO_TXT.length] }); add(u, 0); }
+    const revient = k % 5 === 4 ? [...queue, ...recent.filter(x => x.demo !== undefined)] : [];   // quelqu'un recommente
+    if (revient.length) { const q = revient[Math.floor(Math.random() * revient.length)]; send({ type: 'chat', name: q.name, avatar: q.avatar, text: 'c\'est bientôt moi ?' }); add(q, 0); }
+    else if (r < .65) { send({ type: 'chat', name: n, avatar: u.avatar, text: DEMO_TXT[k % DEMO_TXT.length] }); add(u, 0); }
     else add(u, 1);
     k++; setTimeout(tick, process.env.DEMO_FAST ? 600 + Math.random() * 1200 : 2500 + Math.random() * 4000);
   };

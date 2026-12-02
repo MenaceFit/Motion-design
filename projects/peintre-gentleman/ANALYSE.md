@@ -28,3 +28,17 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
   site) : reste d'un outil de développement qui peut remplacer les images du décor. Bloqué depuis Internet.
 - Les images du gentleman et la voix viennent du projet d'origine (le LISEZMOI conseille de créer les siennes).
 - Le mode démo cherche des photos dans `public/demo/` (absent du zip) : il affiche des initiales à la place.
+
+## Modifications du 02/12 (soir) — « le chat ne réagit pas », « image de mauvaise qualité »
+- `server.js` : réponse visible à chaque commentaire (`rappel` : « tu es n°X dans la file », « c'est ton tour »,
+  « ton portrait est déjà fait », au plus une toutes les 20 s par personne) ; un désabonné retiré n'est plus confondu
+  avec un « déjà peint » ; chaque commentaire reçu est écrit dans la fenêtre (`[CHAT] pseudo : texte`) ; connexion au
+  live expliquée en clair (pas en live / pseudo faux / signature saturée / réseau) ; bilan toutes les 2 min ; la page
+  signale sa taille réelle et la fenêtre prévient si la source n'est pas en 1080×1920 ; démo : des spectateurs
+  recommentent (on voit les réponses).
+- `public/index.html` : affiche les réponses (même bandeau que « rejoint la file », le gentleman salue) ; envoie sa
+  taille au serveur ; en paysage, mode d'emploi du réglage dans la bande à côté de l'image.
+- `DEPANNAGE.md` ; le .bat rappelle le bon réglage (Résolution personnalisée 1080×1920 + « Ajuster à l'écran »).
+- Vérifié ici : page 1080×1920 -> « image nette ✔ », page 1920×1080 -> avertissement + aide dans la bande ; réponses
+  reçues en démo (« c'est ton tour », « déjà fait ») ; aucune erreur de page. Non vérifiable ici : la connexion à un
+  vrai live TikTok et LIVE Studio.

@@ -159,8 +159,15 @@ echo.
 echo  Dans TikTok LIVE Studio :
 echo    1. Ajouter une source : Lien
 echo    2. Adresse : http://localtest.me:8765
-echo    3. Format vertical 1080 x 1920
+echo    3. Clic droit sur la source, Proprietes : Resolution personnalisee 1080 x 1920
+echo       puis clic droit : Ajuster a l'ecran (PAS "Remplir l'ecran" : image floue)
 echo    4. Demarre ton live : le peintre s'y connecte tout seul (nouvel essai toutes les 20 s).
+echo.
+echo  La fenetre "Peintre - serveur" te dit tout :
+echo    - "CONNECTE au live" puis une ligne [CHAT] pour chaque commentaire recu ;
+echo    - "Ecran connecte : 1080x1920 ... image nette" si le cadrage est bon,
+echo      sinon un avertissement avec le reglage a corriger (image floue).
+echo  Aide : DEPANNAGE.md
 echo.
 echo  Pour tout arreter : ferme la fenetre "Peintre - serveur".
 goto :fin

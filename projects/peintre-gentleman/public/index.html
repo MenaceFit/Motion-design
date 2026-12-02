@@ -551,7 +551,7 @@ sfx.start();['click','keydown'].forEach(e=>addEventListener(e,()=>sfx.start()));
 // ---------- connexion au serveur
 let ws;function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
 function connect(){ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/${location.search}`);
-  ws.onopen=()=>send({type:'ready'});
+  ws.onopen=()=>{send({type:'ready'});send({type:'ecran',w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1});};
   ws.onmessage=e=>{const m=JSON.parse(e.data);
     if(m.type==='hello'||m.type==='theme')setDay(m.day);
     if(m.type==='hello'){if(window.__boot&&window.__boot!==m.boot)location.reload();window.__boot=m.boot;}
@@ -559,11 +559,21 @@ function connect(){ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}:
     if(m.type==='rec')record(m.secs,'/save?promo=1');
     if(m.type==='chat'){chats.push({...m,t:performance.now()});if(chats.length>3)chats.shift();loadImg(m.avatar);}
     if(m.type==='like'){energy+=m.n;spawnHearts(Math.min(m.n,6));if(false){say('fireworks',1,true);toasts.push({say:"🎆 Merci pour les likes ! Feu d'artifice sur Paris !",t:0});}}
+    if(m.type==='rappel'){nodAt=performance.now();toasts.push({name:m.name,avatar:m.avatar,fxText:m.text,t:0});if(toasts.length>4)toasts.splice(0,toasts.length-4);loadImg(m.avatar);}
     if(m.type==='thanks'){say('thanks',1,true);toasts.push({say:`Merci ${m.name||''} ! ❤️`.slice(0,40),t:0});}
     if(m.type==='join'){if(m.tier===1&&performance.now()-(window.__lastFollowSay||-1e9)>10000){window.__lastFollowSay=performance.now();say('follow',1);}nodAt=performance.now();toasts.push({...m,t:0});if(toasts.length>4)toasts.splice(0,toasts.length-4);loadImg(m.avatar);sfx.pop&&sfx.pop(m.vip);}
     if(m.type==='paint')startJob(m.who);};
   ws.onclose=()=>setTimeout(connect,2000);}
 connect();
+// cadrage : taille réelle de la page (source « Lien » de LIVE Studio) -> fenêtre du serveur ; en paysage, mode d'emploi
+// affiché dans la bande à côté de l'image (hors du cadre vertical)
+let ecranT=0;addEventListener('resize',()=>{clearTimeout(ecranT);ecranT=setTimeout(()=>{send({type:'ecran',w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1});aideCadrage();},400);});
+function aideCadrage(){let d=document.getElementById('aide-cadrage');const bande=(innerWidth-Math.min(innerWidth,innerHeight*W/H))/2;
+  if(bande<170){if(d)d.style.display='none';return;}
+  if(!d){d=document.createElement('div');d.id='aide-cadrage';d.style.cssText='position:fixed;left:2vw;top:50%;transform:translateY(-50%);color:#fff;background:#6b1626;border:3px solid #d4af37;border-radius:14px;padding:1.2vh 1vw;font:600 clamp(12px,2vh,26px)/1.35 Georgia,serif';document.body.appendChild(d);}
+  d.style.display='block';d.style.width=Math.round(bande*0.86)+'px';
+  d.innerHTML=`<b style="color:#ffd56b">⚠ Image floue : source en ${Math.round(innerWidth*(devicePixelRatio||1))}×${Math.round(innerHeight*(devicePixelRatio||1))}</b><br><br>LIVE Studio : clic droit sur la source « Lien » → Propriétés → <b>Résolution personnalisée</b> : largeur <b>1080</b>, hauteur <b>1920</b>.<br><br>Puis clic droit → <b>Ajuster à l'écran</b> (pas « Remplir »).`;}
+aideCadrage();
 // enregistrement : ?rec=30 -> enregistre 30 s du rendu (image + son) et l'envoie au serveur
 let recording=false;
 function record(secs,url){if(recording)return;recording=true;const MUET=new URLSearchParams(location.search).has('muet');if(!MUET)sfx.start();const st=cv.captureStream(30);
