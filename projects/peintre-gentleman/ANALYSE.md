@@ -61,6 +61,30 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
 - Vérifié dans la bibliothèque tiktok-live-connector 2.5.0 : après la fin d'un live, la reconnexion repart sur le
   NOUVEAU live (le numéro de salle est remis à zéro) ; une erreur de connexion ne fait pas planter le serveur.
 
+## Modifications du 03/12 — 2e décor « Champs-Élysées / Arc de Triomphe », gentleman retravaillé
+- **Décor 3D** modélisé en code dans Blender (`blender/arc_de_triomphe.py`, aucune photo réutilisée) : Arc aux bonnes
+  proportions (45 × 50 m, voûte à caissons, frise, attique, groupes sculptés), place de l'Étoile, immeubles
+  haussmanniens, arbres illuminés de rouge et de blanc ; rendu Cycles nuit (projecteurs dorés, heure bleue) et jour.
+  `blender/retouche.py` ajoute le halo des lumières et l'étalonnage. L'Arc est cadré dans la colonne libre à gauche
+  de l'interface, la voûte visible.
+- **Animations dans la page** (`decorArc`) : drapeau tricolore qui flotte sous la voûte (entre les piliers grâce au
+  masque « avant »), traînées de phares qui tournent autour de l'Étoile (devant et derrière l'Arc), guirlandes qui
+  scintillent, étoiles, feux d'artifice derrière l'Arc, terrasse avec balustrade et guirlande dorée.
+- **Projecteurs de couleur** sur l'Arc (fusion « color » + « soft-light » : la pierre garde son relief) : automatiques
+  la nuit (tricolore, or, bleu, rose, arc-en-ciel…) et à la demande du chat (mots-clés, voir LISEZMOI). Les effets
+  automatiques s'éteignent en fondu quand le jour revient ; ceux demandés par un spectateur restent.
+- **Panneaux en verre dépoli** dans ce décor : la file d'attente floute le décor derrière elle (lisible, plus premium).
+- **Gentleman** redessiné dans les deux décors : volumes (dégradés sur le manteau, la peau, le haut-de-forme en soie),
+  reflets dans les yeux et le monocle, ombre au sol ; aux Champs-Élysées : manteau bleu nuit, écharpe tricolore,
+  ruban rouge au chapeau, contre-jour chaud des projecteurs la nuit ; à Paris : bonnet de Noël ombré.
+- **Choix du décor** dans le .bat (retenu dans `scene.txt`, Paris par défaut si les images de l'Arc manquent),
+  `--scene arc` / `SCENE=arc` pour `node server.js`.
+- **Autres axes faits** : les mots-clés de couleur du chat, présents dans le code d'origine mais jamais branchés,
+  marchent maintenant (`[EFFET] pseudo : violet` dans la fenêtre) ; `THEME_START=nuit` pour commencer de nuit.
+- Vérifié ici : rendus Blender, page dans Chromium (jour, nuit, effets tricolore/violet, aucun message d'erreur),
+  37 images/s mesurées en headless sans carte graphique, scène Paris inchangée, vidéo de démo passée au contrôle
+  qualité. NON vérifié : Windows / LIVE Studio réels.
+
 ## Pistes proposées, non faites (choix de l'utilisateur)
 - Retirer le dépôt d'images `/asset` ouvert à chatgpt.com.
 - Garder la file au changement de décor (aujourd'hui vidée toutes les 10 min, choix d'origine).

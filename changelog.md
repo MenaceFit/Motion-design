@@ -500,3 +500,16 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   `/img` limité aux vrais domaines TikTok ; serveur relancé automatiquement par le .bat.
 - Leçon : la bulle d'accueil ne passait jamais en démo accélérée (le gentleman parle sans arrêt) -> condition relâchée
   (il ne doit juste pas être en train de parler) et vérification par injection d'un message dans la page.
+
+## 2026-12-03 (25) — Peintre Gentleman : 2e décor « Champs-Élysées / Arc de Triomphe » en 3D, gentleman retravaillé
+- Arc modélisé en code (bpy 5.2.3, Cycles CPU, ~4 min par rendu 1080×1920 à 64 échantillons) : rendus nuit/jour +
+  masques (Arc entier, partie avant des piliers) + positions projetées en JSON. La page compose le reste en 2D :
+  drapeau entre les piliers, traînées de phares devant/derrière l'Arc, guirlandes, projecteurs colorés.
+- Leçons Blender : `world_to_camera_view` donne des positions fausses tant que `view_layer.update()` n'a pas été
+  appelé ; les instances par sommets (VERTS) se décalent si l'enfant n'est pas à l'origine ; une voûte en cylindre
+  plein bouche l'arche (demi-cylindre ouvert) ; les masques ramassent le reflet du sol -> seuil dans la retouche.
+- Leçon page : teinter un décor photo-réaliste à plat efface le relief -> fusion « color » puis « soft-light ».
+- Le recorder intégré (`?rec=`, VP8 1080×1920) tombe à 4 i/s dans le conteneur sans GPU : vidéo de démo capturée
+  par screencast CDP horodaté (28-31 i/s) + son Web Audio enregistré à part, recalés à 30 i/s, puis finish + QC.
+- Mots-clés de couleur du chat rebranchés, `THEME_START=nuit`, choix et mémoire du décor dans le .bat.
+

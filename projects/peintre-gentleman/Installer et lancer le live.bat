@@ -142,8 +142,26 @@ echo  [!] Le port 8765 est deja utilise : le serveur du peintre tourne peut-etre
 echo      Ferme la fenetre "Peintre - serveur" (ou "Peintre - demo"), puis relance ce fichier.
 goto :fin_erreur
 
-rem ---------- 7) lancement
+rem ---------- 7) choix du decor (le dernier choix est garde dans scene.txt)
 :menu
+set "SCENE=paris"
+if exist "scene.txt" set /p SCENE=<"scene.txt"
+set "DEF=1"
+if /i "%SCENE%"=="arc" set "DEF=2"
+echo.
+echo   Decor du live :
+echo   [1] Paris - tour Eiffel
+echo   [2] Champs-Elysees - Arc de Triomphe en 3D
+choice /c 12 /n /t 15 /d %DEF% /m "  Ton choix : 1 ou 2 (le dernier choix tout seul dans 15 s) : "
+if errorlevel 2 (set "SCENE=arc") else (set "SCENE=paris")
+>"scene.txt" echo %SCENE%
+if /i "%SCENE%"=="arc" if not exist "public\assets\arc\arc_nuit.jpg" (
+  echo  [!] Fichiers du decor 3D absents : public\assets\arc. Decor de Paris utilise.
+  set "SCENE=paris"
+)
+echo  [OK] Decor : %SCENE%
+
+rem ---------- 8) lancement
 echo.
 echo   [1] Lancer le live TikTok de @%TT_USER%
 echo   [2] Tester sans live : mode demo, s'ouvre dans le navigateur

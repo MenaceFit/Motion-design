@@ -38,6 +38,17 @@ l'agrandit d'environ 1,8 fois : **floue**, et les bords sont coupés.
    les minutes en cas de problème (« ⚠ L'écran du live saccade : 18 images/s ») ; il en faut 30.
 6. Son : active le son de la source « Lien » dans LIVE Studio (voix du gentleman, pinceau).
 
+## Le décor Champs-Élysées ne s'affiche pas (c'est Paris)
+- Le .bat retombe sur Paris si `public\assets\arc\arc_nuit.jpg` manque : vérifie que le dossier `public\assets\arc`
+  a bien été extrait du zip (5 fichiers).
+- La fenêtre du serveur affiche le décor au démarrage. Pour changer : relance le .bat et tape 2 (ou supprime `scene.txt`).
+- Un aperçu dans le navigateur peut forcer un décor : `http://localhost:8765/?scene=arc`.
+
+## Les couleurs demandées dans le chat ne changent rien
+- La fenêtre doit afficher `[EFFET] pseudo : couleur`. Au plus un effet toutes les 8 s pour tout le live : les autres
+  sont ignorés en silence. Mots reconnus : rouge, bleu, vert, rose, or, violet, arc-en-ciel, tricolore (france,
+  bleu blanc rouge), neige.
+
 ## Le serveur s'est arrêté
 La fenêtre « Peintre - serveur » le relance toute seule au bout de 5 s ; la page se reconnecte et se recharge
 d'elle-même. Pour tout arrêter : ferme cette fenêtre.

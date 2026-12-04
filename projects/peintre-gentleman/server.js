@@ -17,7 +17,10 @@ const USER = process.env.TT_USER || 'TON_PSEUDO_TIKTOK';
 const PORT = +process.env.PORT || 8765;
 const DEMO = process.argv.includes('--demo');
 const PUB = path.join(__dirname, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8', '.mp3': 'audio/mpeg' };
+// décor : « paris » (tour Eiffel, d'origine) ou « arc » (Champs-Élysées, Arc de Triomphe en 3D) — choisi au lancement
+const SCENE = (() => { const i = process.argv.indexOf('--scene'), v = (i > 0 ? process.argv[i + 1] : process.env.SCENE || 'paris').toLowerCase(); return ['paris', 'arc'].includes(v) ? v : 'paris'; })();
 
 // ---------- serveur HTTP (page + proxy d'avatars pour le canvas)
 // accès depuis Internet (lien https Cloudflare) : clé secrète obligatoire, sinon refus
@@ -178,7 +181,7 @@ function perf(ws, o) {
 
 const BOOT = Date.now();
 wss.on('connection', ws => {
-  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day, next: Math.max(0, themeAt + THEME_MS - Date.now()) }));   // la page se recharge si le programme a été relancé
+  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day, next: Math.max(0, themeAt + THEME_MS - Date.now()), scene: SCENE }));   // la page se recharge si le programme a été relancé
   ws.send(JSON.stringify(state()));
   ws.on('message', m => {
     let o; try { o = JSON.parse(m); } catch { return; }
@@ -225,11 +228,14 @@ function aideConnexion(e) {
 setInterval(() => { if (lastRoom) console.log(`… ${nChats} commentaire(s) reçu(s) depuis le lancement · ${queue.length} dans la file`); }, 120000);
 // cycle jour / nuit : toutes les 10 min la file repart à zéro et le décor alterne (jour au départ)
 const THEME_MS = (+process.env.THEME_MIN || 10) * 60000;
-let day = true, themeAt = Date.now();
+// décor au lancement : jour (d'origine) ; THEME_START=nuit pour commencer de nuit
+let day = process.env.THEME_START !== 'nuit', themeAt = Date.now();
 function switchTheme(why) { day = !day; themeAt = Date.now(); queue.length = 0; painted.clear(); retires.clear(); recent.length = 0; send(state()); send({ type: 'theme', day, next: THEME_MS }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (${why}) : file remise à zéro`); }
 setInterval(() => { if (Date.now() - themeAt >= THEME_MS) switchTheme('10 min'); }, 5000);
 // mots-clés des commentaires -> effets visuels pour tout le monde (aucune récompense)
-const fxOf = (c) => { const n = norm(c || ''); const m = n.match(/\b(rouge|bleu|vert|rose|or|violet|neige)\b/) || (/arc ?en ?ciel/.test(n) ? ['arcenciel', 'arcenciel'] : null); return m ? m[1] : null; };
+const fxOf = (c) => { const n = norm(c || ''); const m = n.match(/\b(rouge|bleu|vert|rose|or|violet|neige)\b/) || (/arc ?en ?ciel/.test(n) ? ['arcenciel', 'arcenciel'] : null) || (/\b(tricolore|france)\b|bleu blanc rouge/.test(n) ? ['tricolore', 'tricolore'] : null); return m ? m[1] : null; };
+// mot-clé dans un commentaire -> effet visuel pour tout le monde (au plus un toutes les 8 s ; aucune récompense)
+function effet(u, texte) { const fx = fxOf(texte); if (!fx || !u || Date.now() - lastFx < 8000 || isBad(texte)) return; lastFx = Date.now(); send({ type: 'fx', fx, name: u.name, avatar: u.avatar }); console.log(`[EFFET] ${u.name} : ${fx}`); }
 async function live() {
   const { TikTokLiveConnection, WebcastEvent, ControlEvent } = require('tiktok-live-connector');
   const conn = new TikTokLiveConnection(USER, { signApiKey: process.env.EULER_KEY || undefined });
@@ -238,6 +244,7 @@ async function live() {
     console.log(`[CHAT] ${u.name} : ${String(d.comment || '').slice(0, 80)}`);
     if (d.userIdentity && d.userIdentity.isFollowerOfAnchor === false) unfollowed(u);   // s'est désabonné ?
     if (!isBad(d.comment)) send({ type: 'chat', name: u.name, avatar: u.avatar, text: String(d.comment || '').slice(0, 80) });
+    effet(u, d.comment);
     add(u, 0);
   });
   conn.on(WebcastEvent.MEMBER, d => { const u = toUser(d.user); remember(u);
@@ -255,7 +262,7 @@ async function live() {
   conn.on(WebcastEvent.STREAM_END, () => console.log('Live terminé.'));
   async function tryConnect() {
     try { const s = await conn.connect(); console.log(`\n✅ CONNECTÉ au live de @${USER} (room ${s.roomId}).\n   Écris un commentaire dans ton live : il doit apparaître ici sous la forme [CHAT] … dans les secondes qui suivent.\n`);
-      if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); } day = true; themeAt = Date.now(); send({ type: 'theme', day, next: THEME_MS }); console.log('[DÉCOR] jour (début du live)'); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
+      if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); } day = process.env.THEME_START !== 'nuit'; themeAt = Date.now(); send({ type: 'theme', day, next: THEME_MS }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (début du live)`); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
     catch (e) { console.log(`⏳ Pas connecté au live de @${USER} : ${aideConnexion(e)} — nouvel essai dans 20 s`); setTimeout(tryConnect, 20000); }
   }
   tryConnect();
@@ -263,7 +270,7 @@ async function live() {
 
 // ---------- mode démo
 const NAMES = ['Inès_rose', 'karim.officiel', 'Lou 🌸', 'theo_mtl', 'Yasmine', 'nathan.prd', 'Sofia ✨', 'Mehdi93', 'clara.lune', 'Rayan', 'Jade_08', 'adam.bzh', 'Léa', 'zakaria_x', 'Manon'];
-const DEMO_TXT = ['moi stp 🙏', 'trop beau 😍', 'il peint vite 😂', 'je veux mon portrait', 'magnifique', 'c\'est quand mon tour ?', 'Paris ❤️', 'wow'];
+const DEMO_TXT = ['moi stp 🙏', 'trop beau 😍', 'il peint vite 😂', 'je veux mon portrait', 'tricolore 🇫🇷', 'magnifique', 'c\'est quand mon tour ?', 'Paris ❤️', 'violet', 'wow'];
 function demo() {
   let k = 0;
   const tick = () => {
@@ -277,7 +284,7 @@ function demo() {
     if (k % 7 === 3 && Date.now() - lastArrive > 12000) { lastArrive = Date.now(); send({ type: 'arrive', name: 'spectateur_' + k, avatar: null }); }
     const revient = k % 5 === 4 ? [...queue, ...recent.filter(x => x.demo !== undefined)] : [];   // quelqu'un recommente
     if (revient.length) { const q = revient[Math.floor(Math.random() * revient.length)]; send({ type: 'chat', name: q.name, avatar: q.avatar, text: 'c\'est bientôt moi ?' }); add(q, 0); }
-    else if (r < .65) { send({ type: 'chat', name: n, avatar: u.avatar, text: DEMO_TXT[k % DEMO_TXT.length] }); add(u, 0); }
+    else if (r < .65) { send({ type: 'chat', name: n, avatar: u.avatar, text: DEMO_TXT[k % DEMO_TXT.length] }); add(u, 0); effet(u, DEMO_TXT[k % DEMO_TXT.length]); }
     else add(u, 1);
     k++; setTimeout(tick, process.env.DEMO_FAST ? 600 + Math.random() * 1200 : 2500 + Math.random() * 4000);
   };
@@ -285,6 +292,6 @@ function demo() {
 }
 
 server.listen(PORT, () => {
-  console.log(`Peintre prêt : http://localhost:${PORT}  ${DEMO ? '(MODE DÉMO)' : '(live @' + USER + ')'}`);
+  console.log(`Peintre prêt : http://localhost:${PORT}  ${DEMO ? '(MODE DÉMO)' : '(live @' + USER + ')'}  · décor : ${SCENE === 'arc' ? 'Champs-Élysées (Arc de Triomphe)' : 'Paris (tour Eiffel)'}`);
   DEMO ? demo() : live();
 });
