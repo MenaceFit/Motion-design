@@ -657,7 +657,7 @@ function drawTrails(g,now,loin){const dt=Math.min(.05,(now-(ARC.tT||now))/1000);
       g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();
       if(k===0){const L=t.rouge?LUEUR_FEU:LUEUR_PHARE;g.drawImage(L,a[0]-L.width/2,a[1]-L.height/2);}}}
   g.restore();}
-function drawGuirlandes(g,now){if(!ARC.ptsR)return;g.save();g.globalCompositeOperation='lighter';const m=DAY?.45:1;
+function drawGuirlandes(g,now){if(!ARC.ptsR)return;g.save();g.globalCompositeOperation='lighter';const m=DAY?.35:1;
   ARC.ptsR.forEach((p,i)=>{const a=.3+.7*Math.max(0,Math.sin(now/(420+(i%7)*70)+i*1.7));g.globalAlpha=a*.8*m;g.drawImage(LUEUR_R,p[0]-14,p[1]-14);});
   ARC.ptsB.forEach((p,i)=>{const a=Math.sin(now/240+i*2.3);if(a<.35)return;g.globalAlpha=a*m;g.drawImage(LUEUR_B,p[0]-12,p[1]-12);});
   g.restore();}
@@ -680,11 +680,12 @@ function arcFx(now){
   if(!towerFx&&now>nextAuto&&!DAY){towerFx={c:AUTO_ARC[autoI++%AUTO_ARC.length],t:now,until:now+12000,auto:1};nextAuto=now+20000;}
   if(DAY&&towerFx&&towerFx.auto)towerFx.until=Math.min(towerFx.until,now+1500);   // le jour, les projecteurs automatiques s'éteignent (fondu) ; ceux demandés dans le chat restent
   if(!towerFx)return null;const a=(towerFx.until-now)/1000;if(a<=0){towerFx=null;return null;}
-  return {c:towerFx.c,col:towerFx.c==='arcenciel'?`hsl(${(now/6)%360},100%,55%)`:FX_COL[towerFx.c],fade:Math.min(1,a/1.5,(now-towerFx.t)/400)};}
+  return {c:towerFx.c,col:towerFx.c==='arcenciel'?`hsl(${Math.round(((now/6)%360)/12)*12},100%,55%)`:FX_COL[towerFx.c],fade:Math.min(1,a/1.5,(now-towerFx.t)/400)};}   // arc-en-ciel par paliers de 12° : la teinte n'est recalculée que quand la couleur change
 // teinte « projecteurs de couleur », redécoupée à la forme de l'Arc
 function grisArc(L){if(!L.gris){const c=L.gris=document.createElement('canvas');c.width=L.w;c.height=L.h;const x=c.getContext('2d');
   x.filter='grayscale(1) brightness(1.2) contrast(1.15)';x.drawImage(L.c,0,0);x.filter='none';}return L.gris;}
-function teinter(L,fx){const t=L.tint||(L.tint=document.createElement('canvas'));if(t.width!==L.w||t.height!==L.h){t.width=L.w;t.height=L.h;}
+function teinter(L,fx){const t=L.tint||(L.tint=document.createElement('canvas'));if(t.width!==L.w||t.height!==L.h){t.width=L.w;t.height=L.h;L.tintKey=null;}
+  const cle=fx.c+'|'+fx.col;if(L.tintKey===cle)return t;L.tintKey=cle;   // déjà calculée pour cette couleur
   // tricolore : trois bandes sur la partie VISIBLE de l'Arc (à gauche des panneaux), sinon le rouge tombe dessous
   const vis=Math.min(ARC.arc.x+ARC.arc.w,336)-ARC.arc.x;
   const x=t.getContext('2d'),bandes=fx.c==='tricolore'?[['#2a55ff',0],['#fff2e0',1],['#ff2a3c',2]]:[[fx.col,0,3]],w=vis/3,ox=ARC.arc.x-L.x;

@@ -12,8 +12,8 @@ Un live TikTok qui tourne tout seul. Un gentleman cartoon peint, dans un atelier
 - **Voix** du gentleman : phrases pré-enregistrées avec ElevenLabs.
 - **Décor de Noël** : la tour Eiffel change de couleur automatiquement.
 - **Deux décors au choix** au lancement : **Paris** (tour Eiffel, d'origine) ou **Champs-Élysées** (Arc de Triomphe
-  en 3D, illuminé la nuit, drapeau qui flotte sous la voûte, traînées de phares autour de l'Étoile, terrasse avec
-  balustrade). `node server.js --scene arc` ou variable `SCENE=arc` ; le .bat propose le choix et retient le dernier.
+  en 3D, illuminé la nuit, doré au soleil couchant le « jour », drapeau qui flotte sous la voûte, traînées de phares
+  autour de l'Étoile, terrasse en marbre avec balustrade). `node server.js --scene arc` ou variable `SCENE=arc` ; le .bat propose le choix et retient le dernier.
 - **Couleurs par le chat** : un commentaire contenant `rouge`, `bleu`, `vert`, `rose`, `or`, `violet`, `arc-en-ciel`,
   `tricolore` (ou `france`, `bleu blanc rouge`) colore la tour ou l'Arc 15 s (« Léa a illuminé l'Arc en violet ! ») ;
   `neige` lance une tempête de neige. Au plus un effet toutes les 8 s.
@@ -25,7 +25,7 @@ Un live TikTok qui tourne tout seul. Un gentleman cartoon peint, dans un atelier
 | `public/index.html` | La page affichée dans le live : canvas 1080×1920, dessin, animations, sons. |
 | `public/assets/` | Images du gentleman, du fond de Paris et de la musique jazz. |
 | `public/assets/arc/` | Décor Champs-Élysées : rendus 3D nuit/jour (`arc_nuit.jpg`, `arc_jour.jpg`), masques de l'Arc (`arc_masque.png`, `arc_avant.png`) et positions projetées (`arc_geo.json` : drapeau, voûte, anneaux de circulation, guirlandes). |
-| `blender/` | Pour refaire ce décor : `arc_de_triomphe.py` (modèle et rendus Blender, `pip install bpy==5.2.3`, ~10 min sur CPU) puis `retouche.py` (halo, étalonnage, JPEG, masques). |
+| `blender/` | Pour refaire ce décor : `arc_de_triomphe.py` (modèle et rendus Blender, `pip install bpy==5.2.3`, ~12 min sur CPU) puis `retouche.py` (halo, étalonnage, JPEG, masques). |
 | `Installer et lancer le live.bat` | Installe ce qu'il faut, demande le pseudo, le décor (Paris / Champs-Élysées) et le mode (live / démo), lance le serveur et le relance s'il s'arrête. |
 | `public/voix/` | Phrases du gentleman (MP3) et `phrases.json`. |
 | `voixlive.py` | Génère les phrases avec ElevenLabs. Elles sont déjà présentes ; à relancer seulement pour changer de voix. |

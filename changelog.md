@@ -513,3 +513,14 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   par screencast CDP horodaté (28-31 i/s) + son Web Audio enregistré à part, recalés à 30 i/s, puis finish + QC.
 - Mots-clés de couleur du chat rebranchés, `THEME_START=nuit`, choix et mémoire du décor dans le .bat.
 
+## 2026-12-04 (26) — Peintre Gentleman : rendu de l'Arc encore amélioré
+- Modénature ajoutée au modèle (modillons, denticules, moulures, boucliers en relief, archivoltes, clés, Victoires,
+  joints de pierre) et groupes sculptés construits en figures (guerriers, génie ailé) : à ~10 px par mètre, ce sont
+  les lignes d'ombre régulières (modillons) et les silhouettes qui donnent l'échelle, pas le bruit de surface.
+- Nuit : projecteurs rasants au pied des piliers (pas devant les socles : ils les brûlaient). Jour remplacé par une
+  heure dorée (soleil à 12°, de la droite) + étalonnage orangé : bien plus attirant qu'un midi plat.
+- Projecteurs de couleur : gris × couleur (multiply) au lieu de « color » : le relief reste, comme un vrai projecteur.
+  Leçon perf : recalculer la teinte à chaque image faisait tomber la scène de 36 à 26 i/s (headless, CPU) -> mise en
+  cache par couleur (arc-en-ciel par paliers de 12°) : 35 i/s.
+- Terrasse en marbre lustré (reflets), bokeh au premier plan, vignettage sous les panneaux.
+
