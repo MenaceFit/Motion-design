@@ -173,3 +173,354 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   (moteur « file » de `tts_voice.py`). Mots placés sur la zone voisée au prorata des syllabes (±120 ms).
 - Connecteur ElevenLabs : génération possible mais « free generations busy » aux heures chargées ; l'audio généré n'est
   pas téléchargeable depuis le conteneur (api.us.elevenlabs.io, elevenlabsusercontent.com bloqués) → passer par un fichier.
+
+## 2026-11-28 — « La Ville des 10 000 » : moteur 3D + vidéo n°1
+- 6 nouvelles skills : `city-engine`, `character-rig`, `motion-design`, `hook-builder`, `render-pipeline`,
+  `comments-ingest` (valeurs chiffrées, code, pièges rencontrés).
+- `projects/ville-10000/` : Remotion 4.0.290 + @remotion/three. Ville procédurale déterministe (seed 10000,
+  îlots en spirale, parcelle n = habitant n, instancing ≈ 30 draw calls), personnages chibi animés en code
+  (idle, salut, saut, pop squash & stretch, fantôme), 22 métiers pilotés par données, étiquettes billboard
+  à taille fixe en pixels.
+- Vidéo n°1 « La ville est vide » (20 s, boucle) + composition `Episode` générique (gros plans des arrivants,
+  registre au-delà de 8, compteur, récap, appel à commenter). `npm run episode -- --numero N`.
+- Ingestion des commentaires : nettoyage, doublons, modération (mots entiers vs sous-chaînes, leet, lettres
+  espacées), métier/couleur, numéros stables ; `npm test` couvre les cas de référence.
+- Son 100 % synthétisé (`scripts/audio.py`) : berceuse 96 BPM bouclable, grillons, grésillement calé sur la
+  courbe de lumière, 18 SFX.
+- Leçons de rendu (WebGL logiciel) : EffectComposer = +5 s/image → flou de profondeur fait par le compositeur
+  du navigateur (`backdrop-filter` masqué) ; cutaway caméra par le plan near ; accessoires de tête à
+  contrôler (yeux masqués) ; étiquettes qui sautent sous le compteur → suivi du saut à 35 %.
+- QC vidéo n°1 : 20,00 s · 1080×1920 · 30 fps · H.264 yuv420p · -13,9 LUFS · true peak -3,4 dBTP · OK avec
+  avertissements (détecteur d'onsets sur sons lents/superposés). Rendu 29 min (≈ 2,9 s/image, concurrence 4).
+- `tools/finish.sh` : gain linéaire exact (`volume=`) quand il respecte le true peak ; loudnorm seulement sinon
+  (loudnorm passait en mode dynamique et remontait les crêtes).
+- Corrections après relecture image par image : hook qui débordait à gauche (punch 1,22 → 1,12 compensé),
+  saut de caméra f440 (`decel` → `reveal`), retour au lampadaire adouci ; re-rendu par segments + raccord ffmpeg.
+
+## 2026-11-28 (2) — Vidéo n°1 orientée abonnement + voix ElevenLabs + étude du live
+- Objectif clarifié par l'utilisateur : **10 000 abonnés**. Texte 7–11 s « ABONNE-TOI… …ET TU VIS ICI. », bouton
+  générique « + S'ABONNER → ABONNÉ ✓ » à 7,4 s et à 18,4 s (re-rendu par segments).
+- Script ElevenLabs (7 répliques, durées max calées sur les plans) : `voix/video-01/SCRIPT-ELEVENLABS.md`.
+- `audio.py` : voix par réplique (ffmpeg, coupe des silences, contrôle de durée, compression) + ducking musique 9 dB ;
+  `episode.mjs --remix` pour changer le son sans re-rendre l'image. Testé avec des répliques Pico (non livrées).
+- `LIVE.md` : architecture du live « Grande Place » (connecteur TikTok non officiel → bridge Node → Claude vision →
+  paramètres de personnage → scène temps réel capturée par LIVE Studio/OBS), risques et plan en 5 étapes.
+
+## 2026-11-28 (3) — Live interactif « La Grande Place » construit
+- `projects/ville-10000/live/` : bridge Node (file, registre atomique, cadence serveur, modération, régie WebSocket,
+  écoute locale seulement), connecteur TikTok non officiel (`tiktok-live-connector` 2.5 : follow, chat `!moi`, likes,
+  cadeaux), simulation de répétition (registre séparé `out/live-sim/`), régie web `/control`.
+- Graffeur : photo → apparence (vocabulaire fermé `shared/looks.mjs`) via Claude (`beta.messages.parse`, opus 5.5,
+  effort low, fallbacks par défaut) ou mode local (couleurs dominantes). Testé en mode local seulement (pas de clé ici).
+- Rig : prop `apparence` (cheveux, accessoires, compagnon chat/chien) ; les épisodes vidéo réutilisent l'apparence du live.
+- Scène temps réel Vite + r3f (mêmes composants que les vidéos) : place, podium, robot graffeur à béret, jet de
+  peinture, file de fantômes, mur des 10 derniers, cœurs/feux d'artifice, HUD adapté aux zones du live TikTok, son Web Audio.
+- Leçons : en vertical il faut reculer la caméra (20 m) sinon le podium tombe dans le chat ; trop d'étiquettes 3D
+  chevauchent le HUD (garder tête de file + 3 derniers) ; captures calées sur l'événement `paint` pour vérifier une séquence.
+- `npm test` : + test d'intégration du live (registre réel intact, modération, ajout manuel, numéros continus).
+- Skill `tiktok-live`.
+
+## 2026-11-29 — Live « La Grande Place » : version testée (le graffeur peint les photos de profil)
+- Nouveau concept demandé : chaque abonné rejoint la file ; le robot **peint sa photo de profil** en pochoir sur un mur
+  (passes de bombe en zigzag, tag du pseudo + N°), la laisse admirer, **l'efface** (buff avec coulures), passe au suivant.
+- Réarchitecture en modules purs testables (`live/core/`), source TikTok à dépendances injectables, rejeu de trames binaires,
+  registre journalisé (aucune perte au kill -9), portraits calculés en threads, file de préparation FIFO, régie avec
+  bouton panique « Effacer maintenant ».
+- **63 tests** (unitaires, contrats TikTok avec le vrai décodeur protobuf et Claude avec faux serveur, intégration,
+  endurance 1 000 abonnés, navigateur réel) : 12 bugs trouvés et corrigés, détaillés dans `live/TESTS.md`.
+- Non testable ici : connexion TikTok réelle (réseau bloqué), clé Claude, fluidité sur GPU, capture LIVE Studio/OBS.
+
+## 2026-11-29 (2) — Live « La Grande Place » : prêt pour la machine de l'utilisateur + zip
+- **Installation sans terminal** : lanceurs double-clic `LANCER-LE-LIVE.bat` (Windows, CRLF), `.command` (Mac),
+  `lancer-le-live.sh` (Linux) → `npm ci` au premier lancement → `live/lancer.mjs` (menu répétition / live / diagnostic,
+  construction de la scène si besoin, ouverture de la régie, **redémarrage automatique du serveur planté**).
+- **Diagnostic** `npm run live:check` : Node, modules natifs (sharp) de CETTE machine, scène, port, disque, réglages,
+  clé Claude (vérifiée gratuitement), compte TikTok en live, + **essai à blanc réel** (portrait en thread, serveur, file, registre).
+- **Réglages sans ligne de commande** : `live/reglages.json` + `live/cles.txt` (lecture tolérante au Bloc-notes : BOM, CRLF,
+  guillemets, `cles.txt.txt`) ; jamais lus en mode test ; gitignorés ; le zip les génère vides.
+- **Croissance** : objectif d'abonnés par live (barre sous le compteur, bandeau « OBJECTIF ATTEINT ! » + feu d'artifice,
+  palier suivant, réglable depuis la régie), spectateurs en direct, bilan chiffré de fin de live (`out/lives/`).
+- **Robustesse** : chien de garde TikTok (connexion figée → relance), qualité d'image automatique (haute → moyenne → basse)
+  et fluidité réelle de chaque écran affichée dans la régie, registre résistant aux verrous Windows, port occupé → message clair.
+- **88 tests** (+25) ; 5 nouveaux défauts trouvés et corrigés : serveur « zombie » quand le port est occupé (erreur avalée
+  par `ws`), test livré cassé par `LICENCES.md`, bandeau de célébration sur deux lignes, test trop strict sous Node 20,
+  seuil de qualité auto qui aurait gêné OBS en 25 img/s.
+- **Zip** `npm run zip` (sans node_modules, refuse toute clé API) validé par installation à blanc dans un chemin avec
+  espaces et accents, Node 22 et Node 20. Pipeline vidéo rendu portable (navigateur Remotion téléchargé hors conteneur,
+  `tools/` cherché dans le projet puis dans le dépôt).
+- Non testable ici : Windows/Mac réels, connexion TikTok réelle, clé Claude, GPU, capture OBS/LIVE Studio.
+
+## 2026-11-29 (3) — Live : scène cadrée 9:16 dans n'importe quelle fenêtre + fenêtre de capture
+- **Bug signalé par l'utilisateur** (capture d'écran) : dans une fenêtre plus petite que 1080×1920, le rendu 3D était
+  réduit deux fois et tombait dans un coin (r3f mesurait la taille après le `scale` CSS). Correction `resize.offsetSize`,
+  cadre 9:16 centré avec bandes noires, test sur trois tailles de fenêtre (les tests précédents tournaient en taille exacte).
+- **Fenêtre de capture** ouverte par le lanceur (Chrome/Edge en mode application, profil dédié) : 9:16 au plus grand,
+  sans barre d'adresse, son sans clic, rendu même cachée ; testée en vraie fenêtre sur écran virtuel. Bouton dans la régie.
+- **Invitation** quand la file est vide : le robot peint « TON PORTRAIT ICI ? » + « ABONNE-TOI ! », l'efface, recommence
+  (aucun faux habitant : rien n'est enregistré, un vrai abonné passe devant).
+- État technique (TikTok non connecté) retiré de l'écran diffusé (régie seulement). 95 tests.
+
+## 2026-11-29 (4) — Live : installation légère et disque plein (incident utilisateur)
+- Incident réel sous Windows : `npm ci` → `ENOSPC` (disque plein), et le lanceur `.bat` continuait (npm renvoie -4055,
+  invisible pour `if errorlevel 1`). Corrigé : `%errorlevel% neq 0`, vérification des modules, nettoyage et message clair.
+- **Installation légère** pour le live : 5 modules seulement (`dependencies`), Remotion/scène/tests en `devDependencies` ;
+  ~110 Mo au lieu de ~600 Mo (modules + cache), cache npm dans le dossier puis supprimé, place vérifiée avant de télécharger
+  (`live/preinstall.mjs`, 250 Mo) ; diagnostic : place sur le disque. Lanceur Mac/Linux testé avec un faux npm.
+- 101 tests ; installation légère validée à blanc depuis le zip (Node 22 et 20, 89/89).
+
+## 2026-11-29 (5) — Live : portrait en couleur peint en étapes + corde à polaroïds (référence ref09)
+- Référence de l'utilisateur analysée (`references/analyses/ref09/analyse.md`, live tiers « je tague ta photo ») : principes
+  repris (portrait en 4 étapes, galerie sur une corde, réaction du peintre), rien de son décor/personnage/texte.
+- Portrait refait : atlas en couches (12 teintes vives, croquis, encre, forme du médaillon) ; shader de peinture en étapes
+  (papier → croquis → noir et blanc → couleurs → liseré + halo néon) ; bulle du graffeur ; envol du portrait vers une corde
+  de polaroïds (10 derniers, en mémoire ; jamais ceux effacés par la panique) ; haut de l'écran recomposé.
+- Qualité : la régie affiche la taille réelle du cadre capturé (« capture floue » sous ~1000 px) ; guide OBS 1080×1920
+  (clé de diffusion ou caméra virtuelle), écran en portrait. 103 tests.
+
+## 2026-11-29 (6) — Live : « Le peintre de Londres » (décor 2D animé), règles TikTok, lien https pour LIVE Studio
+- Nouvelle référence (ref10, live « commente et je peins ton portrait » à Paris) : composition et mécaniques reprises en
+  version Londres, rien de son décor/personnage/texte. Décor 2D original animé (Big Ben à l'heure réelle, grande roue,
+  bus, Tamise, étoiles, guirlande), peintre animé en cinématique inverse, toile WebGL (peinture en étapes), enseigne et
+  textes animés, file d'attente à médaillons, galerie de cadres dorés, objectif de likes → feu d'artifice + cloche.
+  20–33 img/s en rendu logiciel (3D : 1–4). L'ancienne Grande Place 3D reste disponible (`?decor=ville`).
+- Règles TikTok (extraits officiels) : appel par commentaire « moi » (réglage `appel`), aucun passe-droit contre des
+  cadeaux, Claude écarte les photos de jeunes enfants, guide « ce que tu dois faire » (présence, caméra).
+- Lien https pour la source « Lien » de LIVE Studio (tunnel Cloudflare gratuit, lanceur choix 3), régie protégée par
+  une clé, scène seule accessible par le lien. Vrai tunnel non lançable depuis l'atelier (refus de sécurité) : testé
+  avec un faux cloudflared. 113 tests.
+
+## 2026-11-29 (7) — Live : voix du peintre, réactions aux commentaires, album du live
+- Voix ElevenLabs v3 de l'utilisateur (prise unique de 1 min 43) découpée en 43 répliques (`voix/peintre/*.mp3` +
+  `repliques.json`) : silences + alignement durée/texte, vérifié sur la forme d'onde. Le peintre parle à chaque action
+  (probabilités par catégorie, pas de répétition, priorités), bulle = texte dit, bouche synchronisée sur le volume,
+  musique baissée pendant qu'il parle. Régie : voix on/off, « faire dire ».
+- Apprentissage : sur une prise TTS d'un seul bloc, `[long pause]` ne donne que ~0,35 s de silence, à peine plus que
+  les pauses internes : la détection de silences seule ne suffit pas, il faut l'aligner sur la longueur des phrases.
+- Chaque commentaire : petite bulle « 💬 pseudo » + hochement de tête (pseudo modéré seulement, débit limité).
+- Album du live : tous les croquis terminés (vignettes en mémoire, jamais sur disque), compteur à l'écran, album montré
+  quand c'est calme ou depuis la régie, page locale /album.
+- Bug corrigé : réglage de l'objectif depuis la régie qui faussait le pas des paliers suivants. 118 tests.
+
+## 2026-11-29 (8) — Live : fonctions d'engagement (abonnements, partages, classement)
+- Vote du chat sur la couleur de l'atelier (core/vote.mjs, testé), remerciements publics des partages et abonnés,
+  place et attente annoncées à chaque « moi », record de spectateurs, bandeau d'appels à l'action en rotation.
+- Principe gardé : inviter et remercier, jamais échanger un portrait contre un abonnement/like/partage/cadeau.
+- 14 répliques de plus dans le manifeste ; servi « vivant » (audio présent ou non) : sans fichier, la phrase s'affiche
+  seulement — évite des 404 et permet d'ajouter les MP3 plus tard sans toucher au code. 122 tests.
+
+## 2026-11-29 (9) — Live : installation qui se répare toute seule (incident utilisateur)
+- Incident : zip mis à jour dézippé par-dessus un ancien dossier -> node_modules sans @anthropic-ai/sdk ; le lanceur ne
+  vérifiait que sharp et tiktok-live-connector, donc il sautait l'installation puis le diagnostic bloquait.
+- Correction : `preinstall.mjs --etat` vérifie TOUTES les dépendances et leur version (package-lock) et la partie
+  compilée de sharp ; sinon suppression de node_modules et réinstallation, avec un 2e essai après nettoyage du cache.
+  Fichier REPARER-L-INSTALLATION (.bat / .command). Cas réel rejoué de bout en bout : réparé sans intervention.
+
+## 2026-11-29 (10) — Live : source « Lien » de LIVE Studio nette en 9:16
+- Capture utilisateur : la source « Lien » s'ouvrait en paysage (1920 × 1080), scène petite au centre ; l'agrandir la
+  rend floue. Solution vérifiée (guide d'overlays TikTok) : « Résolution personnalisée » 1080 × 1920 dans la source.
+- La scène détecte une source paysage et affiche le mode d'emploi dans les bandes noires (jamais sur la scène) ; il
+  disparaît en 9:16 (1 pixel = 1 pixel, aucun agrandissement). Lanceur, régie, mode d'emploi mis à jour. 124 tests.
+
+## 2026-11-29 (11) — Live : tableau peint coup de pinceau (référence ref11)
+- Analyse ref11 (live de portraits peints) : principes repris, aucun asset. Photo entière repeinte en 5 couches de
+  touches orientées le long des contours ; pseudo écrit à la main ; « Portrait n°N » ; cadre doré ; bandeau « rejoint
+  la file » + pile à gauche ; éclaboussures depuis le pinceau. « moi » détecté n'importe où, toutes variantes.
+- Serveur : version « tableau » (JPEG 384 px, photo entière) en mémoire, servie seulement pendant la peinture. 125 tests.
+
+## 2026-11-29 (12) — Live : version finale + mini-jeu « Devine le dessin »
+- Nouveau mini-jeu : 27 dessins originaux tracés trait par trait, réponses du chat (accents, phrase, pluriel, petite
+  faute, variantes), 3/2/1 points, « chauffe », champions du live, réponse visible seulement dans la régie ; modes
+  portraits / alterne (défaut : file vide + tous les 5 portraits) / devine. Inviter et récompenser par des points,
+  jamais contre un abonnement/like/cadeau (règles TikTok).
+- Galerie : le vrai tableau peint (capturé à l'écran) au lieu de la vignette. Bug corrigé : la dernière touche du
+  tableau n'était jamais posée (somme flottante des parts). 132 tests.
+
+## 2026-11-29 (13) — Live : peintre fluide + jeu séparé « La Tour des 10 000 »
+- Retour utilisateur « déplacements bugués, pas fluides » : mesuré à chaque image (requestAnimationFrame) : 421 sauts
+  du pinceau de plus de 60 px en 20 s (jusqu'à 928 px). Causes : deux modèles de bras selon l'état, corps recalé à
+  chaque touche, cible du pinceau qui sautait d'une touche à l'autre (3 236 touches en 5 s). Correction : squelette
+  unique lissé par ressorts, trajectoire de pinceau continue en zigzag, touches ordonnées le long de cette trajectoire,
+  main qui tapote et poignet qui tourne ; calcul des touches pendant l'arrivée (plus de gel au départ). Après : 40 px
+  par image au maximum, aucun saut (mesuré avec l'horloge du peintre). Test de non-régression ajouté. 139 tests.
+- Mini-jeu : tracé plus rapide (60 % du temps) et traits plus épais (lisibles sur téléphone).
+- Nouveau jeu séparé, lançable depuis le menu (6/7/8) ou LANCER-LA-TOUR : chaque « moi » pose une brique nommée, chaque
+  abonné une brique dorée (merci, pas d'avantage), grue des likes, objectif d'abonnés -> toit doré, repères de hauteur,
+  tour gardée d'un live à l'autre. Tests : moteur, intégration (persistance, garde-fous), écran, lanceur.
+
+## 2026-11-29 (14) — Live : refonte finale « Le Gentleman de Londres »
+- Nouveau personnage (haut-de-forme, monocle, moustache en guidon, redingote, pinceau laqué à viroles dorées) avec
+  vraie marche (jambes IK, pas calés sur la distance), moulinet, coup de chapeau, traînée de pinceau et paillettes.
+- Trois scènes (nuit, coucher de soleil sur Tower Bridge, neige) qui changent à chaque objectif de likes, avec rideau
+  de théâtre et musique propre à chaque scène. Carte « rejoint la file » encadrée d'or (cordon, ruban, sceau de cire).
+- Sons originaux (tools/sfx_atelier.py) et musiques de fond (tools/musique_atelier.py), vérifiés par mesure : pics de
+  la harpe sur ré majeur, centroïdes, tonalités/tempos détectés (ré/fa/sol majeur, 92/89/96 BPM), −18 LUFS, raccord nul.
+- Apprentissage : les filtres de pedalboard sont du 1er ordre (6 dB/oct) : en cascade pour un bruit vraiment filtré ;
+  le limiteur de pedalboard remonte le niveau (−12,8 LUFS au lieu de −18) : normaliser puis plafonner la crête soi-même.
+
+## 2026-11-29 (15) — Live : mise en page inspirée du live de référence, qualité image/son, cadrage
+- Capture utilisateur : live affiché réduit (bande noire) avec l'en-tête des lives de jeux -> conseil : catégorie
+  non « Gaming », réglages vidéo/son de LIVE Studio (guide dans README-LIVE). Référence (autre créateur) : on reprend
+  l'ORGANISATION (enseigne, file en photos étoilées et numérotées, panneau d'abonnement à ampoules, grande toile,
+  plaque, pile à gauche, ruban), pas ses images, son personnage ni ses textes (règle de la bibliothèque).
+- Mise en page recentrée avec marges (rien de rogné), police Playfair Display (OFL), file en vraies photos.
+- Son : compresseur + limiteur en sortie (plus de saturation), tapotements retirés.
+- Pinceau : il touche la peinture qui apparaît (écart médian 81 px -> 28 px) grâce à une trajectoire plus lente et à
+  l'anticipation du mouvement ; bras plus long et penché pour atteindre toute la grande toile.
+- Option prioriteAbonne (0 par défaut, avertissement) : +N places dans la file pour un nouvel abonné.
+
+## 2026-11-30 (16) — Vidéos promo du live (4) + fluidité (tournage, promos, décor du live)
+- Références ref12 et ref13 (promos d'autres lives « on dessine ta photo de profil ») analysées : on garde les
+  PRINCIPES (hook d'apostrophe en 2 temps à 0,5 s, étapes numérotées, urgence, badge LIVE, karaoké, accéléré du
+  dessin, carte finale), pas leurs textes, personnages ni images.
+- `scripts/tournage-promo.mjs` : la vraie scène du live filmée en 1080×1920 (Chromium sans interface + flux d'images
+  du navigateur), scénario d'événements TikTok rejoués, visages dessinés. Leçons : sans `--window-size=1080,1920` le
+  flux sort en 800×600 (vu sur la première planche) ; la capture plafonne à ~26–31 i/s (le live, lui, tourne à 59).
+- Fluidité du tournage : interpolation à compensation de mouvement (`minterpolate`, mci) au lieu de doublons (22 %
+  d'images en double avant) ; le fondu (`framerate`) a été écarté après comparaison : il dédouble les textes.
+- Composition Remotion `PromoAtelier` (60 i/s) : caméra virtuelle bornée (clés, courbes douces/punch, zoom en log,
+  épaule, pulsation sur les temps, secousses d'impact), titres « slam » lettre à lettre en Playfair doré à relief,
+  karaoké Anton, étapes sur plaque bordée d'or, ruban, badge LIVE à ondes, champ de commentaire « moi », chrono,
+  affiche finale à ampoules, éclaboussures + étincelles, transitions coup de pinceau / rideau / flash.
+- `tools/musique_promo.py` : musique originale 128 BPM dans l'univers de l'atelier (coup d'orchestre à 0 s, groove,
+  montée, accord final) ; tempo mesuré 127,8 BPM.
+- `promo/fabriquer.py` : 4 montages (V1 « Psst, toi là ! », V2 « Ta photo de profil en tableau ?! », V3 « Devine le
+  dessin », V4 « Tes likes changent Londres »), rendu, finition −14 LUFS, QC. Résultat : 4 × QC OK (1080×1920, 60 i/s,
+  −14,0/−14,1 LUFS, crête −1,3/−1,4 dBTP, synchro A/V médiane 13–22 ms, max 39 ms). Tournage : 96,5 % d'images
+  uniques après interpolation (78 % avant). minterpolate tue une tâche de fond de 30 min (mono-cœur, ~40 min) ->
+  `scripts/assembler-rush.py` coupe en 4 morceaux parallèles (~15 min).
+- Apprentissages : le calque doré (background-clip: text) ne couvre pas les accents au-dessus de la ligne -> le
+  déborder (padding) ; titres trop larges -> ajustement automatique mesuré (canvas) ; étapes illisibles sur le décor
+  chargé -> plaque sombre bordée d'or + voile en haut d'écran ; chemins des sons faux invisibles sur les images de
+  contrôle (l'audio n'y est pas chargé) -> vérification de l'existence de chaque son avant rendu.
+- Live, fluidité du décor : ~330 animations CSS sur des éléments SVG (étoiles, reflets, ampoules, flocons) forçaient
+  un recalcul de styles et une repeinte du décor à chaque image. Étoiles, nuages et neige passés en calques composés
+  par le GPU, le reste animé par groupes : 46 -> 27 ms par image (CPU ralenti ×4), 19 -> 26 i/s. Test garde-fou
+  (≤ 60 animations dans le décor) + test de la petite foule de spectateurs.
+
+## 2026-11-30 (17) — Live : sans mini-jeu, recadré pour TikTok, bulles de BD, gestes d'attente ; vidéo de démonstration
+- À la demande de l'utilisateur : mini-jeu « Devine le dessin » et croquis d'attente RETIRÉS (serveur, régie, scène,
+  réglages ignorés avec avertissement, tests, promo V3 retirée, tournage). File vide = toile prête + gestes du gentleman
+  (cent pas, salue, montre la toile, coup de chapeau, moustache), transitions par les ressorts.
+- Bulles de BD : toute parole dans une bulle posée au-dessus de la toile, queue jusqu'à la bouche (`teteMonde`, même
+  transformation que le dessin), texte écrit au rythme de la voix ; il regarde le public quand il parle.
+- Cadrage : scène (hors décor) réduite à 0,9 sous l'enseigne, file sur une rangée, panneau abonné compact, bande libre pour
+  la parole ; plus rien dans les bords rognés (≈ 9 %) ni sous les commentaires ; `?zones` et `scripts/cadrage.mjs`.
+- Fluidité du bras : raideur continue (plus d'à-coup au changement de couche), tapotements 3,4 Hz × 6 px au lieu de
+  4,2 Hz × 9 px (vitesse du tremblement −46 %).
+- Vidéo de démonstration (`scripts/video-demo.mjs`) : vrai son de la page enregistré dans le navigateur (MediaRecorder
+  sur tout ce qui va aux haut-parleurs), calé sur l'image. Leçons : (1) deux serveurs de test orphelins (captures plantées)
+  mangeaient 40 % du processeur -> toujours `srv.stop()` dans un `finally` ; (2) sans carte graphique, le décor coûte
+  la moitié du temps de capture (17 i/s avec, 36 sans) : filmer dans une fenêtre 720×1280 (la scène s'y ajuste) = 28 i/s
+  réelles ; (3) un `deviceScaleFactor` n'est PAS appliqué au flux d'images : on ne filme que le coin haut-gauche (vu sur
+  la planche de contrôle, refait avant livraison).
+
+## 2026-11-30 (18) — Live : peinture plus rapide et plus fidèle (référence ref11), bulles plus rapides, vernis
+- Mesure de la référence ref11 (live du même genre) : lisible en ~1 s, quasi la photo vers 3,5 s. Avant : 5 s de
+  touches, résultat final fait de touches floues. Maintenant : 4 s, grosses touches couvrant la toile dès 0,25 s, et un
+  GLACIS (45 % du temps) où le pinceau révèle la vraie photo, envoyée en 640 px au lieu de 384 (planche des étapes
+  vérifiée sur deux photos libres : portrait et tasse de café). Cycle par spectateur 8,7 s au lieu de 10,6 s.
+- Le test « le pinceau touche la peinture » a échoué (écart médian 66 px > 45) avec le rythme plus rapide : un seul
+  passage par couche de touches (au lieu d'un aller-retour) et anticipation 2·v/w avec la vraie raideur du bras ->
+  test repassé. Puis, dans la suite complète, « pinceau qui saute » (7 sauts > 6) : le trajet sautait d'un bord à l'autre
+  entre deux couches -> SERPENTIN continu (passages alternés gauche/droite, hauteur qui glisse d'un passage au suivant) :
+  pas maximal 41 px par image à 60 i/s, médiane 12 px, plus aucun saut.
+- Pics de vitesse du pinceau aux demi-tours (4 à 9 selon la charge, limite 6) : l'anticipation du bras (2·v/w) s'inversait
+  d'un coup quand le trajet change de sens -> avance plafonnée à 70 px et vitesse plus lissée : 0 à 2 pics sur trois
+  essais, déplacement max 58–62 px/image, écart pinceau/peinture médian 26–27 px. (Essai écarté : arrêt complet aux
+  demi-tours, qui accélère le milieu des passages et donne plus de pics.)
+- Bulles : texte écrit à ≥ 55 lettres/s (fini au tiers de la réplique). Reflet de vernis qui balaie le tableau signé.
+
+## 2026-11-30 (19) — Live au rythme du live de référence ref14 (un portrait toutes les ~4 s) + son organisation
+- Mesuré sur l'enregistrement : toile vierge -> touches -> image en ~2 s, signature 0,5 s, cadre, suivant : ~4 s par
+  spectateur, peintre immobile au chevalet. Nôtre : 8,7 s -> normal 4,0 s (approche 0,25 · peinture 2 · pose 1,3 ·
+  effacement 0,45), soutenu 3,15 s, rush 2,45 s. Pinceau : serpentin de 4 grands passages (le bras suit : 0 pic, écart
+  médian 31 px) ; le peintre ne recule plus pour admirer ; bulle « À toi, pseudo ! » prolongée sur le début de la
+  peinture ; moins de répliques (cycles courts).
+- Organisation reprise (principes, nos propres éléments) : appel à l'abonnement en néon arc-en-ciel tout en haut, file
+  sur deux rangées (16 cases), enseigne compacte, barre de likes fine, pile des 3 derniers arrivés à gauche, carte
+  « rejoint la file » compacte qui se pose au-dessus de la file (elle couvrait l'enseigne et la toile).
+
+## 2026-12-01 (20) — Live : mise en page recalée sur la référence ref15 (file, textes, grand tableau) + qualité dans le live
+- Capture d'un live de référence mesurée en coordonnées vidéo (quadrillage, échelle et recadrage du téléphone
+  calculés). Nôtre : panneaux réduits à 0,9, file de 8 × 2 photos de 68 px, toile de ~405 px. Maintenant : panneaux à
+  taille réelle aux tailles de la référence (néon 60 px, enseigne 58/36 px, en-tête de file 30 px), file 2 × 7 photos de
+  86 px avec badges et étoiles, toile de 488 px peints (cadre crème, pseudo dans la bande du bas), gentleman ~810 px
+  (groupe « atelier » à l'échelle 0,85, pinceau 238, stations calées sur la toile). Bulle déplacée au-dessus du chapeau
+  (colonne de gauche) : elle ne cache plus jamais le tableau. Captures côte à côte avec la référence vérifiées.
+- Bug trouvé sur les captures : la pile des derniers arrivés affichait 5 pilules au lieu de 3 (clés React en double :
+  plusieurs arrivées dans la même image) -> clé unique.
+- « Je perds de la qualité avec le lien » : causes trouvées côté scène et corrigées. (1) TikTok n'envoie souvent que la
+  miniature 100 px des photos de profil -> demande en 720 px au CDN (repli sur l'adresse d'origine) + petites photos
+  lissées façon peinture au lieu d'accentuées (test : 3× moins de marches d'escalier qu'un agrandissement brut).
+  (2) Réduction 0,9 de toute la scène supprimée. (3) Échelle aimantée à 1 entre 0,94 et 1,06 (une source de 1080 × 1904
+  rééchantillonnait toute l'image à 99 %). (4) Textes fixes : les lettres qui ondulent, le néon arc-en-ciel qui tourne
+  et la barre qui défile étaient ré-encodés à chaque image. (5) Neige 120 -> 44 flocons, scintillement doux. (6) Police
+  Bitter (empattements épais) pour les petits textes. Non vérifiable ici : le rendu final dans LIVE Studio et le débit
+  de l'utilisateur ; le dépannage « image floue » liste les réglages à contrôler.
+
+## 2026-12-01 (21) — Live : « COMMENTE, même une lettre », abonné = +20 places, dessin plus rapide, cadre animé
+- Demande : il suffit de commenter (même une lettre) pour être dessiné ; s'abonner fait gagner 20 places ; dessin plus
+  rapide ; animations sur le cadre. Nouveau réglage `declencheur` ("tout" par défaut, "moi" = ancien fonctionnement) ;
+  `prioriteAbonne` 20 par défaut (le risque vis-à-vis des règles de monétisation est écrit dans le mode d'emploi, 0 =
+  sans avantage). Enseigne « COMMENTE — même une lettre → je peins ton portrait », bandeau et toile vide assortis ; les
+  3 répliques enregistrées « écris « moi » » ne sont plus dites dans ce mode (une bulle écrite « même une lettre » à la
+  place). Test d'intégration : une lettre suffit, commentaire vide/insultant ou pseudo insultant refusés, une seule
+  place par personne, pas de toast répété ; en mode "moi", seul « moi » entre.
+- Rythmes : normal 4,0 -> 3,2 s (peinture 2 -> 1,5 s), soutenu 2,55 s, rush 2,02 s. Le test « peintre fluide » a
+  échoué (écart pinceau/peinture 56–64 px > 45) : la main anticipait avec une vitesse ESTIMÉE (moyenne glissante, en
+  retard aux demi-tours). Comme le trajet du pinceau est connu d'avance, la main vise maintenant le point du trajet où
+  sera le pinceau dans 2/w s (retard exact d'un ressort amorti) : 31–33 px, 0 pic, plus rapide ET plus précis qu'avant.
+- Cadre animé (`Cadre.tsx`) : moulure dorée à perles + rosaces, reflet qui tourne (4 s par tour, 2 reflets 3× plus
+  vite quand c'est fini), liseré lumineux = progression de la peinture, rebond à chaque nouveau portrait, rosaces qui
+  s'illuminent et étincelles des coins à la fin, frisson à l'effacement. Piège trouvé à la capture : un
+  `filter: drop-shadow` sur un trait de ce SVG (1×1 px, overflow visible) le rendait invisible -> halo = trait large.
+
+## 2026-12-02 (22) — Nouveau projet de référence : « Le Peintre Gentleman » (projects/peintre-gentleman)
+- Zip fourni par l'utilisateur (chemins Windows, extrait en les convertissant), analysé : `ANALYSE.md`. Il devient la
+  SEULE référence pour le live (CLAUDE.md mis à jour) ; l'ancien live de ville-10000 est conservé mais n'en est plus une.
+- `Installer et lancer le live.bat` : vérifie Node 18+ (installation proposée via winget), `npm ci` au premier
+  lancement, pillow + numpy si Python est là, désactive les clips promo s'il manque un prérequis, demande le pseudo
+  TikTok une fois (`pseudo_tiktok.txt`, passé en `TT_USER`), alertes seulement si `ntfy_sujet.txt` existe, refuse de
+  lancer un 2e serveur sur le port 8765, menu live / démo. Texte ASCII + fins de ligne CRLF (lisible par cmd).
+- Vérifié ici (Linux) : `npm ci`, `node server.js --demo`, page rendue, et les trois commandes Node du .bat (version,
+  adaptation unique de alertes.js, port occupé/libre). NON vérifié : le .bat lui-même (pas de Windows ici).
+
+## 2026-12-02 (23) — Peintre Gentleman : le chat réagit à chaque commentaire, diagnostic de connexion et de cadrage
+- Cause trouvée dans le code : un 2e commentaire de quelqu'un déjà dans la file (ou déjà peint) était ignoré sans
+  aucune réaction (seule la bulle du chat) — exactement ce qu'on voit en testant avec son propre compte. Maintenant :
+  bandeau « tu es n°X » / « c'est ton tour » / « déjà fait » + salut du gentleman (1 toutes les 20 s par personne).
+- La fenêtre du serveur explique la connexion (pseudo, live, signature, réseau) et liste chaque [CHAT] reçu.
+- Qualité : la page dessine en 1080×1920 et se réduit à la taille de la source ; une source « Lien » en 1920×1080 +
+  « Remplir l'écran » = image ~1,8× agrandie, floue. La page envoie sa taille réelle, la fenêtre prévient avec le
+  réglage exact ; mode d'emploi dans la bande en paysage. DEPANNAGE.md.
+
+## 2026-12-02 (24) — Peintre Gentleman : autres axes (fluidité, mémoire, compte à rebours, accueil, relance)
+- Fluidité réelle de l'écran remontée au serveur ; cache de photos borné (160) ; compte à rebours avant le
+  changement de décor (la file repart à zéro) ; accueil des nouveaux spectateurs par leur nom ; clips promo en VP8 ;
+  `/img` limité aux vrais domaines TikTok ; serveur relancé automatiquement par le .bat.
+- Leçon : la bulle d'accueil ne passait jamais en démo accélérée (le gentleman parle sans arrêt) -> condition relâchée
+  (il ne doit juste pas être en train de parler) et vérification par injection d'un message dans la page.
+
+## 2026-12-03 (25) — Peintre Gentleman : 2e décor « Champs-Élysées / Arc de Triomphe » en 3D, gentleman retravaillé
+- Arc modélisé en code (bpy 5.2.3, Cycles CPU, ~4 min par rendu 1080×1920 à 64 échantillons) : rendus nuit/jour +
+  masques (Arc entier, partie avant des piliers) + positions projetées en JSON. La page compose le reste en 2D :
+  drapeau entre les piliers, traînées de phares devant/derrière l'Arc, guirlandes, projecteurs colorés.
+- Leçons Blender : `world_to_camera_view` donne des positions fausses tant que `view_layer.update()` n'a pas été
+  appelé ; les instances par sommets (VERTS) se décalent si l'enfant n'est pas à l'origine ; une voûte en cylindre
+  plein bouche l'arche (demi-cylindre ouvert) ; les masques ramassent le reflet du sol -> seuil dans la retouche.
+- Leçon page : teinter un décor photo-réaliste à plat efface le relief -> fusion « color » puis « soft-light ».
+- Le recorder intégré (`?rec=`, VP8 1080×1920) tombe à 4 i/s dans le conteneur sans GPU : vidéo de démo capturée
+  par screencast CDP horodaté (28-31 i/s) + son Web Audio enregistré à part, recalés à 30 i/s, puis finish + QC.
+- Mots-clés de couleur du chat rebranchés, `THEME_START=nuit`, choix et mémoire du décor dans le .bat.
+
+## 2026-12-04 (26) — Peintre Gentleman : rendu de l'Arc encore amélioré
+- Modénature ajoutée au modèle (modillons, denticules, moulures, boucliers en relief, archivoltes, clés, Victoires,
+  joints de pierre) et groupes sculptés construits en figures (guerriers, génie ailé) : à ~10 px par mètre, ce sont
+  les lignes d'ombre régulières (modillons) et les silhouettes qui donnent l'échelle, pas le bruit de surface.
+- Nuit : projecteurs rasants au pied des piliers (pas devant les socles : ils les brûlaient). Jour remplacé par une
+  heure dorée (soleil à 12°, de la droite) + étalonnage orangé : bien plus attirant qu'un midi plat.
+- Projecteurs de couleur : gris × couleur (multiply) au lieu de « color » : le relief reste, comme un vrai projecteur.
+  Leçon perf : recalculer la teinte à chaque image faisait tomber la scène de 36 à 26 i/s (headless, CPU) -> mise en
+  cache par couleur (arc-en-ciel par paliers de 12°) : 35 i/s.
+- Terrasse en marbre lustré (reflets), bokeh au premier plan, vignettage sous les panneaux.
+

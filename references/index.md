@@ -13,6 +13,8 @@ watermark TikTok animé et **carte de fin TikTok de ~3–4 s** (à exclure des m
 | ref06 | (série « Hugo », J-30) | 576×1024 (9:16) | 91,8 s (~89) | 20 | 4,6 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
 | ref07 | (série « Hugo », J-29) | 576×1024 (9:16) | 103,3 s (~99) | 21 | 4,9 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
 | ref08 | (série « Kevin », J-30) | 576×1024 (9:16) | 80,6 s (~77) | 30 | 2,7 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
+| ref09 | X3NON (live, capture d'écran) | 1080×2316 (≈9:19,5) | 18,8 s | live continu | ~10 s / personne | mécanique de live → [analyse](analyses/ref09/analyse.md), skill `tiktok-live` |
+| ref10 | (live tiers « commente et je peins ton portrait », Paris) | capture d'écran | — | live continu | — | composition et mécaniques → [analyse](analyses/ref10/analyse.md), décor « Le peintre de Londres » |
 
 Notes :
 - Les 4 vidéos 16:9 sont des formats horizontaux publiés sur TikTok (bandes ou recadrage côté
@@ -32,3 +34,8 @@ Notes :
    → conclusion/punchline (+ CTA chez ref03).
 6. **Musique de fond discrète sous la voix** (nappes tonales/drone visibles au spectrogramme),
    SFX brefs et discrets, voix dominante.
+| ref11 | Live portraits peints en direct (enregistrement d'écran) | [analyse](analyses/ref11/analyse.md) | touches de pinceau, signature, file à gauche |
+| ref12 | Promo d'un live dessin de profil (format « apostrophe + étapes ») | [analyse](analyses/ref12/analyse.md) | hook « toi » 0,5 s, étapes ①②③, urgence, badge LIVE |
+| ref13 | Promo narrative d'un live dessin de profil (karaoké) | [analyse](analyses/ref13/analyse.md) | sous-titres mot à mot, accéléré du dessin, carte de fin |
+| ref14 | Live portraits peints (même créateur que ref11, Noël) — enregistrement d'écran | [analyse](analyses/ref14/analyse.md) | un spectateur / 4 s, néon abonnement en haut, file 2 rangées, pile à gauche |
+| ref15 | Live portraits peints — capture d'écran (même genre) | [analyse](analyses/ref15/analyse.md) | mesures en coordonnées vidéo : file 2 × 7 photos de 85 px, textes 22–62 px, toile de 488 px, peintre ~750 px |

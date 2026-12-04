@@ -1,0 +1,21 @@
+{
+  "duration_s": 9.607,
+  "fps": 60.0,
+  "width": 1080,
+  "height": 2316,
+  "aspect": "90:193",
+  "orientation": "vertical",
+  "video_codec": "h264",
+  "audio": {
+    "codec": "aac",
+    "sr": 48000,
+    "channels": 2
+  },
+  "motion": {
+    "mean": 1.22,
+    "p95": 3.81,
+    "static_ratio": 0.423
+  },
+  "n_scenes": 0,
+  "avg_shot_s": 9.61
+}
