@@ -1,6 +1,6 @@
 # Retouche des rendus Blender de l'Arc pour la page du live :
 #  - halo lumineux (« bloom ») autour des lumières fortes : projecteurs, guirlandes, fenêtres ;
-#  - étalonnage doux (nuit : ombres bleutées, lumières dorées ; jour : un peu plus chaud et saturé) + vignetage discret ;
+#  - étalonnage doux (nuit : ombres bleutées, lumières dorées ; jour = heure dorée : lumières orangées) + vignetage discret ;
 #  - JPEG qualité 90 (le décor pèse ~0,6 Mo au lieu de ~4 Mo en PNG) ;
 #  - masques noir/blanc -> PNG transparents (blanc = l'Arc) utilisés par la page pour découper l'Arc.
 #   python3 retouche.py <dossier_rendus> <dossier_sortie>
@@ -24,9 +24,11 @@ def etalonner(a, nuit):
         ombres = np.clip(1 - lum * 2.2, 0, 1)
         a = a + ombres * np.array([-0.004, 0.004, 0.022])           # ombres un peu bleutées
         a = a * np.array([1.03, 1.0, 0.97]) ** (lum * 2)             # lumières plus dorées
-    else:
-        moy = a.mean(axis=2, keepdims=True); a = moy + (a - moy) * 1.12   # saturation +12 %
-        a = a * np.array([1.025, 1.0, 0.975])
+    else:      # heure dorée : lumières orangées, ombres bleutées, saturation +15 %
+        lum = (a @ np.array([0.2126, 0.7152, 0.0722]))[..., None]
+        moy = a.mean(axis=2, keepdims=True); a = moy + (a - moy) * 1.15
+        a = a * np.array([1.06, 0.99, 0.88]) ** (lum * 1.6)
+        a = a + np.clip(1 - lum * 2.0, 0, 1) * np.array([-0.006, 0.0, 0.02])
     return a
 
 def vignette(a, k):

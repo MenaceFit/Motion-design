@@ -85,6 +85,25 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
   37 images/s mesurées en headless sans carte graphique, scène Paris inchangée, vidéo de démo passée au contrôle
   qualité. NON vérifié : Windows / LIVE Studio réels.
 
+## Modifications du 04/12 — rendu de l'Arc encore amélioré
+- **Modèle 3D plus riche** : modillons sous la grande corniche et denticules sous le couronnement (lignes d'ombre
+  régulières), moulures de l'attique, boucliers en vrai relief (disque, bourrelet, umbo), archivoltes moulurées et clés
+  de voûte, Victoires ailées couchées au-dessus de la grande arche, pilastre d'angle, appareillage des pierres (joints).
+  Les groupes sculptés ne sont plus des masses : guerriers (têtes, épaules, bras levé, épée, bouclier) et génie ailé au
+  bras tendu, ailes déployées.
+- **Éclairage de nuit** : projecteurs rasants au pied des piliers (traits de lumière qui montent, ombres vers le haut
+  sous les corniches), groupes éclairés d'en bas, voûte dorée.
+- **Le jour devient une heure dorée** (fin d'après-midi d'hiver) : soleil bas orangé venant de la droite, ombres
+  longues, ciel pêche → bleu profond, quelques fenêtres et lanternes déjà allumées ; étalonnage orangé dans
+  `retouche.py`. Les phares des voitures et les guirlandes restent visibles (plus discrets).
+- **Projecteurs de couleur** : la pierre passe en niveaux de gris puis est multipliée par la couleur (comme un vrai
+  projecteur : le relief et les ombres restent) ; halo coloré dans l'air autour de l'Arc et lumière colorée sur la terrasse.
+- **Terrasse** : dalles de marbre nuancées une à une, sol lustré où se reflètent la balustrade et les ampoules de la
+  guirlande ; palette chaude à l'heure dorée.
+- **Profondeur** : lumières floues hors mise au point (bokeh) dans les coins du bas, devant le gentleman ; vignettage
+  sous les panneaux (qui restent nets).
+- **Gentleman** : pan du manteau ombré avec un pli ; à l'heure dorée, liseré orangé du soleil sur le côté droit.
+
 ## Pistes proposées, non faites (choix de l'utilisateur)
 - Retirer le dépôt d'images `/asset` ouvert à chatgpt.com.
 - Garder la file au changement de décor (aujourd'hui vidée toutes les 10 min, choix d'origine).

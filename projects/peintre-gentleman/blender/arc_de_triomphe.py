@@ -74,7 +74,7 @@ def noeuds(mat):
     return nt, nt.nodes, nt.links
 
 # ------------------------------------------------------------------ matériaux
-def mat_pierre(nom, base=(0.80, 0.70, 0.56), relief=0.0):
+def mat_pierre(nom, base=(0.80, 0.70, 0.56), relief=0.0, joints=False):
     """Calcaire clair : variations de teinte, crasse dans les creux (AO), grain ; relief>0 = surface sculptée."""
     mat = bpy.data.materials.new(nom); nt, N, L = noeuds(mat)
     out = N.new('ShaderNodeOutputMaterial'); bs = N.new('ShaderNodeBsdfPrincipled')
@@ -88,7 +88,20 @@ def mat_pierre(nom, base=(0.80, 0.70, 0.56), relief=0.0):
     aor = N.new('ShaderNodeValToRGB'); aor.color_ramp.elements[0].color = (0.45, 0.42, 0.40, 1); aor.color_ramp.elements[1].color = (1, 1, 1, 1)
     L.new(ao.outputs['AO'], aor.inputs['Fac'])
     L.new(cr.outputs['Color'], mix.inputs['A']); L.new(aor.outputs['Color'], mix.inputs['B'])
-    L.new(mix.outputs['Result'], bs.inputs['Base Color'])
+    couleur = mix.outputs['Result']
+    if joints:
+        # appareillage : blocs de 1,6 × 0,62 m (coordonnée horizontale x+y : vaut pour les faces avant et de côté)
+        sp = N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sp.inputs['Vector'])
+        hz = N.new('ShaderNodeMath'); hz.operation = 'ADD'; L.new(sp.outputs['X'], hz.inputs[0]); L.new(sp.outputs['Y'], hz.inputs[1])
+        cv = N.new('ShaderNodeCombineXYZ'); L.new(hz.outputs['Value'], cv.inputs['X']); L.new(sp.outputs['Z'], cv.inputs['Y'])
+        br = N.new('ShaderNodeTexBrick'); br.offset = 0.5; br.inputs['Scale'].default_value = 1.0
+        br.inputs['Brick Width'].default_value = 1.6; br.inputs['Row Height'].default_value = 0.62; br.inputs['Mortar Size'].default_value = 0.035
+        br.inputs['Mortar Smooth'].default_value = 0.3
+        L.new(cv.outputs['Vector'], br.inputs['Vector'])
+        jm = N.new('ShaderNodeMix'); jm.data_type = 'RGBA'; jm.blend_type = 'MULTIPLY'
+        L.new(br.outputs['Fac'], jm.inputs['Factor']); L.new(couleur, jm.inputs['A']); jm.inputs['B'].default_value = (0.86, 0.83, 0.80, 1)
+        couleur = jm.outputs['Result']
+    L.new(couleur, bs.inputs['Base Color'])
     bs.inputs['Roughness'].default_value = 0.82
     bump = N.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.12 + relief
     nz2 = N.new('ShaderNodeTexNoise'); nz2.inputs['Scale'].default_value = 6 if not relief else 1.4; nz2.inputs['Detail'].default_value = 10
@@ -99,6 +112,9 @@ def mat_pierre(nom, base=(0.80, 0.70, 0.56), relief=0.0):
         add = N.new('ShaderNodeMath'); add.operation = 'ADD'
         L.new(nz2.outputs['Fac'], add.inputs[0]); L.new(vo.outputs['Distance'], add.inputs[1])
         L.new(add.outputs['Value'], bump.inputs['Height'])
+    elif joints:
+        hj = N.new('ShaderNodeMath'); hj.operation = 'MULTIPLY_ADD'; hj.inputs[1].default_value = -0.6
+        L.new(br.outputs['Fac'], hj.inputs[0]); L.new(nz2.outputs['Fac'], hj.inputs[2]); L.new(hj.outputs['Value'], bump.inputs['Height'])
     else:
         L.new(nz2.outputs['Fac'], bump.inputs['Height'])
     L.new(bump.outputs['Normal'], bs.inputs['Normal'])
@@ -164,15 +180,15 @@ def mat_facade(nom, nuit):
     L.new(mixc.outputs['Result'], bs.inputs['Base Color'])
     rough = N.new('ShaderNodeMix'); rough.data_type = 'FLOAT'; L.new(fen2.outputs['Value'], rough.inputs['Factor']); rough.inputs['A'].default_value = 0.85; rough.inputs['B'].default_value = 0.08
     L.new(rough.outputs['Result'], bs.inputs['Roughness'])
-    if nuit:
-        # fenêtre allumée : bruit sur l'indice (colonne, étage) -> environ 45 % allumées, teinte chaude variable
+    if True:
+        # fenêtre allumée (la nuit ~45 %, à l'heure dorée ~15 %, plus faibles) : bruit sur l'indice (colonne, étage) -> environ 45 % allumées, teinte chaude variable
         cx_ = N.new('ShaderNodeMath'); cx_.operation = 'FLOOR'; L.new(ix, cx_.inputs[0])
         cz_ = N.new('ShaderNodeMath'); cz_.operation = 'FLOOR'; L.new(iz, cz_.inputs[0])
         comb = N.new('ShaderNodeCombineXYZ'); L.new(cx_.outputs['Value'], comb.inputs['X']); L.new(cz_.outputs['Value'], comb.inputs['Y'])
         wn = N.new('ShaderNodeTexWhiteNoise'); wn.noise_dimensions = '3D'; L.new(comb.outputs['Vector'], wn.inputs['Vector'])
-        on = N.new('ShaderNodeMath'); on.operation = 'GREATER_THAN'; on.inputs[1].default_value = 0.55; L.new(wn.outputs['Value'], on.inputs[0])
+        on = N.new('ShaderNodeMath'); on.operation = 'GREATER_THAN'; on.inputs[1].default_value = 0.55 if nuit else 0.85; L.new(wn.outputs['Value'], on.inputs[0])
         em = N.new('ShaderNodeMath'); em.operation = 'MULTIPLY'; L.new(on.outputs['Value'], em.inputs[0]); L.new(fen2.outputs['Value'], em.inputs[1])
-        ems = N.new('ShaderNodeMath'); ems.operation = 'MULTIPLY'; ems.inputs[1].default_value = 6.0; L.new(em.outputs['Value'], ems.inputs[0])
+        ems = N.new('ShaderNodeMath'); ems.operation = 'MULTIPLY'; ems.inputs[1].default_value = 6.0 if nuit else 2.5; L.new(em.outputs['Value'], ems.inputs[0])
         bs.inputs['Emission Color'].default_value = (1.0, 0.62, 0.28, 1)
         L.new(ems.outputs['Value'], bs.inputs['Emission Strength'])
     L.new(bs.outputs['BSDF'], out.inputs['Surface'])
@@ -226,14 +242,7 @@ def arc(M):
     obs.append(boite('attique_bande', -W2, W2, -D2, D2, 36.6, 38.0, pierre))
     obs.append(boite('couronnement', -W2 - 0.5, W2 + 0.5, -D2 - 0.5, D2 + 0.5, 48.7, 49.54, pierre))
     # boucliers de l'attique (cercles en relief) : 10 sur les grandes faces, 5 sur les petites
-    for face, n in (('y', 10), ('x', 5)):
-        for k in range(n):
-            if face == 'y':
-                x = -W2 + 2.2 + k * (2 * W2 - 4.4) / (n - 1)
-                for sy in (-1, 1): obs.append(cylindre('bouclier', 0.95, 0.35, (x, sy * (D2 - 0.05), 42.6), (math.pi / 2, 0, 0), pierre, 24))
-            else:
-                y = -D2 + 2.2 + k * (2 * D2 - 4.4) / (n - 1)
-                for sx in (-1, 1): obs.append(cylindre('bouclier', 0.95, 0.35, (sx * (W2 - 0.05), y, 42.6), (0, math.pi / 2, 0), pierre, 24))
+    obs += details(M)
     # panneaux sculptés (cadres + relief) au-dessus des groupes (grandes faces) et au-dessus des arches latérales
     for sy in (-1, 1):
         for sx in (-1, 1):
@@ -242,21 +251,13 @@ def arc(M):
             obs.append(boite('cadre', cx - 5.0, cx + 5.0, sy * D2 - 0.1, sy * D2 + 0.1, 22.8, 30.0, pierre))
     for sx in (-1, 1):
         obs.append(boite('panneau_lat', sx * W2 - 0.25, sx * W2 + 0.25, -6.5, 6.5, 22.6, 29.6, relief))
-    # groupes sculptés devant les piliers (4 : 2 par grande face) : socle + masse sculptée stylisée (bruit + lissage)
+    # groupes sculptés devant les piliers (4 : 2 par grande face) : socle + figures (guerriers, génie ailé)
     for sy in (-1, 1):
         for sx in (-1, 1):
             cx = sx * (7.31 + (W2 - 7.31) / 2); cy = sy * (D2 + 1.3)
             obs.append(boite('socle_groupe', cx - 4.4, cx + 4.4, cy - 1.4, cy + 1.4, 1.2, 4.0, pierre))
-            for k in range(5):
-                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1, location=(cx + random.uniform(-1.6, 1.6), cy + random.uniform(-0.4, 0.4), 7.0 + k * 2.0 + random.uniform(-0.5, 0.5)))
-                b = bpy.context.object; b.name = 'groupe'
-                b.scale = (random.uniform(1.6, 2.6) * (1 - k * 0.1), random.uniform(0.9, 1.3), random.uniform(2.0, 2.8))
-                tex = bpy.data.textures.new('sculpt', 'CLOUDS'); tex.noise_scale = 0.45
-                d = b.modifiers.new('d', 'DISPLACE'); d.texture = tex; d.strength = 0.7; d.texture_coords = 'GLOBAL'
-                lisse(b); b.data.materials.append(relief); obs.append(b)
-            # victoire ailée stylisée au sommet du groupe
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=(cx, cy, 17.2)); v = bpy.context.object
-            v.scale = (2.4, 0.5, 1.4); lisse(v); v.data.materials.append(relief); obs.append(v)
+            obs.append(boite('socle_corniche', cx - 4.6, cx + 4.6, cy - 1.6, cy + 1.6, 3.7, 4.05, pierre))
+            obs += groupe(cx, cy, sy, M['sculpture'])
     # voûte à caissons (intérieur de la grande arche) : coque légèrement en retrait, matériau sculpté
     # (demi-cylindre SANS fonds : un cylindre plein bouchait l'arche d'un disque)
     n = 64; verts, faces, uvs = [], [], []
@@ -272,6 +273,112 @@ def arc(M):
     vo.data.materials.append(M['caissons']); obs.append(vo)
     for o in obs: o['arc'] = 1
     return obs
+
+def forme(nom, centre, echelle, mat, rot=(0, 0, 0), sub=3, bosse=0.1):
+    """Ellipsoïde lissé, légèrement bosselé (pierre sculptée)."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=1, location=centre, rotation=rot)
+    o = bpy.context.object; o.name = nom; o.scale = echelle
+    if bosse:
+        tex = bpy.data.textures.get('ciseau') or bpy.data.textures.new('ciseau', 'CLOUDS'); tex.noise_scale = 0.22
+        d = o.modifiers.new('d', 'DISPLACE'); d.texture = tex; d.strength = bosse; d.texture_coords = 'GLOBAL'; d.mid_level = 0.5
+    lisse(o); o.data.materials.append(mat); return o
+
+def membre(nom, p0, p1, r, mat):
+    """Bras, jambe, épée : ellipsoïde allongé de p0 à p1."""
+    p0, p1 = Vector(p0), Vector(p1); d = p1 - p0
+    o = forme(nom, (p0 + p1) / 2, (r, r, d.length / 2), mat, sub=2, bosse=0.03)
+    o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); return o
+
+def groupe(cx, cy, sy, mat):
+    """Groupe sculpté stylisé (lisible de loin) : 4 guerriers en bas, génie ailé au bras tendu en haut, drapé en fond."""
+    Y = lambda dy: cy + sy * dy
+    o = []
+    o.append(forme('g_fond', (cx, Y(-0.5), 8.6), (3.3, 0.55, 3.0), mat, bosse=0.25))        # rochers / drapés qui lient le groupe au mur
+    for (dx, dy, h, lx, rz) in ((-2.6, 0.1, 4.3, 0.72, 0.10), (-0.6, 0.35, 4.6, 0.85, -0.05), (1.6, 0.15, 4.2, 0.70, -0.18)):
+        o.append(forme('g_corps', (cx + dx, Y(dy), 4.0 + h / 2), (lx, 0.6, h / 2), mat, rot=(0, rz, 0), bosse=0.12))
+        tx = cx + dx - math.sin(rz) * h / 2
+        o.append(forme('g_tete', (tx, Y(dy + 0.05), 4.0 + h + 0.35), (0.40, 0.40, 0.46), mat, sub=3, bosse=0.03))
+        o.append(forme('g_epaules', (tx, Y(dy), 4.0 + h - 0.35), (lx * 1.25, 0.5, 0.42), mat, sub=2, bosse=0.04))
+    # bras levés (le guerrier de gauche brandit une épée, celui du centre tient un bouclier)
+    o.append(membre('g_bras', (cx - 2.9, Y(0.3), 7.9), (cx - 3.6, Y(0.4), 10.3), 0.2, mat))
+    o.append(membre('g_epee', (cx - 3.6, Y(0.4), 10.2), (cx - 3.9, Y(0.4), 12.4), 0.07, mat))
+    o.append(forme('g_bouclier', (cx - 0.9, Y(0.95), 6.4), (0.85, 0.12, 0.85), mat, rot=(math.radians(80), 0, 0), bosse=0.02))
+    o.append(forme('g_accroupi', (cx + 3.1, Y(0.4), 5.0), (0.95, 0.6, 1.0), mat, bosse=0.12))
+    o.append(forme('g_tete', (cx + 3.4, Y(0.5), 6.35), (0.38, 0.38, 0.44), mat, bosse=0.03))
+    # génie ailé : penché en avant, bras tendu vers la gauche, ailes déployées
+    o.append(forme('g_genie', (cx - 0.2, Y(-0.1), 12.9), (0.75, 0.5, 1.9), mat, rot=(0, math.radians(-16), 0), bosse=0.10))
+    o.append(forme('g_cape', (cx + 0.9, Y(-0.4), 11.6), (1.5, 0.35, 1.6), mat, rot=(0, math.radians(20), 0), bosse=0.18))
+    o.append(forme('g_tete', (cx - 0.85, Y(0.0), 15.15), (0.44, 0.42, 0.5), mat, bosse=0.03))
+    o.append(membre('g_bras', (cx - 0.9, Y(0.1), 14.2), (cx - 3.5, Y(0.25), 15.9), 0.2, mat))
+    o.append(membre('g_bras', (cx + 0.1, Y(0.1), 14.0), (cx + 1.4, Y(0.2), 12.6), 0.19, mat))
+    for (dx, dz, ry, lx) in ((-1.8, 14.9, -32, 2.2), (1.7, 15.2, 28, 2.4)):
+        o.append(forme('g_aile', (cx + dx, Y(-0.55), dz), (lx, 0.16, 0.85), mat, rot=(0, math.radians(ry), 0), bosse=0.06))
+        o.append(forme('g_aile2', (cx + dx * 1.15, Y(-0.5), dz - 0.6), (lx * 0.8, 0.14, 0.5), mat, rot=(0, math.radians(ry * 1.3), 0), bosse=0.05))
+    return o
+
+def anneau(nom, r0, r1, z0, ax, plan, e0, e1, mat, n=72):
+    """Demi-anneau mouluré autour d'une arche : rayons r0..r1, centre à la hauteur z0 ; plan 'y' (face avant/arrière, à y=e0..e1)
+    ou 'x' (face de côté, à x=e0..e1) ; ax = position du centre le long de la face."""
+    verts, faces = [], []
+    for i in range(n + 1):
+        t = math.pi * i / n
+        for r in (r0, r1):
+            u, z = ax + r * math.cos(t), z0 + r * math.sin(t)
+            for e in (e0, e1): verts.append((u, e, z) if plan == 'y' else (e, u, z))
+    for i in range(n):
+        a, b = 4 * i, 4 * (i + 1)
+        faces += [(a + 1, b + 1, b + 3, a + 3), (a + 2, a + 3, b + 3, b + 2), (a, a + 2, b + 2, b)]   # face, extrados, intrados
+    me = bpy.data.meshes.new(nom); me.from_pydata(verts, [], faces); me.validate()
+    o = bpy.data.objects.new(nom, me); bpy.context.collection.objects.link(o); o.data.materials.append(mat); return o
+
+def details(M):
+    """Modénature : modillons, denticules, moulures de l'attique, boucliers, archivoltes, clés, Victoires des écoinçons
+    (faces visibles depuis la caméra : avant +y et côté -x)."""
+    pierre, sculpt = M['pierre'], M['sculpture']
+    o = []
+    me_mod = modele(boite('modillon_m', -0.16, 0.16, 0, 0.45, 34.75, 35.2, pierre))
+    me_mod_x = modele(boite('modillon_mx', -0.45, 0, -0.16, 0.16, 34.75, 35.2, pierre))
+    me_den = modele(boite('denticule_m', -0.1, 0.1, 0, 0.5, 48.35, 48.7, pierre))
+    me_den_x = modele(boite('denticule_mx', -0.5, 0, -0.1, 0.1, 48.35, 48.7, pierre))
+    x = -W2 - 0.8
+    while x <= W2 + 0.8: o.append(clone('modillon', me_mod, (x, D2 + 0.6, 0))); x += 0.85
+    y = -D2 - 0.8
+    while y <= D2 + 0.8: o.append(clone('modillon', me_mod_x, (-W2 - 0.6, y, 0))); y += 0.85
+    x = -W2
+    while x <= W2: o.append(clone('denticule', me_den, (x, D2 - 0.2, 0))); x += 0.45
+    y = -D2
+    while y <= D2: o.append(clone('denticule', me_den_x, (-W2 + 0.2, y, 0))); y += 0.45
+    # attique : deux moulures qui encadrent la bande des boucliers + bandeau d'inscription
+    for (z0, z1, e) in ((39.6, 39.95, 0.18), (45.5, 45.85, 0.18), (38.0, 38.35, 0.12)):
+        o.append(boite('moulure_attique', -W2 + 0.2 - e, W2 - 0.2 + e, -D2 + 0.2 - e, D2 - 0.2 + e, z0, z1, pierre))
+    # boucliers : disque bombé + bourrelet + umbo, 10 sur la face avant, 5 sur le côté
+    def bouclier(c, rot):
+        o.append(forme('bouclier', c, (1.0, 1.0, 0.16), pierre, rot=rot, sub=3, bosse=0))
+        bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.11, location=c, rotation=rot); t = bpy.context.object
+        t.data.materials.append(pierre); lisse(t); o.append(t)
+        o.append(forme('umbo', c, (0.32, 0.32, 0.26), pierre, rot=rot, sub=2, bosse=0))
+    for k in range(10):
+        bouclier((-W2 + 2.2 + k * (2 * W2 - 4.4) / 9, D2 - 0.2, 42.7), (math.pi / 2, 0, 0))
+    for k in range(5):
+        bouclier((-W2 + 0.2, -D2 + 2.2 + k * (2 * D2 - 4.4) / 4, 42.7), (0, math.pi / 2, 0))
+    # archivoltes moulurées (deux ressauts) + clés de voûte
+    o.append(anneau('archivolte', 7.31, 8.05, 21.88, 0, 'y', D2, D2 + 0.22, pierre))
+    o.append(anneau('archivolte2', 8.05, 8.35, 21.88, 0, 'y', D2, D2 + 0.10, pierre))
+    o.append(boite('cle', -0.75, 0.75, D2, D2 + 0.45, 28.7, 30.6, sculpt))
+    o.append(anneau('archivolte_lat', 4.22, 4.75, 14.46, 0, 'x', -W2 - 0.18, -W2, pierre))
+    o.append(boite('cle_lat', -W2 - 0.35, -W2, -0.5, 0.5, 18.2, 19.4, sculpt))
+    # Victoires ailées couchées sur l'extrados de la grande arche (écoinçons), face avant
+    for s_ in (-1, 1):
+        th = math.radians(36)
+        c = (s_ * 9.05 * math.cos(th), D2 + 0.25, 21.88 + 9.05 * math.sin(th))
+        o.append(forme('victoire', c, (2.5, 0.28, 0.55), sculpt, rot=(0, s_ * math.radians(54), 0), bosse=0.06))
+        o.append(forme('victoire_tete', (c[0] - s_ * 1.55, D2 + 0.32, c[2] + 2.05), (0.36, 0.25, 0.4), sculpt, bosse=0))
+        o.append(forme('victoire_aile', (c[0] + s_ * 0.3, D2 + 0.2, c[2] + 1.5), (1.7, 0.14, 0.6), sculpt, rot=(0, s_ * math.radians(-18), 0), bosse=0.05))
+        o.append(membre('victoire_trompe', (c[0] - s_ * 1.7, D2 + 0.42, c[2] + 2.0), (c[0] - s_ * 3.6, D2 + 0.42, c[2] + 2.5), 0.09, sculpt))
+    # pilastres d'angle (léger ressaut vertical aux angles des piliers) : lit la verticale de l'Arc
+    for (x0, x1, y0, y1) in ((-W2 - 0.12, -W2 + 1.6, D2 - 1.6, D2 + 0.12),):
+        o.append(boite('angle', x0, x1, y0, y1, 1.2, 30.6, pierre))
+    return o
 
 def mat_caissons(nom):
     """Caissons à rosaces : grille en relief (briques) sur la voûte."""
@@ -378,31 +485,45 @@ def ciel(nuit):
         e = els.new(0.08); e.color = (0.20, 0.10, 0.30, 1)
         e = els.new(0.25); e.color = (0.035, 0.04, 0.14, 1)
         bg.inputs['Strength'].default_value = 0.9
-    else:      # jour d'hiver lumineux
-        els[0].position = 0.0; els[0].color = (0.92, 0.90, 0.88, 1)
-        els[1].position = 0.6; els[1].color = (0.10, 0.28, 0.72, 1)
-        e = els.new(0.15); e.color = (0.55, 0.70, 0.95, 1)
-        bg.inputs['Strength'].default_value = 0.75
+    else:      # heure dorée : horizon pêche-orangé, rose poudré, zénith bleu profond
+        els[0].position = 0.0; els[0].color = (1.0, 0.52, 0.26, 1)
+        els[1].position = 0.62; els[1].color = (0.06, 0.13, 0.42, 1)
+        e = els.new(0.07); e.color = (0.95, 0.55, 0.42, 1)
+        e = els.new(0.20); e.color = (0.52, 0.42, 0.62, 1)
+        e = els.new(0.36); e.color = (0.20, 0.30, 0.62, 1)
+        bg.inputs['Strength'].default_value = 0.62
     L.new(sep.outputs['Z'], cr.inputs['Fac']); L.new(cr.outputs['Color'], bg.inputs['Color']); L.new(bg.outputs['Background'], out.inputs['Surface'])
+
+def spot(loc, vise, energie, couleur, angle, flou=0.6, taille=1.5):
+    bpy.ops.object.light_add(type='SPOT', location=loc)
+    o = bpy.context.object; o.data.energy = energie; o.data.color = couleur; o.data.spot_size = math.radians(angle); o.data.spot_blend = flou
+    o.data.shadow_soft_size = taille
+    d = Vector(vise) - o.location; o.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); return o
 
 def lumieres(nuit):
     if nuit:
-        # projecteurs dorés au pied de l'Arc (éclairage public du monument) + contre-jour froid
-        # projecteurs rasants depuis les côtés (relief des sculptures), aucun de face (façade « brûlée »)
-        for (x, y, z, rx, rz, p) in ((-30, 40, 0.5, 70, 0, 1.1e5), (30, 40, 0.5, 70, 0, 0.9e5), (-48, 10, 0.5, 70, -90, 0.9e5), (48, 10, 0.5, 70, 90, 0.7e5),
-                                      (-14, -46, 0.5, 70, 180, 0.8e5)):
-            bpy.ops.object.light_add(type='SPOT', location=(x, y, z))
-            s = bpy.context.object; s.data.energy = p; s.data.color = (1.0, 0.66, 0.32); s.data.spot_size = math.radians(48); s.data.spot_blend = 0.6
-            s.data.shadow_soft_size = 1.5
-            d = Vector((0, 0, 24)) - s.location; s.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        # éclairage public du monument : projecteurs dorés lointains (ensemble) + projecteurs rasants au pied des façades
+        # (dégradé du bas vers le haut, ombres portées vers le haut sous les corniches et les sculptures) + voûte lumineuse
+        or_ = (1.0, 0.64, 0.30)
+        for (x, y, p) in ((-30, 40, 0.75e5), (30, 40, 0.6e5), (-48, 10, 0.6e5), (-14, -46, 0.6e5)):
+            spot((x, y, 0.5), (0, 0, 24), p, or_, 48)
+        chaud = (1.0, 0.60, 0.27)
+        for x in (-21.2, -8.4, 8.4, 21.2):                   # rasants le long des piliers, à côté des groupes sculptés
+            spot((x, D2 + 1.0, 0.3), (x, D2, 36), 2.4e4, chaud, 30, 0.5, 0.3)
+        for cx in (-14.86, 14.86):                           # chaque groupe sculpté éclairé d'en bas, de loin (socle non brûlé)
+            spot((cx, D2 + 8.0, 0.3), (cx, D2 + 1.3, 11.0), 2.2e4, chaud, 36, 0.6, 0.6)
+        for y in (-7.5, 7.5):                                # rasants, façade de côté
+            spot((-W2 - 1.0, y, 0.3), (-W2, y, 36), 1.8e4, chaud, 30, 0.5, 0.3)
+        bpy.ops.object.light_add(type='POINT', location=(0, 1.5, 23.5)); v = bpy.context.object   # sous la voûte
+        v.data.energy = 6.0e3; v.data.color = (1.0, 0.60, 0.28); v.data.shadow_soft_size = 2.0
         bpy.ops.object.light_add(type='SUN', location=(0, 0, 100)); lune = bpy.context.object
-        lune.data.energy = 0.08; lune.data.color = (0.55, 0.65, 1.0); lune.rotation_euler = (math.radians(55), 0, math.radians(200))
+        lune.data.energy = 0.1; lune.data.color = (0.55, 0.65, 1.0); lune.rotation_euler = (math.radians(55), 0, math.radians(200))
     else:
+        # fin d'après-midi d'hiver (« heure dorée ») : soleil très bas, orangé, venant de la droite de la caméra
+        # -> façade de l'avenue dorée, ombres longues des sculptures et des arbres, côté gauche dans l'ombre bleutée
         bpy.ops.object.light_add(type='SUN', location=(0, 0, 100)); sun = bpy.context.object
-        # soleil d'hiver bas et doré, de trois quarts : ombres longues, relief des sculptures
-        sun.data.energy = 4.2; sun.data.color = (1.0, 0.86, 0.68); sun.data.angle = math.radians(1.2)
-        # (direction de la lumière = -Z local tourné : X 66° puis Z 154° -> vient de +y/+x : façade de l'avenue éclairée de biais)
-        sun.rotation_euler = (math.radians(66), 0, math.radians(154))
+        sun.data.energy = 3.8; sun.data.color = (1.0, 0.52, 0.24); sun.data.angle = math.radians(1.5)
+        sun.rotation_euler = (math.radians(78), 0, math.radians(136))   # vient de la droite (+x, +y) : relief rasant sur la façade
 
 # cadrage réglé avec scripts de sonde : Arc en x 46-555 / y 198-813 (1080×1920), arche en x 184-333 (colonne libre
 # à gauche des panneaux), sommet sous l'en-tête de TikTok, Champs-Élysées qui partent vers la droite
@@ -417,13 +538,14 @@ def camera():
 
 def materiaux(nuit):
     return {
-        'pierre': mat_pierre('pierre'), 'relief': mat_pierre('relief', relief=0.55), 'caissons': mat_caissons('caissons'),
+        'pierre': mat_pierre('pierre', joints=True), 'relief': mat_pierre('relief', relief=0.55), 'caissons': mat_caissons('caissons'),
+        'sculpture': mat_pierre('sculpture', base=(0.84, 0.75, 0.62)),
         'sol': mat_sol('asphalte', nuit), 'pave': mat_pave('pave'), 'trottoir': mat_simple('trottoir', (0.36, 0.35, 0.34), 0.7),
         'blanc': mat_simple('marquage', (0.8, 0.8, 0.8), 0.5), 'facade': mat_facade('facade', nuit), 'toit': mat_simple('zinc', (0.17, 0.19, 0.23), 0.35, 0.6),
         'tronc': mat_simple('tronc', (0.10, 0.08, 0.07), 0.9), 'couronne': mat_couronne('couronne'), 'fonte': mat_simple('fonte', (0.03, 0.05, 0.04), 0.4, 0.5),
-        'lanterne': mat_simple('lanterne', (1, 0.9, 0.7), 0.2, 0, (1.0, 0.72, 0.4), 40 if nuit else 0.0),
-        'led_rouge': mat_simple('led_rouge', (0.6, 0.02, 0.03), 0.3, 0, (1.0, 0.05, 0.08), 70 if nuit else 1.5),
-        'led_blanche': mat_simple('led_blanche', (0.9, 0.9, 0.9), 0.3, 0, (1.0, 0.85, 0.7), 60 if nuit else 1.0),
+        'lanterne': mat_simple('lanterne', (1, 0.9, 0.7), 0.2, 0, (1.0, 0.72, 0.4), 40 if nuit else 12.0),
+        'led_rouge': mat_simple('led_rouge', (0.6, 0.02, 0.03), 0.3, 0, (1.0, 0.05, 0.08), 70 if nuit else 14),
+        'led_blanche': mat_simple('led_blanche', (0.9, 0.9, 0.9), 0.3, 0, (1.0, 0.85, 0.7), 60 if nuit else 12),
     }
 
 def construire(nuit):
