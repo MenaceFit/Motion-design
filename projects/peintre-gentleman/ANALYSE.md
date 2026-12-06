@@ -122,7 +122,7 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
   vérifiée le 06/12 : Leto, Tiakola, Ninho, Gims, Hamza, SDM, Jul, La Mano 1.9…). Autre choix vérifié, plus pop :
   « Playlist Du Moment 2026 ♫ Top France Musique 2026 » (Redlist, 120 titres) :
   `https://www.youtube.com/playlist?list=PLw-VjHDlEOgs6-KNB6I3xb6M2WfeH35mm`.
-- **Musique jazz retirée** (`public/assets/jazz.mp3` et son code).
+- **Musique jazz retirée** (`public/assets/jazz.mp3`, son générateur `jazz.py` et son code).
 - **Testé ici** : YouTube est bloqué dans le conteneur de test, donc la radio a été vérifiée avec un faux lecteur qui
   imite l'API YouTube (mélange, saut d'un titre refusé, baisse de volume pendant la voix, titre affiché, changement de
   `radio.txt` à chaud) et dans le cas réel « YouTube injoignable ». **La lecture d'une vraie vidéo YouTube dans la source
