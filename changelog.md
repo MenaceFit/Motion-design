@@ -250,3 +250,12 @@ compte avec les meilleurs clips.
    → doublon seulement si couleurs ≥ 0,85 ET corrélation de structure 32×18 ≥ 0,75.
 4. OpenCV 5.1 n'embarque plus les cascades de visages ; modèles YuNet sur GitHub (bloqué) → pas de
    détection de visage, heuristiques pelouse/peau à la place.
+
+## 2026-12-06 (3) — Première production réelle : 2 vidéos chrétien + 2 musulman (packs Dembélé + Yamal)
+- Packs reçus en 640×360 (≈1 min chacun) : 57 plans exploitables → 4 sélections sans clip partagé.
+- `pick_clips.py --videos N` : N vidéos distinctes par compte (slots en rotation dans le classement).
+- Constat à la relecture des planches : les plans larges de jeu (très nets) passaient en accroche →
+  pondération revue (gros plan 40 %, netteté 25 %) + ×0,6 au-delà de 40 % de pelouse : 7 → 4 plans
+  larges, 4 accroches en gros plan.
+- 4 rendus 15–16 s, QC OK, musique triste originale (aucun mp3 fourni). Limite : source 360p
+  agrandie → image douce ; demander des packs en 1080p.

@@ -132,7 +132,8 @@ def score_shots(packs, clip_len):
                 if m["luma"] < 35 or m["luma"] > 215: expo = 0.35
                 elif m["contrast"] < 22: expo = 0.7
                 if mot < 0.25: expo *= 0.5                                          # image figée / carton
-                per.append((0.35 * sharp + 0.30 * close + 0.15 * skin + 0.20 * motion) * expo)
+                wide = 0.6 if m["green"] > 0.40 else 1.0                              # plan large de jeu
+                per.append((0.25 * sharp + 0.40 * close + 0.15 * skin + 0.20 * motion) * expo * wide)
             w = max(1, int(round(clip_len * FPS_A)))
             if len(per) <= w:
                 best_j, win = 0, per
@@ -215,6 +216,7 @@ def main():
     p.add_argument("--clip", type=float, default=2.5, help="durée d'un clip (s)")
     p.add_argument("--min-shot", type=float, default=1.2, help="plans plus courts ignorés (s)")
     p.add_argument("--dedupe", type=float, default=0.85, help="seuil de similarité couleur (0–1) pour doublon")
+    p.add_argument("--videos", type=int, default=1, help="nombre de vidéos distinctes par compte")
     p.add_argument("--same", action="store_true", help="mêmes clips pour tous les comptes")
     p.add_argument("--out", default="renders/faith/picks")
     p.add_argument("--dry-run", action="store_true", help="classement + planche, sans montage")
@@ -229,7 +231,10 @@ def main():
     files = [f for f in files if f.is_file()]
     if not files:
         sys.exit("Aucune vidéo.")
-    accounts = [x.strip() for x in a.accounts.split(",") if x.strip()]
+    base = [x.strip() for x in a.accounts.split(",") if x.strip()]
+    # un « slot » par vidéo : chretien_v1, musulman_v1, chretien_v2… (classement réparti à tour de rôle)
+    accounts = [f"{acc}_v{k}" if a.videos > 1 else acc for k in range(1, a.videos + 1) for acc in base]
+    acc_of = {s_: (s_.rsplit("_v", 1)[0] if a.videos > 1 else s_) for s_ in accounts}
     out = rel(a.out); out.mkdir(parents=True, exist_ok=True)
 
     packs = []
@@ -288,7 +293,7 @@ def main():
         extra = shlex.split(a.faith)
         code = 0
         for acc, mp4 in results:
-            r = subprocess.run([sys.executable, str(ROOT / "tools" / "faith_edit.py"), str(mp4), "--account", acc,
+            r = subprocess.run([sys.executable, str(ROOT / "tools" / "faith_edit.py"), str(mp4), "--account", acc_of[acc],
                                 "--whole", *extra])
             code = code or r.returncode
         sys.exit(code)
