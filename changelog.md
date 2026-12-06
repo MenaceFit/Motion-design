@@ -524,3 +524,19 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   cache par couleur (arc-en-ciel par paliers de 12°) : 35 i/s.
 - Terrasse en marbre lustré (reflets), bokeh au premier plan, vignettage sous les panneaux.
 
+
+## 2026-12-06 (27) — Peintre Gentleman : compteur de likes + radio des hits du moment (référence ref16)
+- Référence ref16 (live du même genre, 4,4 s) : compteur de likes en bas à droite (total, objectif, jauge, « plus que
+  N », main qui tape) et musique tendance très compressée (-9 LUFS, 129 BPM estimés, morceau non identifié). Repris :
+  les principes, dans notre langage visuel ; fête visible à chaque palier (feu d'artifice, confettis, carte dorée).
+- Bug trouvé en lisant les types de la bibliothèque : tiktok-live-connector 2.5 (protocole v3) nomme les champs du like
+  `count` et `total` ; le serveur lisait `likeCount` -> toujours 1 like par paquet. Leçon : vérifier les noms de champs
+  dans les `.d.ts` de la version installée, pas dans la doc ou les exemples.
+- Radio : lecteur YouTube officiel (API IFrame) sur un poste de télé du décor, playlist par défaut vérifiée via le
+  fournisseur youtube-com (100 clips rap FR), mélange, boucle, volume baissé pendant la voix, saut des titres refusés à
+  l'intégration, `radio.txt` relu à chaud, choix dans le .bat. Jazz retiré.
+- Contraintes respectées : aucun fichier audio téléchargé ni versionné (lecture en streaming par le lecteur officiel,
+  visible ≥ 200 px comme l'exigent les règles d'intégration) ; risque signalé (musique protégée sur TikTok LIVE).
+- Tests : YouTube bloqué dans le conteneur -> faux lecteur YouTube injecté par Playwright (même interface que l'API) +
+  test du cas réel « YouTube injoignable ». Lecture réelle dans LIVE Studio non testée. Leçon perf : mesurer en
+  alternant 5 fois avec/sans (le bruit entre deux mesures est de ±5 i/s en démo) : coût réel ≈ 2–3 i/s en headless.

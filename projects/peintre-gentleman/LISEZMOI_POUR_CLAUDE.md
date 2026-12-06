@@ -17,13 +17,25 @@ Un live TikTok qui tourne tout seul. Un gentleman cartoon peint, dans un atelier
 - **Couleurs par le chat** : un commentaire contenant `rouge`, `bleu`, `vert`, `rose`, `or`, `violet`, `arc-en-ciel`,
   `tricolore` (ou `france`, `bleu blanc rouge`) colore la tour ou l'Arc 15 s (« Léa a illuminé l'Arc en violet ! ») ;
   `neige` lance une tempête de neige. Au plus un effet toutes les 8 s.
+- **Compteur de likes** en bas à droite : total des likes du live (donné par TikTok), objectif suivant, jauge,
+  « plus que N », main qui tapote. À chaque palier (250 / 500 / 1 000 / 5 000 selon le total) : feu d'artifice,
+  confettis et « Regardez le ciel de Paris ! » (au plus une fête toutes les 30 s).
+- **Radio** à la place de la musique de fond : une playlist YouTube de hits du moment (rap FR : Gims, Hamza, Ninho,
+  Tiakola…) en ordre aléatoire et en boucle, sur un petit poste de télé en bas de l'écran (le lecteur officiel de
+  YouTube, visible, comme l'exigent ses règles d'intégration). Le volume baisse quand le gentleman parle ; un titre
+  refusé hors de YouTube est passé tout seul ; le titre en cours défile sous l'écran et s'affiche dans la fenêtre du
+  serveur (`[RADIO] ♪ …`). Playlist, volume ou « non » dans `radio.txt` (pris en compte en quelques secondes, sans
+  relancer). Le .bat demande « radio / pas de musique » et retient le choix.
+  ⚠ Musique protégée sur TikTok LIVE : le son peut être coupé ou le live restreint. YouTube peut aussi glisser une
+  publicité entre deux titres. Si ça arrive, relancer avec « pas de musique ».
 
 ## Fichiers
 | Fichier | Rôle |
 |---|---|
 | `server.js` | Lit le live (bibliothèque `tiktok-live-connector`), gère la file et envoie tout à la page par WebSocket (port 8765). |
 | `public/index.html` | La page affichée dans le live : canvas 1080×1920, dessin, animations, sons. |
-| `public/assets/` | Images du gentleman, du fond de Paris et de la musique jazz. |
+| `public/assets/` | Images du gentleman et du fond de Paris. |
+| `radio.txt` | Créé au 1er lancement : lien de la playlist (ou d'une vidéo) YouTube de la radio, `volume=35`, ou `non`. Variables `RADIO` / `RADIO_VOLUME`. |
 | `public/assets/arc/` | Décor Champs-Élysées : rendus 3D nuit/jour (`arc_nuit.jpg`, `arc_jour.jpg`), masques de l'Arc (`arc_masque.png`, `arc_avant.png`) et positions projetées (`arc_geo.json` : drapeau, voûte, anneaux de circulation, guirlandes). |
 | `blender/` | Pour refaire ce décor : `arc_de_triomphe.py` (modèle et rendus Blender, `pip install bpy==5.2.3`, ~12 min sur CPU) puis `retouche.py` (halo, étalonnage, JPEG, masques). |
 | `Installer et lancer le live.bat` | Installe ce qu'il faut, demande le pseudo, le décor (Paris / Champs-Élysées) et le mode (live / démo), lance le serveur et le relance s'il s'arrête. |
@@ -65,4 +77,6 @@ chrome --headless=new --mute-audio --window-size=1080,1920 "http://localhost:876
 ## Conseils tirés de l'expérience
 - **Meilleures heures :** de 17h à 22h, beaucoup plus d'abonnés que le matin.
 - **Restriction :** si TikTok restreint le live (chute brutale des spectateurs), arrêter le live et en relancer un nouveau.
+- **Musique :** la radio joue de la musique protégée (choix de l'utilisateur). TikTok peut couper le son ou restreindre
+  le live ; dans ce cas, choisir « pas de musique » au lancement (ou écrire `non` dans `radio.txt`).
 - **Les images et la voix sont celles du projet d'origine.** Idéalement, crée ton propre personnage et ta propre voix pour avoir une identité à toi.

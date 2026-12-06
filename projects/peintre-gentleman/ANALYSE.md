@@ -13,7 +13,8 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
   portrait », grand portrait tiré au sort toutes les 10 min, décor jour/nuit toutes les 10 min (la file est vidée à
   chaque changement), croquis d'un spectateur récent quand la file est vide, mots-clés (rouge, bleu, neige…) qui
   changent la couleur de la tour Eiffel, feu d'artifice avec les likes.
-- Voix : 15 phrases ElevenLabs déjà présentes (`public/voix/`), musique jazz coupée par défaut (`?musique=1`).
+- Voix : 15 phrases ElevenLabs déjà présentes (`public/voix/`). La musique jazz d'origine (coupée par défaut) a été
+  retirée le 06/12 : la radio YouTube la remplace.
 - Clips promo automatiques : 1 par heure (7 max/jour) enregistrés par la page puis montés par `promo.py`
   (il faut Python + pillow + numpy, ffmpeg, `ELEVENLABS_API_KEY`, la police Poppins-Bold) ; désactivés par le .bat
   (`PROMO_MAX=0`) s'il manque l'un d'eux.
@@ -103,6 +104,29 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
 - **Profondeur** : lumières floues hors mise au point (bokeh) dans les coins du bas, devant le gentleman ; vignettage
   sous les panneaux (qui restent nets).
 - **Gentleman** : pan du manteau ombré avec un pli ; à l'heure dorée, liseré orangé du soleil sur le côté droit.
+
+## Modifications du 06/12 — compteur de likes et radio des hits (référence ref16)
+- **Bug corrigé** : la bibliothèque TikTok (v2.5, protocole v3) envoie les likes dans `count` / `total` ; le serveur
+  lisait `likeCount` (ancien nom) et comptait donc 1 like par paquet, quel que soit le nombre de tapes.
+- **Compteur de likes** (carte 290 × 200 en x 772, y 1572) : total officiel du live (le serveur garde le maximum reçu,
+  remis à zéro à chaque nouveau live, renvoyé à la page à chaque connexion), chiffre qui « roule » et rebondit, objectif
+  suivant, jauge avec reflet, « plus que N », main qui tapote ; cœurs qui montent de la carte. Palier atteint : feu
+  d'artifice, confettis, carte dorée, bandeau « 🎉 28 000 likes ! Merci ❤️ », phrase « Regardez le ciel de Paris ! ».
+- **Radio** : lecteur YouTube officiel (API IFrame) posé sur l'écran d'un petit poste de télé bordeaux et or
+  (x 384–762, y 1562–1814, écran 356 × 200), playlist mélangée en boucle, volume ×0,4 pendant la voix du gentleman,
+  titres refusés à l'intégration (erreurs 101/150) passés tout seuls, arrêt et nouvel essai 1 min plus tard si YouTube
+  est injoignable (le poste disparaît alors). Si le navigateur bloque le son automatique, la radio joue en muet et un
+  clic sur la page rend le son. Coupée dans les enregistrements muets (`?muet`, `?rec`) et avec `?radio=0` (aperçu).
+  Les clips promo ne contiennent pas la musique (elle ne passe pas par le son de la page) ; le poste y montre un égaliseur.
+- **Playlist par défaut** : « Playlist du Moment 2026 - Rap Français 2026 - Hits Playlist » (chaîne Hitsify, 100 clips,
+  vérifiée le 06/12 : Leto, Tiakola, Ninho, Gims, Hamza, SDM, Jul, La Mano 1.9…). Autre choix vérifié, plus pop :
+  « Playlist Du Moment 2026 ♫ Top France Musique 2026 » (Redlist, 120 titres) :
+  `https://www.youtube.com/playlist?list=PLw-VjHDlEOgs6-KNB6I3xb6M2WfeH35mm`.
+- **Musique jazz retirée** (`public/assets/jazz.mp3` et son code).
+- **Testé ici** : YouTube est bloqué dans le conteneur de test, donc la radio a été vérifiée avec un faux lecteur qui
+  imite l'API YouTube (mélange, saut d'un titre refusé, baisse de volume pendant la voix, titre affiché, changement de
+  `radio.txt` à chaud) et dans le cas réel « YouTube injoignable ». **La lecture d'une vraie vidéo YouTube dans la source
+  « Lien » de LIVE Studio n'a pas pu être testée.** Fluidité (navigateur sans carte graphique) : environ -2 à -3 i/s.
 
 ## Pistes proposées, non faites (choix de l'utilisateur)
 - Retirer le dépôt d'images `/asset` ouvert à chatgpt.com.

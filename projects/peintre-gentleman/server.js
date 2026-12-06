@@ -179,14 +179,59 @@ function perf(ws, o) {
   else if (fps >= 24 && !ws.perfOk) { ws.perfOk = true; console.log(`🖥  Fluidité de l'écran : ${fps} images/s ✔`); }
 }
 
+// ---------- likes du live (compteur en bas à droite) : total officiel envoyé par TikTok, sinon cumul des paquets reçus
+let likes = DEMO ? (process.env.DEMO_LIKES !== undefined ? +process.env.DEMO_LIKES || 0 : 940) : 0;
+function likeRecu(n, total) {
+  n = Math.max(1, Math.min(Math.round(+n) || 1, 5000)); const t = Math.round(+total) || 0;
+  likes = t > 0 ? Math.max(likes, t) : likes + n;      // le total de TikTok fait foi (les paquets peuvent arriver dans le désordre)
+  send({ type: 'like', n, total: likes });
+}
+
+// ---------- radio : playlist YouTube jouée par la page à la place de la musique de fond (lecteur officiel, écran visible)
+// radio.txt : un lien de playlist (ou de vidéo) YouTube, « volume=35 », ou « non » pour couper. Variables RADIO / RADIO_VOLUME.
+const RADIO_TXT = path.join(__dirname, 'radio.txt');
+const RADIO_DEF = 'PLBTanuC8SLeaeBErzdMyo07nFnr065nB1';   // « Playlist du Moment 2026 - Rap Français 2026 - Hits Playlist » (100 clips officiels)
+if (!fs.existsSync(RADIO_TXT)) try { fs.writeFileSync(RADIO_TXT, [
+  '# Radio du live : colle ici le lien d\'une playlist YouTube (ou d\'une seule vidéo), puis enregistre.',
+  '# La page change de musique toute seule en quelques secondes, sans relancer le live.',
+  '# Écris « non » sur une ligne pour couper la radio. Volume de 0 à 100.',
+  'https://www.youtube.com/playlist?list=' + RADIO_DEF, 'volume=35', ''].join('\r\n')); } catch {}
+function lireRadio() {
+  let lignes = []; try { lignes = fs.readFileSync(RADIO_TXT, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch {}
+  if (process.env.RADIO) lignes.push(process.env.RADIO);
+  if (process.env.RADIO_VOLUME) lignes.push('volume=' + process.env.RADIO_VOLUME);
+  const r = { actif: true, liste: RADIO_DEF, video: null, volume: 35 };
+  for (const l of lignes) {
+    const v = l.match(/^volume\s*[=:]\s*(\d+)/i); if (v) { r.volume = Math.max(0, Math.min(100, +v[1])); continue; }
+    if (/^(non|off|aucune?|coupee?|0)$/i.test(l)) { r.actif = false; continue; }
+    const pl = l.match(/(?:^|[?&]list=)((?:PL|OL|UU|FL|RD)[A-Za-z0-9_-]{10,})/), vid = l.match(/(?:[?&]v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
+    if (pl) { r.actif = true; r.liste = pl[1]; r.video = null; } else if (vid) { r.actif = true; r.video = vid[1]; r.liste = null; }
+  }
+  return r;
+}
+let radio = lireRadio(), dernierTitre = '', dernierTitreAt = 0;
+const radioTexte = r => r.actif ? `${r.liste ? 'playlist ' + r.liste : 'vidéo ' + r.video} · volume ${r.volume}` : 'coupée';
+console.log(`[RADIO] ${radioTexte(radio)}  (à changer dans radio.txt)`);
+fs.watchFile(RADIO_TXT, { interval: 3000 }, () => { const r = lireRadio(); if (JSON.stringify(r) === JSON.stringify(radio)) return;
+  radio = r; console.log(`[RADIO] radio.txt modifié : ${radioTexte(r)}`); send({ type: 'radio', radio }); });
+const ERR_YT = { 2: 'lien invalide', 5: 'erreur du lecteur', 100: 'vidéo supprimée ou privée', 101: 'intégration refusée par l\'artiste', 150: 'intégration refusée par l\'artiste', 153: 'YouTube refuse le lecteur (référent manquant)' };
+function radioMsg(o) {
+  if (o.etat === 'titre' && o.titre && (o.titre !== dernierTitre || Date.now() - dernierTitreAt > 600000)) { dernierTitre = o.titre; dernierTitreAt = Date.now(); console.log(`[RADIO] ♪ ${String(o.titre).slice(0, 90)}`); }
+  if (o.etat === 'erreur') console.log(`[RADIO] titre passé : ${ERR_YT[o.code] || 'erreur ' + o.code}${o.id ? ' (' + String(o.id).slice(0, 11) + ')' : ''}`);
+  if (o.etat === 'api') console.log('[RADIO] ⚠ YouTube ne répond pas (pas d\'Internet, pare-feu ?) : pas de musique pour l\'instant, nouvel essai dans 1 min.');
+  if (o.etat === 'bloque') console.log('[RADIO] ⚠ le navigateur bloque le son automatique : la radio joue en muet. Dans LIVE Studio, clique une fois sur la source « Lien » (mode Interagir) ou ouvre la page dans Chrome et clique dessus.');
+  if (o.etat === 'panne') console.log('[RADIO] ⚠ trop de titres refusés d\'affilée : vérifie le lien de radio.txt (playlist publique ?). Nouvel essai dans 1 min.');
+}
+
 const BOOT = Date.now();
 wss.on('connection', ws => {
-  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day, next: Math.max(0, themeAt + THEME_MS - Date.now()), scene: SCENE }));   // la page se recharge si le programme a été relancé
+  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day, next: Math.max(0, themeAt + THEME_MS - Date.now()), scene: SCENE, likes, radio }));   // la page se recharge si le programme a été relancé
   ws.send(JSON.stringify(state()));
   ws.on('message', m => {
     let o; try { o = JSON.parse(m); } catch { return; }
     if (o.type === 'ecran') { ecran(ws, o); return; }
     if (o.type === 'perf') { perf(ws, o); return; }
+    if (o.type === 'radio') { radioMsg(o); return; }
     if (o.type === 'ready' && (!painting || (o.jid && o.jid === painting.jid) || ws === paintedBy)) { /* le 1er écran qui finit fait avancer la file */ if (o.finished && painting && !painting.sketch) { done++; saveDone(); } painting = null; lastActivity = Date.now(); send(state()); next(); }
   });
 });
@@ -225,7 +270,7 @@ function aideConnexion(e) {
   return `${nom} : ${msg.slice(0, 160)}`;
 }
 // toutes les 2 min (connecté) : combien de commentaires sont arrivés — 0 alors que le chat parle = problème de lecture
-setInterval(() => { if (lastRoom) console.log(`… ${nChats} commentaire(s) reçu(s) depuis le lancement · ${queue.length} dans la file`); }, 120000);
+setInterval(() => { if (lastRoom) console.log(`… ${nChats} commentaire(s) reçu(s) depuis le lancement · ${queue.length} dans la file · ${likes} likes`); }, 120000);
 // cycle jour / nuit : toutes les 10 min la file repart à zéro et le décor alterne (jour au départ)
 const THEME_MS = (+process.env.THEME_MIN || 10) * 60000;
 // décor au lancement : jour (d'origine) ; THEME_START=nuit pour commencer de nuit
@@ -250,7 +295,8 @@ async function live() {
   conn.on(WebcastEvent.MEMBER, d => { const u = toUser(d.user); remember(u);
     // nouveau spectateur : le gentleman l'accueille par son nom (au plus 1 toutes les 12 s, file courte seulement)
     if (u && u.name !== 'Un abonné' && !painted.has(u.id) && queue.length < 6 && Date.now() - lastArrive > 12000) { lastArrive = Date.now(); send({ type: 'arrive', name: u.name, avatar: u.avatar }); } });
-  conn.on(WebcastEvent.LIKE, d => send({ type: 'like', n: d.likeCount || 1 }));
+  // likes : la v3 du protocole TikTok envoie « count » (ce paquet) et « total » (total du live) ; les anciennes, likeCount / totalLikeCount
+  conn.on(WebcastEvent.LIKE, d => likeRecu(d.count ?? d.likeCount, d.total ?? d.totalLikeCount));
   conn.on(WebcastEvent.FOLLOW, d => { const u = toUser(d.user); remember(u); add(u, 1); });
   conn.on(WebcastEvent.GIFT, d => {
     if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;   // série en cours : on attend la fin
@@ -262,7 +308,8 @@ async function live() {
   conn.on(WebcastEvent.STREAM_END, () => console.log('Live terminé.'));
   async function tryConnect() {
     try { const s = await conn.connect(); console.log(`\n✅ CONNECTÉ au live de @${USER} (room ${s.roomId}).\n   Écris un commentaire dans ton live : il doit apparaître ici sous la forme [CHAT] … dans les secondes qui suivent.\n`);
-      if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); } day = process.env.THEME_START !== 'nuit'; themeAt = Date.now(); send({ type: 'theme', day, next: THEME_MS }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (début du live)`); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
+      if (s.roomId !== lastRoom) { if (lastRoom) { queue.length = 0; painted.clear(); recent.length = 0; send(state()); console.log('Nouveau live : file remise à zéro'); }
+        if (lastRoom || !likes) { const ri = conn.roomInfo?.data || {}; likes = Math.round(+(ri.like_count ?? ri.stats?.like_count ?? 0)) || 0; send({ type: 'like', n: 0, total: likes, reset: true }); } day = process.env.THEME_START !== 'nuit'; themeAt = Date.now(); send({ type: 'theme', day, next: THEME_MS }); console.log(`[DÉCOR] ${day ? 'jour' : 'nuit'} (début du live)`); lastRoom = s.roomId; } send({ type: 'status', live: true }); }
     catch (e) { console.log(`⏳ Pas connecté au live de @${USER} : ${aideConnexion(e)} — nouvel essai dans 20 s`); setTimeout(tryConnect, 20000); }
   }
   tryConnect();
@@ -273,6 +320,7 @@ const NAMES = ['Inès_rose', 'karim.officiel', 'Lou 🌸', 'theo_mtl', 'Yasmine'
 const DEMO_TXT = ['moi stp 🙏', 'trop beau 😍', 'il peint vite 😂', 'je veux mon portrait', 'tricolore 🇫🇷', 'magnifique', 'c\'est quand mon tour ?', 'Paris ❤️', 'violet', 'wow'];
 function demo() {
   let k = 0;
+  setInterval(() => { if (Math.random() < .6) likeRecu(1 + Math.floor(Math.random() * 12), 0); }, 700);   // tapotements de likes
   const tick = () => {
     const n = NAMES[k % NAMES.length] + (k >= NAMES.length ? k : '');
     const pics = fs.existsSync(path.join(PUB, 'demo')) ? fs.readdirSync(path.join(PUB, 'demo')).filter(f => /\.jpe?g$/.test(f)) : [];
@@ -280,7 +328,6 @@ function demo() {
     remember({ id: 'viewer' + k, name: 'spectateur_' + k, avatar: '/demo/' + pics[(k + 1) % pics.length] });   // simple spectateur (croquis)
     if (process.env.DEMO_STOP && k >= +process.env.DEMO_STOP) return;
     const r = Math.random(); remember(u);
-    if (Math.random() < .7) send({ type: 'like', n: 1 + Math.floor(Math.random() * 15) });
     if (k % 7 === 3 && Date.now() - lastArrive > 12000) { lastArrive = Date.now(); send({ type: 'arrive', name: 'spectateur_' + k, avatar: null }); }
     const revient = k % 5 === 4 ? [...queue, ...recent.filter(x => x.demo !== undefined)] : [];   // quelqu'un recommente
     if (revient.length) { const q = revient[Math.floor(Math.random() * revient.length)]; send({ type: 'chat', name: q.name, avatar: q.avatar, text: 'c\'est bientôt moi ?' }); add(q, 0); }

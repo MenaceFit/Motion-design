@@ -49,6 +49,28 @@ l'agrandit d'environ 1,8 fois : **floue**, et les bords sont coupés.
   sont ignorés en silence. Mots reconnus : rouge, bleu, vert, rose, or, violet, arc-en-ciel, tricolore (france,
   bleu blanc rouge), neige.
 
+## La radio ne joue pas / pas de musique dans le live
+- **La fenêtre du serveur affiche ce que fait la radio** : `[RADIO] ♪ titre` à chaque morceau, `titre passé` quand
+  un clip refuse d'être lu hors de YouTube (normal, la radio passe au suivant).
+- **`YouTube ne répond pas`** : pas d'Internet, pare-feu ou antivirus qui bloque youtube.com. Nouvel essai tout seul
+  chaque minute ; pendant ce temps, le poste de télé n'est pas affiché.
+- **`le navigateur bloque le son automatique`** : la radio joue en muet. Dans LIVE Studio, clic droit sur la source
+  « Lien » → Interagir, puis un clic dans la page. Dans Chrome, un clic sur la page suffit.
+- **On voit le clip mais on n'entend rien dans le live** : active le son de la source « Lien » dans LIVE Studio
+  (c'est elle qui porte la voix, les bruitages et la radio).
+- **Musique en double ou en écho** : une autre fenêtre de la page est ouverte (aperçu dans Chrome) et LIVE Studio
+  capte aussi le son du bureau. Ferme l'aperçu, ou ouvre-le avec `http://localhost:8765/?radio=0`.
+- **Trop fort / pas assez fort** : `volume=` dans `radio.txt` (0 à 100, 35 par défaut), pris en compte en quelques
+  secondes. Le volume baisse déjà tout seul quand le gentleman parle.
+- **Changer de musique** : colle un autre lien de playlist YouTube dans `radio.txt` et enregistre. Mets `non` pour couper.
+- **Pub entre deux titres** : YouTube peut en placer dans son lecteur ; impossible de l'empêcher depuis la page.
+- **Son coupé par TikTok ou live restreint** : c'est la musique protégée. Relance avec « 2 = Pas de musique ».
+
+## Le compteur de likes reste à 0
+- Il affiche le total donné par TikTok, qui arrive avec le premier like reçu après la connexion
+  (`CONNECTÉ au live` dans la fenêtre du serveur). Toutes les 2 min, la fenêtre écrit aussi le total (`… N likes`).
+- Une tape ne compte que pendant que le serveur est connecté au live.
+
 ## Le serveur s'est arrêté
 La fenêtre « Peintre - serveur » le relance toute seule au bout de 5 s ; la page se reconnecte et se recharge
 d'elle-même. Pour tout arrêter : ferme cette fenêtre.
