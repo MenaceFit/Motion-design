@@ -173,3 +173,45 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   (moteur « file » de `tts_voice.py`). Mots placés sur la zone voisée au prorata des syllabes (±120 ms).
 - Connecteur ElevenLabs : génération possible mais « free generations busy » aux heures chargées ; l'audio généré n'est
   pas téléchargeable depuis le conteneur (api.us.elevenlabs.io, elevenlabsusercontent.com bloqués) → passer par un fichier.
+
+## 2026-12-06 — Faith football edits : edit de foot → vidéos des comptes chrétien / musulman
+
+### Références analysées (3) → nouveau style **Faith Football Edit**
+- ref09 (Allah), ref10 + ref11 (Jésus) : plan recadré ~4:3 (ratio 1,16–1,37) pleine largeur sur
+  fond noir 9:16, **miroir horizontal** (lettrages inversés), image désaturée sombre (SATAVG 6–12,
+  pas un N&B strict), phrase fixe TikTok blanche centrée « Fait tout si tu aimes / Jésus. »,
+  sticker « Amen. » (ref10), sons tristes (mesurés : voix ralentie probable, sub, pulsation ~133 BPM).
+- Fiche : `references/visual-styles/faith-football-edit.md` ; métriques : `references/analyses/ref09–11`.
+
+### Outils
+- `tools/faith_edit.py` (nouveau, testé) : détection bandes noires (cropdetect, union sur la vidéo),
+  noirs d'intro/outro, coupes (`scdet` + pics adaptatifs), découpe ~15 s sur les plans, miroir,
+  recadrage box/full/fit, N&B/moody, vignette, grain luma, texte + sticker (Pillow, TikTok Sans),
+  musique en rotation avec départ automatique sur la section la plus intense (`@secondes` pour
+  imposer), loudnorm 2 passes -14 LUFS, export H.264, QC, légendes + hashtags, aperçu, manifest,
+  compteur de rotation par compte (`state.json`). Modes `--reverse`, `--audio original|none|gen`.
+- `tools/music_gen.py` : nouvelle ambiance **`sad`** (piano additif en arpèges, i–VI–III–VII, sub,
+  grosse réverb, beat très doux après la 1re mesure).
+- `templates/faith-edit/` : `accounts.json` (2 comptes), police TikTok Sans SemiBold/ExtraBold
+  (SIL OFL 1.1, licence jointe), dossiers musique (audio ignoré par git).
+- Skill `faith-football-edits` + `workflows/faith-edits.md`.
+
+### Tests réalisés (conteneur, entrées de test fabriquées à partir des références, non versionnées)
+- Edit 16:9 de 63 s → 4 vidéos (14,1–16,6 s), toutes coupées sur un plan, QC OK (avertissements =
+  flashs noirs présents dans la source).
+- Entrée 9:16 avec letterbox existant → zone utile détectée 1080×928, `--parts 2`, `--reverse`,
+  `--grade moody`, dossier de musiques (rotation + `@4` respecté + départ auto à 22 s) : QC OK.
+- Modes `full`, `fit`, `--whole`, `--audio original|gen`, `--account both`, `--text`, `--sticker` : QC OK.
+
+### Apprentissages (erreurs trouvées pendant les tests)
+1. PySceneDetect (analyse de ref09) a produit des coupes régulières toutes les 4 s qui n'existent
+   pas (vérifié à l'image) → ne pas se fier au nombre de plans sans contrôle visuel.
+2. `scdet` seul (seuil fixe) rate les coupes sombres et sur-détecte les flous → pics adaptatifs
+   (≥ 7, ≥ 2,5 × médiane locale ±0,5 s, maximum local ±3 images).
+3. Ambiance `sad` : le sub s'arrêtait à chaque barre de mesure (trous visibles au spectrogramme) →
+   notes de basse qui chevauchent la mesure suivante (écart ≤ 1,7 dB mesuré ensuite).
+4. Emoji dans le texte incrusté → carrés vides (police sans emoji) → retrait automatique.
+5. Saturation HSV trompeuse sur les images sombres (N&B mesuré à 10/255) → utiliser `signalstats`
+   SATAVG (N&B réel : 0,16).
+6. Vérifier un mode « reverse » avec un edit synthétique numéroté à l'image (lisible, sans biais
+   d'étalonnage) : correspondance exacte 0→179, 60→119, 179→0.

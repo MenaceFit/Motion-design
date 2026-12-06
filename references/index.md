@@ -13,10 +13,16 @@ watermark TikTok animé et **carte de fin TikTok de ~3–4 s** (à exclure des m
 | ref06 | (série « Hugo », J-30) | 576×1024 (9:16) | 91,8 s (~89) | 20 | 4,6 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
 | ref07 | (série « Hugo », J-29) | 576×1024 (9:16) | 103,3 s (~99) | 21 | 4,9 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
 | ref08 | (série « Kevin », J-30) | 576×1024 (9:16) | 80,6 s (~77) | 30 | 2,7 s | [Glow-up interactif](visual-styles/interactive-glow-up.md) |
+| ref09 | compte foi (Allah) | 720×1280 (9:16) | 29,2 s | ~5 | ~5 s | [Faith Football Edit](visual-styles/faith-football-edit.md) |
+| ref10 | compte foi (Jésus) | 1080×1920 (9:16) | 15,1 s | 13 | 1,2 s | [Faith Football Edit](visual-styles/faith-football-edit.md) |
+| ref11 | compte foi (Jésus) | 720×1280 (9:16) | 19,1 s | ~26 | 0,7 s | [Faith Football Edit](visual-styles/faith-football-edit.md) |
 
 Notes :
 - Les 4 vidéos 16:9 sont des formats horizontaux publiés sur TikTok (bandes ou recadrage côté
   plateforme). Pour nos productions : **1080×1920 natif**, recomposer, ne pas recadrer.
+- ref09–ref11 : pas de carte de fin TikTok dans ces exports. Sur ref09, les « coupes » à 4 s
+  d'intervalle trouvées par PySceneDetect sont des **faux positifs** (même plan vérifié à
+  11,8–12,3 s) : nombre de plans réel estimé visuellement.
 - Résolution source faible (576p) : les mesures fines (épaisseur de trait, tailles de police) sont
   des estimations ±10 %.
 

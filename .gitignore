@@ -6,3 +6,10 @@ __pycache__/
 renders/
 templates/remotion-kinetic/public/projects/
 templates/remotion-kinetic/public/sfxlib/
+# musiques personnelles des comptes faith edits (droits d'auteur)
+templates/faith-edit/music/**/*.mp3
+templates/faith-edit/music/**/*.wav
+templates/faith-edit/music/**/*.m4a
+templates/faith-edit/music/**/*.aac
+templates/faith-edit/music/**/*.flac
+templates/faith-edit/music/**/*.ogg

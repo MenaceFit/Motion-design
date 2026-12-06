@@ -12,6 +12,7 @@ testés et templates pour produire des vidéos courtes **originales** (TikTok, R
 | Skill | Usage |
 |---|---|
 | **prompt-to-video** | **Un prompt → vidéo virale finie (texte 3D 60 fps, voix, musique, SFX, QC)** |
+| **faith-football-edits** | **Un edit de foot → N vidéos « Fais tout si tu aimes Jésus/Allah » (miroir, N&B, musique, légendes, QC)** |
 | video-reference-analysis | Décomposer une référence (plans, palette, typo, animations, son) |
 | kinetic-typography | Texte synchronisé voix (1 mot géant / sous-titres mot à mot) |
 | motion-graphics | Métaphores visuelles 2D, pictos, compteurs, HUD en Remotion/SVG |
@@ -25,6 +26,7 @@ testés et templates pour produire des vidéos courtes **originales** (TikTok, R
 ## Outils
 ```bash
 python3 tools/make_video.py projects/<slug>/plan.json     # prompt → vidéo complète
+python3 tools/faith_edit.py edit.mp4 --account chretien   # edit de foot → vidéos comptes foi
 python3 tools/tts_voice.py script.json out/               # voix hors ligne + timings
 python3 tools/music_gen.py music.wav --mood hype --drop 2 # musique originale
 python3 tools/mix_audio.py master.wav --voice v.wav --music m.wav --sfx sfx.json

@@ -22,6 +22,7 @@ Langue de travail : **français**.
 | `tools/` | Scripts testés : analyse de référence, SFX, transcription, QC, finition |
 | `templates/remotion-kinetic/` | Projet Remotion (React → MP4) : compositions de styles testées |
 | `templates/blender/` | Scènes Blender headless (bpy) |
+| `templates/faith-edit/` | Config des comptes foi (phrases, légendes, hashtags), police TikTok Sans (OFL), dossiers musique |
 | `templates/after-effects/` | Expressions + scripts ExtendScript (non testables ici, pas d'AE) |
 | `references/` | Analyses des vidéos de référence, fiches de style, catalogues d'animations et de sons |
 | `workflows/` | Procédures de bout en bout (analyse, production) |
@@ -32,6 +33,11 @@ Langue de travail : **français**.
 Skill `prompt-to-video` : écrire `projects/<slug>/plan.json` puis
 `python3 tools/make_video.py projects/<slug>/plan.json --out renders/` (texte 3D 60 fps, voix,
 musique, SFX, mix, QC). Règles virales et contraintes de monétisation : `documentation/virality.md`.
+
+## Edit de foot → vidéos « Fais tout si tu aimes… » (comptes chrétien / musulman)
+Skill `faith-football-edits` : `python3 tools/faith_edit.py <edit.mp4> --account chretien|musulman|both`
+(miroir, N&B, plan 4:3 sur noir, phrase + sticker, musique triste, découpe sur les plans, légendes,
+QC). Config : `templates/faith-edit/accounts.json` · procédure : `workflows/faith-edits.md`.
 
 ## Démarrage rapide (conteneur cloud)
 ```bash

@@ -1,0 +1,158 @@
+[
+  {
+    "start": 0.0,
+    "end": 0.767,
+    "start_frame": 0,
+    "end_frame": 23
+  },
+  {
+    "start": 0.767,
+    "end": 1.567,
+    "start_frame": 23,
+    "end_frame": 47
+  },
+  {
+    "start": 1.567,
+    "end": 2.7,
+    "start_frame": 47,
+    "end_frame": 81
+  },
+  {
+    "start": 2.7,
+    "end": 2.833,
+    "start_frame": 81,
+    "end_frame": 85
+  },
+  {
+    "start": 2.833,
+    "end": 3.033,
+    "start_frame": 85,
+    "end_frame": 91
+  },
+  {
+    "start": 3.033,
+    "end": 3.233,
+    "start_frame": 91,
+    "end_frame": 97
+  },
+  {
+    "start": 3.233,
+    "end": 3.967,
+    "start_frame": 97,
+    "end_frame": 119
+  },
+  {
+    "start": 3.967,
+    "end": 7.0,
+    "start_frame": 119,
+    "end_frame": 210
+  },
+  {
+    "start": 7.0,
+    "end": 7.5,
+    "start_frame": 210,
+    "end_frame": 225
+  },
+  {
+    "start": 7.5,
+    "end": 7.967,
+    "start_frame": 225,
+    "end_frame": 239
+  },
+  {
+    "start": 7.967,
+    "end": 11.233,
+    "start_frame": 239,
+    "end_frame": 337
+  },
+  {
+    "start": 11.233,
+    "end": 11.467,
+    "start_frame": 337,
+    "end_frame": 344
+  },
+  {
+    "start": 11.467,
+    "end": 12.033,
+    "start_frame": 344,
+    "end_frame": 361
+  },
+  {
+    "start": 12.033,
+    "end": 12.833,
+    "start_frame": 361,
+    "end_frame": 385
+  },
+  {
+    "start": 12.833,
+    "end": 13.133,
+    "start_frame": 385,
+    "end_frame": 394
+  },
+  {
+    "start": 13.133,
+    "end": 13.567,
+    "start_frame": 394,
+    "end_frame": 407
+  },
+  {
+    "start": 13.567,
+    "end": 13.733,
+    "start_frame": 407,
+    "end_frame": 412
+  },
+  {
+    "start": 13.733,
+    "end": 14.067,
+    "start_frame": 412,
+    "end_frame": 422
+  },
+  {
+    "start": 14.067,
+    "end": 15.833,
+    "start_frame": 422,
+    "end_frame": 475
+  },
+  {
+    "start": 15.833,
+    "end": 15.967,
+    "start_frame": 475,
+    "end_frame": 479
+  },
+  {
+    "start": 15.967,
+    "end": 16.533,
+    "start_frame": 479,
+    "end_frame": 496
+  },
+  {
+    "start": 16.533,
+    "end": 16.833,
+    "start_frame": 496,
+    "end_frame": 505
+  },
+  {
+    "start": 16.833,
+    "end": 17.367,
+    "start_frame": 505,
+    "end_frame": 521
+  },
+  {
+    "start": 17.367,
+    "end": 17.7,
+    "start_frame": 521,
+    "end_frame": 531
+  },
+  {
+    "start": 17.7,
+    "end": 18.033,
+    "start_frame": 531,
+    "end_frame": 541
+  },
+  {
+    "start": 18.033,
+    "end": 19.1,
+    "start_frame": 541,
+    "end_frame": 573
+  }
+]

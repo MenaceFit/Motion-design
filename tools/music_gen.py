@@ -6,6 +6,7 @@ Ambiances (--mood) :
   hype      808 glissé + charleys en triolets + clap + nappe (énergie, faits choc, « tu savais que »)
   inspire   arpèges pluck + nappe + kick doux (motivation, conclusion positive)
   tension   pulsation grave + ostinato + risers (mystère, révélation)
+  sad       piano lent en arpèges + nappe + grosse réverb, beat très doux (edits émotion/foi)
 
 Structure : intro filtrée → (riser) → DROP au temps --drop → corps → fin.
 Sortie : music.wav (48 kHz stéréo) + music.json (BPM, temps, mesures, drop) pour caler les coupes
@@ -25,6 +26,7 @@ PROGS = {
     "hype": [[0, 3, 7], [-4, 0, 3], [-9, -5, -2], [-2, 2, 5]],       # i – VI – III – VII
     "inspire": [[-4, 0, 3], [-9, -5, -2], [-2, 2, 5], [0, 3, 7]],    # VI – III – VII – i
     "tension": [[0, 3, 7], [1, 4, 8], [0, 3, 7], [-1, 3, 6]],        # i – bII – i – vii°
+    "sad": [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]],           # i – VI – III – VII
 }
 
 
@@ -69,6 +71,20 @@ def pluck(f, dur, rng):  # Karplus-Strong
     return out * env(n, 0.002, 0.05)
 
 
+def piano(f, dur, rng, vel=0.7):
+    """Piano additif : partiels légèrement inharmoniques, aigus qui s'éteignent plus vite."""
+    n = int(dur * SR); t = np.arange(n) / SR
+    B = 0.0004
+    x = np.zeros(n)
+    for k in range(1, 7):
+        fk = f * k * np.sqrt(1 + B * k * k)
+        if fk > SR / 2.2: break
+        x += np.sin(2 * np.pi * fk * t + rng.uniform(0, 6.28)) * (1 / k ** 1.4) * np.exp(-t * (1.1 + 0.9 * k) * (0.6 + f / 900))
+    x[:int(0.004 * SR)] *= np.linspace(0, 1, int(0.004 * SR))
+    x *= env(n, 0.003, min(0.3, dur * 0.2))
+    return np.tanh(1.2 * x * vel) * 0.8
+
+
 def kick(rng, punch=1.0):
     t = np.arange(int(0.45 * SR)) / SR
     f = 45 + 120 * np.exp(-t * 35)
@@ -102,7 +118,7 @@ def render(mood, bpm, duration, drop, seed, key):
     prog = PROGS[mood]
     L = {k: np.zeros(n) for k in ("pad", "bass", "drums", "lead", "fx")}
     nbars = int(np.ceil(duration / bar)) + 1
-    drop = drop if drop is not None else 2 * bar
+    drop = drop if drop is not None else (bar if mood == "sad" else 2 * bar)
     drop = round(drop / beat) * beat  # aligner le drop sur un temps
 
     for b in range(nbars):
@@ -135,9 +151,24 @@ def render(mood, bpm, duration, drop, seed, key):
                 if after and s in (0, 8): place(L["drums"], kick(rng, 0.7), t, 0.6)
             if mood == "dark" and after and s == 0 and b % 2 == 0:
                 place(L["drums"], kick(rng, 0.3), t, 0.35)
+            if mood == "sad":
+                hum = float(rng.normal(0, 0.006))  # jeu « humain »
+                if s == 0:
+                    place(L["lead"], piano(mtof(ch[0] - 24), bar * 1.3, rng, 0.9), t, 0.42)
+                    nb = int((bar + 0.8) * SR)  # chevauche la mesure suivante : pas de trou dans le grave
+                    place(L["bass"], np.sin(2 * np.pi * mtof(ch[0] - 24) * np.arange(nb) / SR) * env(nb, 0.6, 1.0), t, 0.2)
+                if s % 2 == 0:  # croches en arpège montant/descendant
+                    arp = [ch[0], ch[2], ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[1] + 12, ch[0] + 12, ch[2]][(s // 2) % 8]
+                    vel = 0.85 if s % 8 == 0 else 0.5 + 0.15 * float(rng.random())
+                    place(L["lead"], piano(mtof(arp), beat * 3, rng, vel), max(0, t + hum), 0.3)
+                if after and s in (0, 8) and b % 2 == 1:  # note de mélodie haute, rare
+                    place(L["lead"], piano(mtof(ch[(b // 2 + s // 8) % 3] + 24), beat * 4, rng, 0.6), max(0, t + hum), 0.2)
+                if after and s == 0: place(L["drums"], kick(rng, 0.35), t, 0.4)
+                if after and s == 8:
+                    place(L["drums"], fx(noise_hit(rng, 0.4, 0.07), Pedalboard([HighpassFilter(1200), LowpassFilter(7000), Reverb(room_size=0.9, wet_level=0.5, dry_level=0.4)])), t, 0.22)
 
     # riser avant le drop + impact
-    if drop > 1.0:
+    if drop > 1.0 and mood != "sad":
         rl = min(drop, 2 * beat * 2)
         tt = np.arange(int(rl * SR)) / SR
         r = rng.uniform(-1, 1, len(tt)) * (tt / rl) ** 2.5
@@ -146,7 +177,8 @@ def render(mood, bpm, duration, drop, seed, key):
 
     # traitement par piste (pedalboard)
     pad = fx(L["pad"], Pedalboard([HighpassFilter(170), LowpassFilter(2200 if mood != "hype" else 3200), Chorus(rate_hz=0.3, depth=0.3, mix=0.4), Reverb(room_size=0.85, wet_level=0.45, dry_level=0.6)]))
-    lead = fx(L["lead"], Pedalboard([Reverb(room_size=0.6, wet_level=0.3)]))
+    lead = fx(L["lead"], Pedalboard([LowpassFilter(4500), Reverb(room_size=0.9, wet_level=0.42, dry_level=0.75)]) if mood == "sad"
+              else Pedalboard([Reverb(room_size=0.6, wet_level=0.3)]))
     bass = fx(L["bass"], Pedalboard([LowpassFilter(400), Distortion(drive_db=4)]))
     drums = fx(L["drums"], Pedalboard([Compressor(threshold_db=-14, ratio=3, attack_ms=5, release_ms=80)]))
     # intro filtrée : passe-bas qui s'ouvre jusqu'au drop
