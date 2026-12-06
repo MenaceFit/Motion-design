@@ -215,3 +215,38 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
    SATAVG (N&B réel : 0,16).
 6. Vérifier un mode « reverse » avec un edit synthétique numéroté à l'image (lisible, sans biais
    d'étalonnage) : correspondance exacte 0→179, 60→119, 179→0.
+
+## 2026-12-06 (2) — Scene packs → sélection automatique des meilleurs clips
+
+### Demande
+Prendre des packs YouTube « 4K free clips for edits » (2 liens fournis) et faire une vidéo par
+compte avec les meilleurs clips.
+
+### Blocage réseau (constaté, non contourné)
+- `www.youtube.com` et `*.googlevideo.com` refusés par le proxy du conteneur (403), environnement
+  Default comme Motion-design ; aucun ordinateur de l'utilisateur connecté (Remote Control).
+- Autoriser YouTube ne suffirait pas : flux vidéo servis par des sous-domaines googlevideo
+  dynamiques (pas de joker possible) + blocages anti-robots fréquents des IP cloud.
+- → Procédure : l'utilisateur télécharge les packs en 1080p et les envoie. Aucune vidéo simulée.
+
+### Outil
+- `tools/pick_clips.py` (nouveau, testé) : plans détectés comme faith_edit, échantillonnage en flux
+  à 4 i/s (mémoire bornée), note par plan = netteté (rang laplacien) 35 % + gros plan (1 − part de
+  pelouse) 30 % + peau visible 15 % + mouvement modéré 20 %, × exposition ; meilleure fenêtre de
+  `--clip` s par plan ; dédoublonnage couleurs + structure ; répartition alternée entre comptes
+  jusqu'à `--duration` ; accroche = meilleur clip puis ordre du pack ; planche contact par compte ;
+  `--render` enchaîne faith_edit `--whole`.
+
+### Tests (edit de test fabriqué depuis les références — seule matière foot disponible ici)
+- 63 s / 10 plans exploitables → 2 vidéos de 12,1 et 13,1 s, QC OK ; accroches = prière à genoux
+  (chrétien) et gros plan souriant (musulman) ; plans larges de jeu classés en dernier.
+
+### Apprentissages
+1. Pelouse étalonnée olive (RGB ≈ 73,70,41) : « G > R » échoue → détection par **teinte**
+   (65–160° images brutes, 45–160° images déjà étalonnées).
+2. Choix brut/étalonné par **chroma absolue** médiane (seuil 0,15), pas par saturation HSV
+   (gonflée sur les images sombres — 2e fois que ce piège apparaît).
+3. Dédoublonnage par histogramme seul trop agressif sur du foot (pelouse partout : 10 → 5 clips)
+   → doublon seulement si couleurs ≥ 0,85 ET corrélation de structure 32×18 ≥ 0,75.
+4. OpenCV 5.1 n'embarque plus les cascades de visages ; modèles YuNet sur GitHub (bloqué) → pas de
+   détection de visage, heuristiques pelouse/peau à la place.

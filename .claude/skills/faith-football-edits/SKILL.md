@@ -1,6 +1,6 @@
 ---
 name: faith-football-edits
-description: Transforme un edit de foot fourni par l'utilisateur en plusieurs vidéos TikTok prêtes à poster pour ses comptes « foi » (chrétien / musulman) — miroir, noir & blanc, plan 4:3 sur fond noir, phrase « Fais tout si tu aimes Jésus./Allah. », sticker, musique triste, découpe sur les coupes de plan, légendes + hashtags, QC — via tools/faith_edit.py. À utiliser dès que l'utilisateur envoie un edit/une vidéo de foot pour ses comptes chrétien ou musulman, ou parle de « fais tout si tu aimes ».
+description: Transforme un edit de foot (ou des scene packs de clips bruts, en sélectionnant les meilleurs clips) fourni par l'utilisateur en plusieurs vidéos TikTok prêtes à poster pour ses comptes « foi » (chrétien / musulman) — miroir, noir & blanc, plan 4:3 sur fond noir, phrase « Fais tout si tu aimes Jésus./Allah. », sticker, musique triste, découpe sur les coupes de plan, légendes + hashtags, QC — via tools/faith_edit.py. À utiliser dès que l'utilisateur envoie un edit/une vidéo de foot pour ses comptes chrétien ou musulman, ou parle de « fais tout si tu aimes ».
 ---
 
 # Faith football edits (comptes chrétien / musulman)
@@ -29,6 +29,22 @@ Fiche de style : `references/visual-styles/faith-football-edit.md` · procédure
    texte/watermark d'origine qui se superpose à notre phrase.
 5. Livrer avec SendUserFile (vidéos + légendes). Annoncer : nombre de vidéos, durées, résultat QC,
    morceau utilisé (ou « musique originale générée »).
+
+## 2 bis. Scene packs (« 4K free clips for edits ») → meilleurs clips
+Quand l'utilisateur fournit des packs de clips bruts (longue suite de plans d'un joueur) au lieu
+d'un edit monté, et veut « les meilleurs clips » :
+1. `python3 tools/pick_clips.py pack1.mp4 pack2.mp4 --accounts chretien,musulman --dry-run`
+   → classement + planches `renders/faith/picks/pick_<compte>_*_clips.jpg` : **les lire**.
+2. `python3 tools/pick_clips.py pack1.mp4 pack2.mp4 --accounts chretien,musulman --render`
+   → un edit par compte (accroche = meilleur clip, puis ordre du pack), puis faith_edit `--whole`.
+   Options faith_edit : `--faith="--grade moody --audio none"`. Durée : `--duration 15 --clip 2.5`.
+3. Les deux comptes reçoivent des clips différents (classement alterné) ; si le pack est trop
+   court, des clips sont partagés (message « partagé » dans la sortie).
+- Score = mesures (netteté, gros plan = peu de pelouse, peau visible, mouvement modéré,
+  exposition), pas un jugement de goût. Pas de détection de visage (modèles non disponibles ici).
+- **YouTube est bloqué par le réseau du conteneur** (et les flux `*.googlevideo.com` ne sont pas
+  autorisables un par un) : l'utilisateur télécharge les packs chez lui (1080p mp4) et les envoie.
+  Ne jamais simuler la sélection sans les fichiers.
 
 ## 3. Erreurs fréquentes
 - Edit source qui contient déjà du texte / un watermark → il reste visible en miroir sous la phrase.

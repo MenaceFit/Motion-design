@@ -38,6 +38,7 @@ musique, SFX, mix, QC). Règles virales et contraintes de monétisation : `docum
 Skill `faith-football-edits` : `python3 tools/faith_edit.py <edit.mp4> --account chretien|musulman|both`
 (miroir, N&B, plan 4:3 sur noir, phrase + sticker, musique triste, découpe sur les plans, légendes,
 QC). Config : `templates/faith-edit/accounts.json` · procédure : `workflows/faith-edits.md`.
+Scene packs (clips bruts) → meilleurs clips par compte : `python3 tools/pick_clips.py pack.mp4 --accounts chretien,musulman --render`.
 
 ## Démarrage rapide (conteneur cloud)
 ```bash

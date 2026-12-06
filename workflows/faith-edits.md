@@ -53,6 +53,30 @@ Une vidéo déjà faite n'est pas refaite (sauf `--force`).
 | `--audio original` | garde le son de l'edit ; `none` = muet (pour ajouter le son tendance dans TikTok) ; `gen` = musique originale |
 | `--trim-start 2 --trim-end 3` | retire le début / la fin de l'edit (intro, logo de fin) |
 
+## Depuis des « scene packs » (clips bruts gratuits) : sélection automatique des meilleurs clips
+Les packs YouTube « 4K free clips for edits » sont de longues suites de plans d'un joueur.
+`tools/pick_clips.py` les analyse et choisit les meilleurs moments pour chaque compte :
+```bash
+# 1 vidéo par compte, 15 s, clips de 2,5 s, à partir de deux packs
+python3 tools/pick_clips.py pack_yamal.mp4 pack_2.mp4 --accounts chretien,musulman --render
+# voir d'abord le classement (planche contact par compte), sans rien monter
+python3 tools/pick_clips.py pack_yamal.mp4 --accounts chretien,musulman --dry-run
+# options du format : --faith="--grade moody --duration 15"
+```
+Critères mesurés pour chaque plan : **netteté** (écarte les plans flous ou mal upscalés),
+**gros plan** (peu de pelouse à l'image = émotion, prière, célébration), **peau visible** (joueur
+cadré serré), **mouvement modéré**, **exposition**. Les doublons (même scène, même angle) sont
+retirés. Les deux comptes reçoivent des clips différents (le 1er du classement va au compte
+chrétien, le 2e au musulman, etc.). Chaque vidéo commence par son meilleur clip (accroche).
+Sorties : `renders/faith/picks/` (edits + planches + choix en JSON) puis `renders/faith/<compte>/`.
+
+**Récupérer les packs** : YouTube n'est pas accessible depuis le conteneur cloud. Télécharge-les
+chez toi en **1080p mp4** (plus léger et plus rapide à analyser que la 4K), par exemple avec
+`yt-dlp -f "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]" <lien>`, puis envoie les
+fichiers dans la conversation. Si un fichier est trop lourd, coupe-le en plusieurs morceaux.
+« Free clips » veut dire que l'uploader autorise l'usage dans des edits ; les images restent la
+propriété des ligues / diffuseurs (mêmes risques de réclamation que ci-dessous).
+
 ## Personnaliser les comptes
 Tout est dans `templates/faith-edit/accounts.json` (phrases, sticker, étalonnage, légendes,
 hashtags, dossier musique). Ajouter un 3e compte = copier un bloc et changer son nom.
