@@ -259,3 +259,11 @@ compte avec les meilleurs clips.
   larges, 4 accroches en gros plan.
 - 4 rendus 15–16 s, QC OK, musique triste originale (aucun mp3 fourni). Limite : source 360p
   agrandie → image douce ; demander des packs en 1080p.
+
+## 2026-12-07 — 2e série (packs Neymar) + texte identique aux références
+- Texte : « Fait tout si tu aimes / Jésus. » (« Allah. ») à l'identique des références, une seule
+  variante ; TikTok Sans **Bold** (ajoutée, OFL), contour noir plein (0,0032 × largeur, alpha 235),
+  taille 0,059 × largeur (même largeur de ligne que ref10, comparé côte à côte).
+- `pick_clips` : doublon aussi si deux plans consécutifs du même pack (< 1 s) ont des couleurs
+  proches (même moment, autre cadrage — vu à la relecture : Neymar en larmes dans 2 vidéos).
+- 28 clips uniques → 4 vidéos de 14,6–15,3 s, 27 plans utilisés, 0 répété ; QC OK.

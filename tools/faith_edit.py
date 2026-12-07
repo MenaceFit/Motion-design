@@ -192,13 +192,14 @@ def render_overlay(path, W, H, text, sticker, box, st):
         cap = font.getbbox("H")[3] - font.getbbox("H")[1]
         block = cap + lh * (len(lines) - 1)
         b0 = st["text_y"] * H - block / 2 + cap  # baseline de la 1re ligne
-        sw = max(1, round(0.0025 * W))
+        sw = max(1, round(st.get("stroke", 0.0025) * W))
+        sa = int(st.get("stroke_alpha", 120))
         for i, ln in enumerate(lines):
             y = b0 + i * lh
             ds.text((W / 2, y + 0.002 * H), ln, font=font, anchor="ms", fill=(0, 0, 0, 150),
                     stroke_width=sw, stroke_fill=(0, 0, 0, 150))
             d.text((W / 2, y), ln, font=font, anchor="ms", fill=(255, 255, 255, 255),
-                   stroke_width=sw, stroke_fill=(0, 0, 0, 120))
+                   stroke_width=sw, stroke_fill=(0, 0, 0, sa))
     if sticker:
         size = round(st["sticker_size"] * W)
         font = ImageFont.truetype(str(rel(st["font_bold"])), size)

@@ -156,7 +156,12 @@ def score_shots(packs, clip_len):
 
 def is_dup(c, k, thr):
     """Doublon = mêmes couleurs ET même structure d'image (même scène, même angle)."""
-    return np.minimum(c["sig"], k["sig"]).sum() >= thr and float((c["struct"] * k["struct"]).sum()) >= 0.75
+    hist = np.minimum(c["sig"], k["sig"]).sum()
+    if hist >= thr and float((c["struct"] * k["struct"]).sum()) >= 0.75:
+        return True
+    # même moment filmé en deux plans consécutifs (autre cadrage) : se ressemble trop à l'écran
+    gap = max(c["shot"][0], k["shot"][0]) - min(c["shot"][1], k["shot"][1])
+    return c["src"] == k["src"] and gap < 1.0 and hist >= 0.70
 
 
 def dedupe(clips, thr):

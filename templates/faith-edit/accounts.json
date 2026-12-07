@@ -5,7 +5,8 @@
     "sticker : petit pavé blanc texte noir sous la phrase (ex. 'Amen.'), null pour aucun.",
     "grade : bw (noir et blanc) | moody (désaturé sombre, plus proche des références) | none.",
     "music_dir : dossier où déposer les musiques (mp3/wav/m4a). Suffixe '@45' dans le nom = démarrer à 45 s (ex. piano@45.mp3).",
-    "captions + hashtags : légende TikTok générée pour chaque vidéo (rotation)."
+    "captions + hashtags : légende TikTok générée pour chaque vidéo (rotation).",
+    "Texte calqué sur les références (y compris « Fait tout ») : TikTok Sans Bold, contour noir plein ~3 px."
   ],
   "style": {
     "width": 1080,
@@ -13,21 +14,22 @@
     "fps": 30,
     "layout": "box",
     "box_aspect": 1.3333,
-    "font": "templates/faith-edit/fonts/TikTokSans_600SemiBold.ttf",
+    "font": "templates/faith-edit/fonts/TikTokSans_700Bold.ttf",
     "font_bold": "templates/faith-edit/fonts/TikTokSans_800ExtraBold.ttf",
-    "font_size": 0.06,
+    "font_size": 0.059,
     "line_spacing": 1.1,
     "text_y": 0.5,
     "sticker_size": 0.048,
     "grain": 4,
-    "vignette": true
+    "vignette": true,
+    "stroke": 0.0032,
+    "stroke_alpha": 235
   },
   "accounts": {
     "chretien": {
       "label": "Compte chrétien",
       "texts": [
-        "Fais tout si tu aimes\nJésus.",
-        "Fais tout si t'aimes\nvraiment Dieu."
+        "Fait tout si tu aimes\nJésus."
       ],
       "sticker": "Amen.",
       "grade": "bw",
@@ -39,16 +41,42 @@
         "Si tu aimes vraiment Dieu, tu sais quoi faire 🙏"
       ],
       "hashtags": [
-        ["#jesus", "#dieu", "#foi", "#chretien", "#amen", "#foot", "#football", "#edit"],
-        ["#jesuschrist", "#dieu", "#priere", "#foi", "#amen", "#footballedit", "#foot", "#fyp"],
-        ["#jesus", "#christianisme", "#dieuestamour", "#amen", "#football", "#edit", "#foot", "#pourtoi"]
+        [
+          "#jesus",
+          "#dieu",
+          "#foi",
+          "#chretien",
+          "#amen",
+          "#foot",
+          "#football",
+          "#edit"
+        ],
+        [
+          "#jesuschrist",
+          "#dieu",
+          "#priere",
+          "#foi",
+          "#amen",
+          "#footballedit",
+          "#foot",
+          "#fyp"
+        ],
+        [
+          "#jesus",
+          "#christianisme",
+          "#dieuestamour",
+          "#amen",
+          "#football",
+          "#edit",
+          "#foot",
+          "#pourtoi"
+        ]
       ]
     },
     "musulman": {
       "label": "Compte musulman",
       "texts": [
-        "Fais tout si tu aimes\nAllah.",
-        "Fais tout si t'aimes\nvraiment Allah."
+        "Fait tout si tu aimes\nAllah."
       ],
       "sticker": null,
       "grade": "bw",
@@ -60,9 +88,36 @@
         "Si tu aimes vraiment Allah, tu sais quoi faire 🤲"
       ],
       "hashtags": [
-        ["#allah", "#islam", "#muslim", "#deen", "#alhamdulillah", "#foot", "#football", "#edit"],
-        ["#allah", "#islam", "#subhanallah", "#muslim", "#footballedit", "#foot", "#fyp", "#rappel"],
-        ["#allah", "#islam", "#deen", "#muslimfootballer", "#football", "#edit", "#foot", "#pourtoi"]
+        [
+          "#allah",
+          "#islam",
+          "#muslim",
+          "#deen",
+          "#alhamdulillah",
+          "#foot",
+          "#football",
+          "#edit"
+        ],
+        [
+          "#allah",
+          "#islam",
+          "#subhanallah",
+          "#muslim",
+          "#footballedit",
+          "#foot",
+          "#fyp",
+          "#rappel"
+        ],
+        [
+          "#allah",
+          "#islam",
+          "#deen",
+          "#muslimfootballer",
+          "#football",
+          "#edit",
+          "#foot",
+          "#pourtoi"
+        ]
       ]
     }
   }
