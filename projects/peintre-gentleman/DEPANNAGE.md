@@ -49,22 +49,30 @@ l'agrandit d'environ 1,8 fois : **floue**, et les bords sont coupés.
   sont ignorés en silence. Mots reconnus : rouge, bleu, vert, rose, or, violet, arc-en-ciel, tricolore (france,
   bleu blanc rouge), neige.
 
-## La radio ne joue pas / pas de musique dans le live
-- **La fenêtre du serveur affiche ce que fait la radio** : `[RADIO] ♪ titre` à chaque morceau, `titre passé` quand
-  un clip refuse d'être lu hors de YouTube (normal, la radio passe au suivant).
-- **`YouTube ne répond pas`** : pas d'Internet, pare-feu ou antivirus qui bloque youtube.com. Nouvel essai tout seul
-  chaque minute ; pendant ce temps, le poste de télé n'est pas affiché.
-- **`le navigateur bloque le son automatique`** : la radio joue en muet. Dans LIVE Studio, clic droit sur la source
-  « Lien » → Interagir, puis un clic dans la page. Dans Chrome, un clic sur la page suffit.
-- **On voit le clip mais on n'entend rien dans le live** : active le son de la source « Lien » dans LIVE Studio
-  (c'est elle qui porte la voix, les bruitages et la radio).
+## Pas de musique dans le live
+- **La fenêtre du serveur dit ce qui se passe** : au démarrage `[MUSIQUE] N morceaux dans le dossier · playlist : X/50`,
+  puis `[MUSIQUE] ♪ titre` à chaque morceau.
+- **`le dossier « musique » est vide`** : mets tes fichiers audio (MP3 conseillé) dans le dossier `musique` à côté de
+  `server.js` (le lanceur l'ouvre tout seul). Pris en compte en quelques secondes, même pendant le live.
+  Ta liste de morceaux est dans `musique/playlist.txt` ; ceux qui manquent sont dans `musique/manquants.txt`.
+- **`morceau passé, illisible`** : fichier abîmé, ou format que le navigateur ne lit pas. Convertis-le en MP3.
+  Les morceaux téléchargés dans Spotify, Deezer ou YouTube Music ne sont pas des fichiers utilisables (protégés).
+- **`le navigateur bloque le son automatique`** : ni musique ni voix tant qu'on n'a pas cliqué. Dans LIVE Studio,
+  clic droit sur la source « Lien » → Interagir, puis un clic dans la page. Dans Chrome, un clic sur la page suffit.
+- **Le bandeau « ♪ … » s'affiche mais on n'entend rien dans le live** : active le son de la source « Lien » dans
+  LIVE Studio (c'est elle qui porte la voix, les bruitages et la musique).
 - **Musique en double ou en écho** : une autre fenêtre de la page est ouverte (aperçu dans Chrome) et LIVE Studio
   capte aussi le son du bureau. Ferme l'aperçu, ou ouvre-le avec `http://localhost:8765/?radio=0`.
 - **Trop fort / pas assez fort** : `volume=` dans `radio.txt` (0 à 100, 35 par défaut), pris en compte en quelques
   secondes. Le volume baisse déjà tout seul quand le gentleman parle.
-- **Changer de musique** : colle un autre lien de playlist YouTube dans `radio.txt` et enregistre. Mets `non` pour couper.
-- **Pub entre deux titres** : YouTube peut en placer dans son lecteur ; impossible de l'empêcher depuis la page.
+- **Changer de musique** : ajoute ou retire des fichiers dans le dossier `musique`. Mets `non` dans `radio.txt` pour
+  couper, `titres=non` pour cacher le nom du morceau à l'écran.
+- **Mauvais nom de morceau à l'écran** : il vient des étiquettes du MP3 (artiste, titre), sinon du nom du fichier.
+  Renomme le fichier « Artiste - Titre.mp3 » ou corrige ses étiquettes.
 - **Son coupé par TikTok ou live restreint** : c'est la musique protégée. Relance avec « 2 = Pas de musique ».
+- **Plutôt Spotify ou Deezer ?** Lance la playlist dans l'application du PC et ajoute dans LIVE Studio une source audio
+  qui capte cette application. Laisse alors le dossier `musique` vide (sinon deux musiques), et sache que le volume
+  ne baissera pas tout seul quand le gentleman parle.
 
 ## Le compteur de likes reste à 0
 - Il affiche le total donné par TikTok, qui arrive avec le premier like reçu après la connexion

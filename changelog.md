@@ -540,3 +540,16 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Tests : YouTube bloqué dans le conteneur -> faux lecteur YouTube injecté par Playwright (même interface que l'API) +
   test du cas réel « YouTube injoignable ». Lecture réelle dans LIVE Studio non testée. Leçon perf : mesurer en
   alternant 5 fois avec/sans (le bruit entre deux mesures est de ±5 i/s en démo) : coût réel ≈ 2–3 i/s en headless.
+
+## 2026-12-07 (28) — Peintre Gentleman : musique sans clip (dossier `musique/`)
+- Retour utilisateur : pas de clip à l'écran, seulement les musiques, avec sa playlist de 50 hits rap FR
+  (`projects/peintre-gentleman/musique/playlist.txt`).
+- Radio YouTube retirée : cacher le lecteur pour n'en garder que le son est contraire aux règles de YouTube. Remplacée
+  par la lecture des fichiers audio que l'utilisateur met dans `musique/` (aucun téléchargement par Claude) : étiquettes
+  ID3 lues côté serveur, lecture par plages, deux platines avec fondu enchaîné, aléatoire sans remise, baisse sous la
+  voix, bandeau « ♪ Artiste – Titre » discret, bilan « playlist X/50 » + `manquants.txt`, choix et ouverture du
+  dossier dans le .bat.
+- Leçon : brancher la musique sous licence sur une sortie séparée (`AudioContext.destination`) et non sur le bus
+  enregistré, pour qu'elle n'entre jamais dans les clips promo. Vérifié par spectre (0,013 % d'énergie résiduelle).
+- Leçon test : de faux MP3 en sons purs à fréquences distinctes permettent de mesurer le fondu enchaîné et l'absence de
+  musique dans un enregistrement par simple analyse de spectre.

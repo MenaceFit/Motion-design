@@ -66,6 +66,20 @@ const server = http.createServer(async (req, res) => {
       return res.end(Buffer.from(await r.arrayBuffer()));
     } catch { res.writeHead(502); return res.end(); }
   }
+  if (u.pathname.startsWith('/musique/')) {                // morceaux du dossier musique (lecture par plages : avance rapide, reprise)
+    let n = ''; try { n = decodeURIComponent(u.pathname.slice(9)); } catch {}
+    const p = pistes.find(x => x.f === n), f = p && path.join(MUS_DIR, p.f); let st = null; try { st = f && fs.statSync(f); } catch {}
+    if (!st) { res.writeHead(404); return res.end(); }
+    const type = MUS_EXT[path.extname(f).toLowerCase()], m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m && (m[1] || m[2])) {
+      const a = m[1] ? +m[1] : Math.max(0, st.size - +m[2]), b = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+      if (a > b) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'Content-Length': b - a + 1 });
+      return fs.createReadStream(f, { start: a, end: b }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': st.size });
+    return fs.createReadStream(f).pipe(res);
+  }
   const f = path.join(PUB, path.normalize(u.pathname === '/' ? '/index.html' : u.pathname));
   if (!f.startsWith(PUB) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
@@ -187,45 +201,109 @@ function likeRecu(n, total) {
   send({ type: 'like', n, total: likes });
 }
 
-// ---------- radio : playlist YouTube jouée par la page à la place de la musique de fond (lecteur officiel, écran visible)
-// radio.txt : un lien de playlist (ou de vidéo) YouTube, « volume=35 », ou « non » pour couper. Variables RADIO / RADIO_VOLUME.
-const RADIO_TXT = path.join(__dirname, 'radio.txt');
-const RADIO_DEF = 'PLBTanuC8SLeaeBErzdMyo07nFnr065nB1';   // « Playlist du Moment 2026 - Rap Français 2026 - Hits Playlist » (100 clips officiels)
-if (!fs.existsSync(RADIO_TXT)) try { fs.writeFileSync(RADIO_TXT, [
-  '# Radio du live : colle ici le lien d\'une playlist YouTube (ou d\'une seule vidéo), puis enregistre.',
-  '# La page change de musique toute seule en quelques secondes, sans relancer le live.',
-  '# Écris « non » sur une ligne pour couper la radio. Volume de 0 à 100.',
-  'https://www.youtube.com/playlist?list=' + RADIO_DEF, 'volume=35', ''].join('\r\n')); } catch {}
+// ---------- musique du live : les morceaux du dossier « musique » (fichiers de l'utilisateur, MP3 conseillé), joués par la page
+// en aléatoire et en boucle, son seul (aucun lecteur ni clip à l'écran). radio.txt : « volume=35 », « titres=non » (cacher le nom
+// du morceau à l'écran), « non » pour couper. musique/playlist.txt : la liste voulue ; le serveur dit lesquels manquent au dossier.
+const RADIO_TXT = path.join(__dirname, 'radio.txt'), MUS_DIR = path.join(__dirname, 'musique'), MUS_LISTE = path.join(MUS_DIR, 'playlist.txt');
+const MUS_EXT = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.wav': 'audio/wav', '.flac': 'audio/flac', '.webm': 'audio/webm' };
+try { fs.mkdirSync(MUS_DIR, { recursive: true }); } catch {}
+try {   // radio.txt absent, ou ancienne version (lien YouTube) : on écrit le modèle en gardant le volume et le « non »
+  const ancien = fs.existsSync(RADIO_TXT) ? fs.readFileSync(RADIO_TXT, 'utf8') : null;
+  if (ancien === null || /youtu/i.test(ancien)) {
+    const vol = ancien && ancien.match(/^\s*volume\s*[=:]\s*(\d+)/im), non = ancien && /^\s*(non|off|aucune?|coup[ée]e?)\s*$/im.test(ancien);
+    fs.writeFileSync(RADIO_TXT, ['# Musique du live : les morceaux du dossier « musique » (MP3), en aléatoire et en boucle. Son seul : pas de clip à l\'écran.',
+      '# Volume de 0 à 100. « titres=non » cache le nom du morceau à l\'écran. Écris « non » sur une ligne pour couper la musique.',
+      '# Pris en compte en quelques secondes, sans relancer le live.', ...(non ? ['non'] : []), 'volume=' + (vol ? vol[1] : 35), 'titres=oui', ''].join('\r\n'));
+  }
+} catch {}
 function lireRadio() {
   let lignes = []; try { lignes = fs.readFileSync(RADIO_TXT, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch {}
   if (process.env.RADIO) lignes.push(process.env.RADIO);
   if (process.env.RADIO_VOLUME) lignes.push('volume=' + process.env.RADIO_VOLUME);
-  const r = { actif: true, liste: RADIO_DEF, video: null, volume: 35 };
+  const r = { actif: true, volume: 35, titres: true };
   for (const l of lignes) {
     const v = l.match(/^volume\s*[=:]\s*(\d+)/i); if (v) { r.volume = Math.max(0, Math.min(100, +v[1])); continue; }
-    if (/^(non|off|aucune?|coupee?|0)$/i.test(l)) { r.actif = false; continue; }
-    const pl = l.match(/(?:^|[?&]list=)((?:PL|OL|UU|FL|RD)[A-Za-z0-9_-]{10,})/), vid = l.match(/(?:[?&]v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
-    if (pl) { r.actif = true; r.liste = pl[1]; r.video = null; } else if (vid) { r.actif = true; r.video = vid[1]; r.liste = null; }
+    const t = l.match(/^titres?\s*[=:]\s*(\S+)/i); if (t) { r.titres = !/^(non|off|0|false)$/i.test(t[1]); continue; }
+    if (/^(non|off|aucune?|coup[ée]e?|0)$/i.test(l)) r.actif = false; else if (/^(oui|on)$/i.test(l)) r.actif = true;
   }
   return r;
 }
-let radio = lireRadio(), dernierTitre = '', dernierTitreAt = 0;
-const radioTexte = r => r.actif ? `${r.liste ? 'playlist ' + r.liste : 'vidéo ' + r.video} · volume ${r.volume}` : 'coupée';
-console.log(`[RADIO] ${radioTexte(radio)}  (à changer dans radio.txt)`);
+// titre et artiste lus dans les étiquettes ID3 du MP3 (sinon : le nom du fichier)
+function id3(f) {
+  const fd = fs.openSync(f, 'r');
+  try {
+    const h = Buffer.alloc(10); fs.readSync(fd, h, 0, 10, 0);
+    if (h.toString('latin1', 0, 3) !== 'ID3') return {};
+    const ver = h[3], ss = (b, o) => ((b[o] & 127) << 21) | ((b[o + 1] & 127) << 14) | ((b[o + 2] & 127) << 7) | (b[o + 3] & 127);
+    const b = Buffer.alloc(Math.min(ss(h, 6), 1 << 20)); fs.readSync(fd, b, 0, b.length, 10);
+    const txt = d => { if (!d.length) return ''; const e = d[0]; let x = d.subarray(1), s;
+      if (e === 1 || e === 2) { let be = e === 2; if (x[0] === 0xff && x[1] === 0xfe) x = x.subarray(2); else if (x[0] === 0xfe && x[1] === 0xff) { x = x.subarray(2); be = true; }
+        x = Buffer.from(x.subarray(0, x.length & ~1)); if (be) x.swap16(); s = x.toString('utf16le'); }
+      else s = x.toString(e === 3 ? 'utf8' : 'latin1');
+      return s.replace(/\0+$/, '').replace(/\0/g, ', ').trim(); };
+    const r = {}, ids = ver === 2 ? { TT2: 'titre', TP1: 'artiste' } : { TIT2: 'titre', TPE1: 'artiste' };
+    let p = (ver !== 2 && h[5] & 0x40) ? (ver === 4 ? ss(b, 0) : b.readUInt32BE(0) + 4) : 0;
+    const hl = ver === 2 ? 6 : 10;
+    while (p + hl <= b.length && b[p] !== 0) {
+      const id = b.toString('latin1', p, p + (ver === 2 ? 3 : 4));
+      const sz = ver === 2 ? b.readUIntBE(p + 3, 3) : ver === 4 ? ss(b, p + 4) : b.readUInt32BE(p + 4);
+      if (sz <= 0 || p + hl + sz > b.length) break;
+      if (ids[id]) r[ids[id]] = txt(b.subarray(p + hl, p + hl + sz));
+      p += hl + sz;
+    }
+    return r;
+  } finally { fs.closeSync(fd); }
+}
+const tagsCache = new Map();
+function scanMusique() {
+  let noms = []; try { noms = fs.readdirSync(MUS_DIR); } catch {}
+  return noms.filter(n => MUS_EXT[path.extname(n).toLowerCase()]).sort((a, b) => a.localeCompare(b, 'fr')).map(n => {
+    const f = path.join(MUS_DIR, n); let st; try { st = fs.statSync(f); } catch { return null; }
+    if (!st.isFile() || st.size < 20000) return null;
+    const k = n + '|' + st.size + '|' + st.mtimeMs;
+    if (!tagsCache.has(k)) { let tg = {}; if (path.extname(n).toLowerCase() === '.mp3') try { tg = id3(f); } catch {} tagsCache.set(k, tg); }
+    const tg = tagsCache.get(k), base = path.basename(n, path.extname(n)).replace(/_/g, ' ').replace(/^\s*(\d{1,3}\s*[-.)]\s*|0\d\s+)/, '').replace(/\s+/g, ' ').trim();
+    return { f: n, t: (tg.titre ? (tg.artiste ? tg.artiste + ' – ' + tg.titre : tg.titre) : base.replace(/\s+-\s+/, ' – ')).slice(0, 90), k: `${tg.artiste || ''} ${tg.titre || ''} ${base}`, e: [tg.titre, base] };
+  }).filter(Boolean);
+}
+const normMus = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+function lireListe() { try { return fs.readFileSync(MUS_LISTE, 'utf8').split(/\r?\n/).map(l => l.replace(/^[\s*•·\-–—]+/, '').trim()).filter(l => l && !l.startsWith('#')); } catch { return []; } }
+function manquants(pistes) {   // morceaux de playlist.txt introuvables dans le dossier (titre dans le nom ou les étiquettes ; artiste exigé si le titre est court)
+  const sacs = pistes.map(p => normMus(p.k)), exacts = new Set(pistes.flatMap(p => p.e.map(normMus)));   // exact : fichier « Ciel.mp3 »
+  return lireListe().filter(l => {
+    const m = l.split(/\s+[–—-]\s+/), titre = normMus(m.length > 1 ? m.slice(1).join(' ') : l);
+    const noms = (m.length > 1 ? m[0] : '').split(/\s+(?:&|x|et|feat\.?|ft\.?)\s+|,/i).map(normMus).filter(a => a.length >= 3);
+    return titre && !exacts.has(titre) && !sacs.some(s => s.includes(titre) && (titre.length >= 6 || !noms.length || noms.some(a => s.includes(a))));
+  });
+}
+let radio = lireRadio(), pistes = scanMusique(), sigMus = '', dernierTitre = '', dernierTitreAt = 0;
+const radioPage = () => ({ ...radio, pistes: pistes.map(({ f, t }) => ({ f, t })) });
+function bilanMusique() {
+  const liste = lireListe(), m = manquants(pistes), fm = path.join(MUS_DIR, 'manquants.txt');
+  if (!pistes.length) console.log('[MUSIQUE] ⚠ le dossier « musique » est vide : mets-y tes fichiers MP3 (voir musique/LISEZ-MOI.txt). Pas de musique en attendant.');
+  else console.log(`[MUSIQUE] ${pistes.length} morceau${pistes.length > 1 ? 'x' : ''} dans le dossier · volume ${radio.volume}${radio.actif ? '' : ' · COUPÉE (radio.txt ou choix du lanceur)'}` +
+    (liste.length ? ` · playlist : ${liste.length - m.length}/${liste.length}` + (m.length ? (m.length <= 8 ? ` (manquent : ${m.join(' ; ')})` : ' (manquants listés dans musique/manquants.txt)') : ' ✔') : ''));
+  try { if (m.length && pistes.length) fs.writeFileSync(fm, ['Morceaux de playlist.txt pas encore trouvés dans le dossier musique :', ...m, ''].join('\r\n')); else if (fs.existsSync(fm)) fs.unlinkSync(fm); } catch {}
+}
+function majMusique(forcer) {
+  const p = scanMusique(); let lm = 0; try { lm = fs.statSync(MUS_LISTE).mtimeMs; } catch {}
+  const sig = JSON.stringify([p.map(x => [x.f, x.t]), lm]); if (sig === sigMus && !forcer) return;
+  const change = JSON.stringify(p.map(x => [x.f, x.t])) !== JSON.stringify(pistes.map(x => [x.f, x.t]));
+  sigMus = sig; pistes = p; bilanMusique(); if (change || forcer) send({ type: 'radio', radio: radioPage() });
+}
+majMusique(); setInterval(majMusique, 5000);
 fs.watchFile(RADIO_TXT, { interval: 3000 }, () => { const r = lireRadio(); if (JSON.stringify(r) === JSON.stringify(radio)) return;
-  radio = r; console.log(`[RADIO] radio.txt modifié : ${radioTexte(r)}`); send({ type: 'radio', radio }); });
-const ERR_YT = { 2: 'lien invalide', 5: 'erreur du lecteur', 100: 'vidéo supprimée ou privée', 101: 'intégration refusée par l\'artiste', 150: 'intégration refusée par l\'artiste', 153: 'YouTube refuse le lecteur (référent manquant)' };
+  radio = r; console.log(`[MUSIQUE] radio.txt modifié : ${r.actif ? 'volume ' + r.volume + (r.titres ? '' : ', titres cachés') : 'musique coupée'}`); send({ type: 'radio', radio: radioPage() }); });
 function radioMsg(o) {
-  if (o.etat === 'titre' && o.titre && (o.titre !== dernierTitre || Date.now() - dernierTitreAt > 600000)) { dernierTitre = o.titre; dernierTitreAt = Date.now(); console.log(`[RADIO] ♪ ${String(o.titre).slice(0, 90)}`); }
-  if (o.etat === 'erreur') console.log(`[RADIO] titre passé : ${ERR_YT[o.code] || 'erreur ' + o.code}${o.id ? ' (' + String(o.id).slice(0, 11) + ')' : ''}`);
-  if (o.etat === 'api') console.log('[RADIO] ⚠ YouTube ne répond pas (pas d\'Internet, pare-feu ?) : pas de musique pour l\'instant, nouvel essai dans 1 min.');
-  if (o.etat === 'bloque') console.log('[RADIO] ⚠ le navigateur bloque le son automatique : la radio joue en muet. Dans LIVE Studio, clique une fois sur la source « Lien » (mode Interagir) ou ouvre la page dans Chrome et clique dessus.');
-  if (o.etat === 'panne') console.log('[RADIO] ⚠ trop de titres refusés d\'affilée : vérifie le lien de radio.txt (playlist publique ?). Nouvel essai dans 1 min.');
+  if (o.etat === 'titre' && o.titre && (o.titre !== dernierTitre || Date.now() - dernierTitreAt > 600000)) { dernierTitre = o.titre; dernierTitreAt = Date.now(); console.log(`[MUSIQUE] ♪ ${String(o.titre).slice(0, 90)}`); }
+  if (o.etat === 'erreur') console.log(`[MUSIQUE] morceau passé, illisible : ${String(o.f || '').slice(0, 90)} (fichier abîmé ou format non pris en charge : préfère le MP3)`);
+  if (o.etat === 'bloque') console.log('[MUSIQUE] ⚠ le navigateur bloque le son automatique : pas de musique ni de voix tant qu\'on n\'a pas cliqué. Dans LIVE Studio, clique une fois sur la source « Lien » (mode Interagir) ou ouvre la page dans Chrome et clique dessus.');
+  if (o.etat === 'panne') console.log('[MUSIQUE] ⚠ aucun morceau du dossier ne se lit : vérifie les fichiers (MP3 conseillé). Nouvel essai dans 1 min.');
 }
 
 const BOOT = Date.now();
 wss.on('connection', ws => {
-  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day, next: Math.max(0, themeAt + THEME_MS - Date.now()), scene: SCENE, likes, radio }));   // la page se recharge si le programme a été relancé
+  ws.send(JSON.stringify({ type: 'hello', boot: BOOT, day, next: Math.max(0, themeAt + THEME_MS - Date.now()), scene: SCENE, likes, radio: radioPage() }));   // la page se recharge si le programme a été relancé
   ws.send(JSON.stringify(state()));
   ws.on('message', m => {
     let o; try { o = JSON.parse(m); } catch { return; }

@@ -14,7 +14,7 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
   chaque changement), croquis d'un spectateur récent quand la file est vide, mots-clés (rouge, bleu, neige…) qui
   changent la couleur de la tour Eiffel, feu d'artifice avec les likes.
 - Voix : 15 phrases ElevenLabs déjà présentes (`public/voix/`). La musique jazz d'origine (coupée par défaut) a été
-  retirée le 06/12 : la radio YouTube la remplace.
+  retirée le 06/12 ; depuis le 07/12, la musique vient des fichiers du dossier `musique/` (son seul, pas de clip).
 - Clips promo automatiques : 1 par heure (7 max/jour) enregistrés par la page puis montés par `promo.py`
   (il faut Python + pillow + numpy, ffmpeg, `ELEVENLABS_API_KEY`, la police Poppins-Bold) ; désactivés par le .bat
   (`PROMO_MAX=0`) s'il manque l'un d'eux.
@@ -127,6 +127,31 @@ Vérifié ici : `npm ci` (60 paquets), `node server.js --demo`, page ouverte dan
   imite l'API YouTube (mélange, saut d'un titre refusé, baisse de volume pendant la voix, titre affiché, changement de
   `radio.txt` à chaud) et dans le cas réel « YouTube injoignable ». **La lecture d'une vraie vidéo YouTube dans la source
   « Lien » de LIVE Studio n'a pas pu être testée.** Fluidité (navigateur sans carte graphique) : environ -2 à -3 i/s.
+
+## Modifications du 07/12 — musique sans clip (dossier `musique/`)
+- **Demande** : « je ne veux pas qu'on voie le clip, je veux juste les musiques », avec une playlist de 50 hits rap FR.
+- **Radio YouTube retirée** (poste de télé, lecteur IFrame). Les règles de YouTube exigent un lecteur visible : le
+  cacher pour ne garder que le son n'est pas permis. Spotify et Deezer n'offrent pas de lecture intégrable du morceau
+  entier sans compte, et leurs fichiers hors ligne sont protégés.
+- **Lecture de fichiers locaux** : le serveur liste les fichiers audio de `musique/` (toutes les 5 s), lit artiste et
+  titre dans les étiquettes ID3 v2.2/2.3/2.4 (latin-1, UTF-16, UTF-8) ou dans le nom du fichier, et les sert par
+  plages (`/musique/<nom>`, réponses 206 ; seul un fichier de la liste est servi). Il compare le dossier à
+  `musique/playlist.txt` (la liste de l'utilisateur) : titre normalisé contenu dans le nom ou les étiquettes, artiste
+  exigé pour les titres de moins de 6 lettres sauf fichier nommé exactement comme le titre ; les manquants vont dans
+  `musique/manquants.txt`.
+- **Page** : deux platines `<audio>` → gains → bus musique → **sortie directe** (pas le `master` des bruitages, donc
+  pas dans les clips promo enregistrés) ; tirage aléatoire sans remise, jamais deux fois le même morceau de suite ;
+  fondu enchaîné de 3 s déclenché 3 s avant la fin ; volume `radio.txt` ×0,4 sous la voix du gentleman ; fichier
+  illisible passé (arrêt + nouvel essai 1 min après si tout échoue) ; titre annoncé seulement quand le morceau joue.
+  Bandeau 362 × 58 en x 398, y 1644 (à gauche du compteur de likes) : barres d'égaliseur + « Artiste – Titre »,
+  défilant si trop long, 9 s au début puis 6 s toutes les 75 s, caché pendant les clips promo et avec `titres=non`.
+- **Testé ici** (faux MP3 = sons purs étiquetés, Chromium sans écran) : étiquettes et accents, lecture par plages,
+  refus des chemins hors dossier, conversion de l'ancien `radio.txt`, fondu (2 morceaux audibles à ~50/50 mesurés par
+  analyseur de spectre), ordre sans répétition sur 9 enchaînements, fichier abîmé passé sans être annoncé, ajout et
+  retrait de fichiers en direct (le morceau retiré est remplacé), volume 60 / titres cachés / coupure / reprise par
+  `radio.txt`, baisse sous la voix (0,35 → 0,14 → 0,35), son bloqué puis débloqué par un clic, musique absente d'un
+  enregistrement promo (0,013 % de l'énergie à la fréquence du morceau joué). **Pas testé : LIVE Studio sous Windows
+  avec de vrais morceaux.**
 
 ## Pistes proposées, non faites (choix de l'utilisateur)
 - Retirer le dépôt d'images `/asset` ouvert à chatgpt.com.

@@ -12,3 +12,7 @@ cle_page.txt
 scene.txt
 radio.txt
 radio_choix.txt
+# morceaux personnels du dossier musique (seuls le mode d'emploi et la playlist sont dans le dépôt)
+musique/*
+!musique/LISEZ-MOI.txt
+!musique/playlist.txt

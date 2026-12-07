@@ -470,7 +470,7 @@ function frame(now){
     drawUI(ctx,now);}
   drawPainter(ctx,now,tip);
   if(SCENE==='arc'&&ARC.pret)bokehArc(ctx,now);
-  drawTV(ctx,now);drawLikes(ctx,now);radioTick(now);
+  drawMusique(ctx,now);drawLikes(ctx,now);musTick(now);
   drawGrand(ctx,now);
   drawSpeech(ctx,now);
   drawSnow(ctx,now,1);
@@ -627,66 +627,59 @@ function drawLikes(g,now){const {x,y,w,h}=LIKE,dt=Math.min(.1,(now-(LK.t||now))/
     g.save();g.globalAlpha=Math.min(1,(2.2-a)*2);g.translate(c.x+c.vx*a,c.y+c.vy*a+520*a*a);g.rotate(c.r+c.vr*a);g.fillStyle=c.c;g.fillRect(-6,-3,12,6);g.restore();}
   g.textAlign='left';}
 
-// ---------- radio : playlist YouTube (hits du moment) à la place de la musique de fond. Le lecteur officiel YouTube est posé
-// sur un petit poste de télé du décor (au moins 200 px de haut : règle d'intégration de YouTube) ; le volume baisse quand le
-// gentleman parle ; un titre refusé à l'intégration est passé tout seul. Coupée avec ?muet, ?rec et ?radio=0.
-const TV={x:384,y:1562,w:378,h:252,vx:395,vy:1573,vw:356,vh:200};
-const QSR=new URLSearchParams(location.search),RADIO_OFF=QSR.has('muet')||QSR.has('rec')||QSR.get('radio')==='0';
-const RADIO={cfg:null,p:null,pret:false,titre:'',titreAt:-1e9,erreurs:0,vol:35,volCur:null,volMis:-1,etat:-1,melange:false,panne:0,muet:false,api:null,place:''};
-function ytApi(){return RADIO.api||(RADIO.api=new Promise((ok,ko)=>{if(window.YT&&YT.Player)return ok();
-  const fin=e=>{clearTimeout(t);RADIO.api=null;s.remove();ko(e);},t=setTimeout(()=>fin(new Error('délai')),15000),s=document.createElement('script');
-  window.onYouTubeIframeAPIReady=()=>{clearTimeout(t);ok();};s.src='https://www.youtube.com/iframe_api';s.onerror=()=>fin(new Error('réseau'));document.head.appendChild(s);}));}
-function radioConfig(c){if(RADIO_OFF||!c)c={actif:false};const a=RADIO.cfg;RADIO.cfg=c;RADIO.vol=c.volume>=0?+c.volume:35;
-  if(a&&a.actif===c.actif&&a.liste===c.liste&&a.video===c.video&&(RADIO.p||!c.actif))return;radioDemarre();}
-function radioStop(){if(RADIO.p)try{RADIO.p.destroy();}catch(e){}RADIO.p=null;RADIO.pret=false;RADIO.titre='';RADIO.place='';const f=document.getElementById('radio');if(f)f.remove();}
+// ---------- musique : les morceaux du dossier « musique » (fichiers de l'utilisateur), en aléatoire et en boucle, SON SEUL (aucun
+// lecteur ni clip à l'écran). Deux platines pour un fondu enchaîné ; volume plus bas quand le gentleman parle ; morceau illisible
+// passé tout seul. Sortie directe vers les haut-parleurs : la musique n'entre pas dans les clips promo enregistrés (droits d'auteur).
+// Petit bandeau « ♪ Artiste – Titre » quelques secondes à chaque morceau (titres=non dans radio.txt pour le cacher). Coupée avec ?muet, ?rec, ?radio=0.
+const QSR=new URLSearchParams(location.search),MUS_OFF=QSR.has('muet')||QSR.has('rec')||QSR.get('radio')==='0';
+const MUS={cfg:null,pistes:[],sac:[],der:'',decks:[],cur:-1,bus:null,cible:-1,titre:'',titreAt:-1e9,erreurs:0,bloque:false,panne:false};
+const XF=3;   // durée du fondu enchaîné (s)
 function nettoyerTitre(t){return String(t||'').replace(/\s*[\(\[][^\)\]]*(clip|offici|video|vidéo|audio|lyric|visuali|paroles|music|prod)[^\)\]]*[\)\]]/gi,'').replace(/\s*(\||\/\/).*$/,'').replace(/\s+/g,' ').trim().slice(0,80);}
-async function radioDemarre(){radioStop();const c=RADIO.cfg;if(!c||!c.actif)return;
-  const reessai=()=>{RADIO.panne=performance.now();setTimeout(()=>{if(RADIO.cfg===c)radioDemarre();},60000);};
-  try{await ytApi();}catch(e){send({type:'radio',etat:'api'});return reessai();}
-  if(RADIO.cfg!==c)return;
-  const d=document.createElement('div');d.id='radio';document.body.appendChild(d);
-  const pv={autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,rel:0,playsinline:1,loop:1,origin:location.origin};
-  if(c.liste){pv.listType='playlist';pv.list=c.liste;}else pv.playlist=c.video;
-  Object.assign(RADIO,{erreurs:0,melange:false,panne:0,etat:-1,muet:false,volCur:null,volMis:-1});
-  const p=RADIO.p=new YT.Player(d,{width:TV.vw,height:TV.vh,videoId:c.video||undefined,playerVars:pv,events:{
-    onReady:()=>{if(RADIO.p!==p)return;RADIO.pret=true;try{p.unMute();p.setVolume(Math.round(RADIO.vol));p.playVideo();}catch(e){}placerRadio();
-      // son bloqué par le navigateur (pas de clic sur la page) : on joue en muet, un clic rendra le son
-      setTimeout(()=>{if(RADIO.p!==p||[1,3].includes(RADIO.etat))return;const A=sfx.ctx();
-        if(!A||A.state!=='running'){send({type:'radio',etat:'bloque'});RADIO.muet=true;try{p.mute();}catch(e){}}try{p.playVideo();}catch(e){}},7000);},
-    onStateChange:e=>{if(RADIO.p!==p)return;RADIO.etat=e.data;if(e.data!==1)return;RADIO.erreurs=0;
-      if(c.liste&&!RADIO.melange){const l=p.getPlaylist&&p.getPlaylist();if(l&&l.length>1){RADIO.melange=true;p.setShuffle(true);p.playVideoAt(0);return;}}   // ordre aléatoire
-      let v=null;try{v=p.getVideoData();}catch(x){}const t=nettoyerTitre(v&&v.title);if(t&&t!==RADIO.titre){RADIO.titre=t;RADIO.titreAt=performance.now();send({type:'radio',etat:'titre',titre:t});}},
-    onError:e=>{if(RADIO.p!==p)return;RADIO.erreurs++;let id='';try{id=(p.getVideoData()||{}).video_id||'';}catch(x){}send({type:'radio',etat:'erreur',code:e.data,id});
-      if(c.liste&&RADIO.erreurs<15)setTimeout(()=>{if(RADIO.p===p)try{p.nextVideo();}catch(x){}},900);
-      else{send({type:'radio',etat:'panne'});radioStop();reessai();}}}});
-  placerRadio();}
-// le lecteur (iframe) suit la position et l'échelle du canvas dans la fenêtre
-function placerRadio(){const f=document.getElementById('radio');if(!f||!f.style)return;const r=cv.getBoundingClientRect(),s=Math.min(r.width/W,r.height/H),ox=r.left+(r.width-W*s)/2,oy=r.top+(r.height-H*s)/2;
-  const k=[ox,oy,s].map(v=>v.toFixed(2)).join();if(k===RADIO.place)return;RADIO.place=k;
-  f.style.cssText=`position:fixed;left:${ox+TV.vx*s}px;top:${oy+TV.vy*s}px;width:${TV.vw*s}px;height:${TV.vh*s}px;border:0;border-radius:${8*s}px;z-index:2;pointer-events:none;background:#000`;}
-setInterval(placerRadio,1500);
-// volume : plus bas quand le gentleman parle (fondu doux)
-function radioTick(now){const p=RADIO.p;if(!p||!RADIO.pret||RADIO.muet)return;const cible=RADIO.vol*(now<talkUntil+300?.4:1);
-  RADIO.volCur=RADIO.volCur==null?cible:RADIO.volCur+(cible-RADIO.volCur)*.1;const v=Math.round(RADIO.volCur);if(v!==RADIO.volMis){RADIO.volMis=v;try{p.setVolume(v);}catch(e){}}}
-// le poste de télé (dessiné dans le canvas ; l'écran visible sans lecteur sert aux enregistrements promo et au chargement)
-function fondTV(){const {x,y,w,h,vx,vy,vw,vh}=TV,M=90,c=document.createElement('canvas');c.width=w+2*M;c.height=h+2*M;const g=c.getContext('2d');g.translate(M-x,M-y);const ax=x+w/2,ay=y+4;
-  g.lineCap='round';[[-72,-62],[66,-68]].forEach(([dx,dy])=>{g.strokeStyle='#2a1a12';g.lineWidth=4;g.beginPath();g.moveTo(ax,ay);g.lineTo(ax+dx,ay+dy);g.stroke();g.fillStyle=GOLD;g.beginPath();g.arc(ax+dx,ay+dy,5.5,0,7);g.fill();});
-  g.fillStyle='#3a2416';g.beginPath();g.ellipse(ax,ay+1,22,9,0,0,7);g.fill();
-  g.fillStyle='#2a1a12';[x+44,x+w-44].forEach(fx=>{g.beginPath();g.moveTo(fx-15,y+h-4);g.lineTo(fx+15,y+h-4);g.lineTo(fx+8,y+h+14);g.lineTo(fx-8,y+h+14);g.closePath();g.fill();});
-  g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=22;g.shadowOffsetY=8;const cg=g.createLinearGradient(x,y,x,y+h);cg.addColorStop(0,'#8e2436');cg.addColorStop(1,'#4a0d19');g.fillStyle=cg;roundRect(g,x,y,w,h,22);g.fill();
-  g.shadowBlur=0;g.shadowOffsetY=0;g.strokeStyle=GOLD;g.lineWidth=4;roundRect(g,x+2,y+2,w-4,h-4,20);g.stroke();
-  g.fillStyle='#07070d';roundRect(g,vx-4,vy-4,vw+8,vh+8,12);g.fill();
-  const sg=g.createRadialGradient(vx+vw/2,vy+vh/2,10,vx+vw/2,vy+vh/2,vw*.7);sg.addColorStop(0,'#232c5e');sg.addColorStop(1,'#07070d');g.fillStyle=sg;roundRect(g,vx,vy,vw,vh,8);g.fill();
-  c.M=M;return c;}
-function drawTV(g,now){const c=RADIO.cfg;if(!c||!c.actif||RADIO.panne)return;   // pas de musique (YouTube injoignable) : pas de poste à l'écran
-  const {x,y,w,h,vx,vy,vw,vh}=TV,F=TV.fond||(TV.fond=fondTV());g.drawImage(F,x-F.M,y-F.M);
-  // égaliseur + « RADIO » : visibles seulement quand le clip ne recouvre pas l'écran (chargement, panne, enregistrements promo)
-  if(!(RADIO.p&&RADIO.etat===1)||recording){for(let i=0;i<14;i++){const bh=10+Math.abs(Math.sin(now/180+i*1.7)+Math.sin(now/310+i*.6))*46;g.fillStyle=i%2?'#ff6f6a':'#ffb14d';roundRect(g,vx+26+i*22.5,vy+150-bh,14,bh,4);g.fill();}
-    g.fillStyle=CREAM;g.font=`bold 24px ${SERIF}`;g.textAlign='center';g.fillText('📻 RADIO',vx+vw/2,vy+186);}
-  // bandeau du titre en cours (défile s'il est trop long)
-  const t=RADIO.titre?'♪ '+RADIO.titre:"♪ Radio de l'atelier";g.font=`bold 22px ${SERIF}`;const tw=g.measureText(t).width,bx=x+18,bw=w-36,ty=vy+vh+29;
-  g.save();g.beginPath();g.rect(bx,vy+vh+5,bw,34);g.clip();g.fillStyle=now-RADIO.titreAt<1800?'#ffd34d':CREAM;g.textAlign='left';
-  if(tw<=bw)g.fillText(t,bx+(bw-tw)/2,ty);else{const off=(Math.max(0,now-RADIO.titreAt-1500)/1000*55)%(tw+70);g.fillText(t,bx-off,ty);g.fillText(t,bx-off+tw+70,ty);}
+function musDecks(){const A=sfx.ctx();if(!A)return false;if(MUS.bus)return true;
+  MUS.bus=A.createGain();MUS.bus.gain.value=0;MUS.bus.connect(A.destination);
+  for(let i=0;i<2;i++){const el=new Audio(),g=A.createGain(),d={el,g,piste:null,fin:false,annonce:false};el.preload='auto';g.gain.value=0;A.createMediaElementSource(el).connect(g);g.connect(MUS.bus);MUS.decks.push(d);
+    el.addEventListener('ended',()=>{if(MUS.cur===i&&d.piste&&!d.fin)musSuivant();});
+    el.addEventListener('playing',()=>{if(MUS.cur!==i||!d.piste)return;MUS.erreurs=0;if(d.annonce){d.annonce=false;   // titre annoncé quand le morceau joue vraiment
+      const titre=nettoyerTitre(d.piste.t);if(titre){MUS.titre=titre;MUS.titreAt=performance.now();send({type:'radio',etat:'titre',titre});}}});
+    el.addEventListener('error',()=>{const p=d.piste;if(!p)return;d.piste=null;if(MUS.cur!==i)return;send({type:'radio',etat:'erreur',f:p.f});
+      if(++MUS.erreurs>=Math.max(3,MUS.pistes.length)){MUS.panne=true;send({type:'radio',etat:'panne'});musStop();setTimeout(()=>{MUS.panne=false;musLance();},60000);}
+      else setTimeout(()=>{if(!MUS.panne)musSuivant();},400);});}
+  return true;}
+// ordre aléatoire sans répétition : chaque morceau passe une fois avant qu'on remélange (jamais deux fois de suite)
+function musPioche(){const L=MUS.pistes;if(!L.length)return null;MUS.sac=MUS.sac.filter(f=>L.some(p=>p.f===f));
+  if(!MUS.sac.length){const s=L.map(p=>p.f);for(let i=s.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[s[i],s[j]]=[s[j],s[i]];}if(s.length>1&&s[s.length-1]===MUS.der)s.unshift(s.pop());MUS.sac=s;}
+  const f=MUS.sac.pop();MUS.der=f;return L.find(p=>p.f===f);}
+function musSuivant(){const p=musPioche();if(!p||!musDecks())return;const A=sfx.ctx(),t=A.currentTime,old=MUS.decks[MUS.cur];
+  const enCours=!!(old&&old.piste&&!old.el.paused&&!old.el.ended);
+  if(old&&old.piste){old.fin=true;const pp=old.piste;old.g.gain.cancelScheduledValues(t);old.g.gain.setValueAtTime(old.g.gain.value,t);old.g.gain.linearRampToValueAtTime(0,t+XF);
+    setTimeout(()=>{if(old.piste===pp){old.piste=null;old.el.pause();}},XF*1000+250);}
+  const i=MUS.cur<0?0:1-MUS.cur,d=MUS.decks[i];d.piste=p;d.fin=false;d.annonce=true;MUS.cur=i;
+  d.g.gain.cancelScheduledValues(t);d.g.gain.setValueAtTime(enCours?0:1,t);if(enCours)d.g.gain.linearRampToValueAtTime(1,t+XF);
+  d.el.src='/musique/'+encodeURIComponent(p.f);const pr=d.el.play();
+  if(pr&&pr.catch)pr.catch(e=>{if(e&&e.name==='NotAllowedError'&&!MUS.bloque){MUS.bloque=true;send({type:'radio',etat:'bloque'});}});}
+function musStop(){MUS.decks.forEach(d=>{d.piste=null;d.fin=false;try{d.el.pause();d.el.removeAttribute('src');d.el.load();}catch(e){}});MUS.cur=-1;MUS.titre='';}
+function musLance(){if(MUS_OFF||MUS.panne)return;const c=MUS.cfg,d=MUS.decks[MUS.cur];if(!c||!c.actif||!MUS.pistes.length||(d&&d.piste))return;
+  if(!musDecks())return;MUS.erreurs=0;musSuivant();
+  setTimeout(()=>{const A=sfx.ctx();if(A&&A.state!=='running'&&!MUS.bloque){MUS.bloque=true;send({type:'radio',etat:'bloque'});}},7000);}
+function radioConfig(c){if(MUS_OFF||!c)c={actif:false};MUS.cfg=c;MUS.pistes=Array.isArray(c.pistes)?c.pistes:[];
+  if(!c.actif||!MUS.pistes.length)return musStop();
+  const d=MUS.decks[MUS.cur];if(d&&d.piste&&!MUS.pistes.some(p=>p.f===d.piste.f))musSuivant();else musLance();}   // morceau retiré du dossier : on passe au suivant
+// à chaque image : volume (baissé sous la voix du gentleman) et fondu enchaîné 3 s avant la fin du morceau
+function musTick(now){if(!MUS.bus)return;const A=sfx.ctx(),c=MUS.cfg;
+  const cible=c&&c.actif?(c.volume>=0?c.volume:35)/100*(now<talkUntil+300?.4:1):0;
+  if(Math.abs(cible-MUS.cible)>.001){MUS.cible=cible;MUS.bus.gain.setTargetAtTime(cible,A.currentTime,.12);}
+  const d=MUS.decks[MUS.cur];if(!d||!d.piste||d.fin)return;const el=d.el;
+  if(isFinite(el.duration)&&el.duration>XF*3&&!el.paused&&el.duration-el.currentTime<XF+.15)musSuivant();}
+// bandeau du morceau : 9 s au début, puis 6 s toutes les 75 s (pour les nouveaux arrivants) ; caché pendant les clips promo
+const MUSB={x:398,y:1644,w:362,h:58};
+function drawMusique(g,now){const c=MUS.cfg;if(!MUS.titre||recording||!c||!c.actif||c.titres===false)return;const a=(now-MUS.titreAt)/1000;if(a<0)return;
+  let lt,D;if(a<9){lt=a;D=9;}else{const b=(a-9)%75;if(b<69)return;lt=b-69;D=6;}
+  const al=Math.max(0,Math.min(1,lt/.45,(D-lt)/.6)),e=1-Math.pow(1-Math.min(1,lt/.45),3),{x,w,h}=MUSB,y=MUSB.y+(1-e)*22;
+  g.save();g.globalAlpha=al;g.fillStyle='rgba(42,8,18,.88)';roundRect(g,x,y,w,h,h/2);g.fill();g.strokeStyle=GOLD;g.lineWidth=2.5;roundRect(g,x+1.5,y+1.5,w-3,h-3,h/2-1.5);g.stroke();
+  for(let i=0;i<4;i++){const bh=8+Math.abs(Math.sin(now/170+i*1.9))*22;g.fillStyle=i%2?'#ff6f6a':'#ffd34d';roundRect(g,x+24+i*10,y+h/2-bh/2,6,bh,3);g.fill();}
+  const t=MUS.titre,bx=x+74,bw=w-74-26;g.font=`bold 23px ${SERIF}`;const tw=g.measureText(t).width;
+  g.beginPath();g.rect(bx,y,bw,h);g.clip();g.fillStyle=CREAM;g.textAlign='left';const ty=y+h/2+8;
+  if(tw<=bw)g.fillText(t,bx,ty);else{const off=(Math.max(0,lt-1.2)*60)%(tw+60);g.fillText(t,bx-off,ty);g.fillText(t,bx-off+tw+60,ty);}
   g.restore();g.textAlign='left';}
 
 // ---------- feux d'artifice au-dessus de la tour Eiffel
@@ -863,7 +856,7 @@ let lastTalk=performance.now(),sayIdx=0;
 const SAYS_ARC=['🎨 Commente pour avoir ton portrait !','⭐ Abonne-toi = +20 places dans la file !','🖌️ Chaque portrait est peint en direct','🏛️ Bienvenue sur les Champs-Élysées !'];
 function idleTalk(now){if(toasts.length){lastTalk=now;return;}if(now-lastTalk>14000){toasts.push({say:(SCENE==='arc'?SAYS_ARC:SAYS)[sayIdx++%SAYS.length],t:0});say('idle');lastTalk=now;}}
 
-// ---------- audio : bruitages (Web Audio, libres de droits) ; la musique vient de la radio (plus haut)
+// ---------- audio : bruitages (Web Audio, libres de droits) ; la musique vient du dossier « musique » (plus haut)
 const sfx=(()=>{let A,master,rev;
   function init(){if(A)return;A=new (window.AudioContext||window.webkitAudioContext)();master=A.createGain();master.gain.value=.9;master.connect(A.destination);
     rev=A.createConvolver();const L=A.sampleRate*2.2,b=A.createBuffer(2,L,A.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3);}rev.buffer=b;
@@ -894,7 +887,7 @@ async function say(cat,prob=1,prio=false){
   if(!voixList||!voixList[cat]||Math.random()>prob)return;const now=performance.now();if(now<talkUntil&&!prio)return;
   const list=voixList[cat],f=list[Math.floor(Math.random()*list.length)];sfx.start();const A=sfx.ctx(),b=await voiceBuf(f);if(!A||!b)return;
   const src=A.createBufferSource(),g=A.createGain();g.gain.value=1.1;src.buffer=b;src.connect(g);g.connect(sfx.out());src.start();talkUntil=performance.now()+b.duration*1000;if(voixTextes[f])speech={text:voixTextes[f],t:performance.now(),until:talkUntil+900};}
-sfx.start();['click','keydown'].forEach(e=>addEventListener(e,()=>{sfx.start();if(RADIO.p&&RADIO.muet){RADIO.muet=false;try{RADIO.p.unMute();}catch(x){}}}));
+sfx.start();['click','keydown'].forEach(e=>addEventListener(e,()=>{sfx.start();if(MUS.bloque){MUS.bloque=false;const d=MUS.decks[MUS.cur];if(d&&d.piste)d.el.play().catch(()=>{});else musLance();}}));
 
 // ---------- connexion au serveur
 let themeFin=0;   // instant (performance.now) du prochain changement de décor, donné par le serveur
@@ -921,7 +914,7 @@ function connect(){ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}:
 connect();
 // cadrage : taille réelle de la page (source « Lien » de LIVE Studio) -> fenêtre du serveur ; en paysage, mode d'emploi
 // affiché dans la bande à côté de l'image (hors du cadre vertical)
-let ecranT=0;addEventListener('resize',()=>{clearTimeout(ecranT);ecranT=setTimeout(()=>{send({type:'ecran',w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1});aideCadrage();placerRadio();},400);});
+let ecranT=0;addEventListener('resize',()=>{clearTimeout(ecranT);ecranT=setTimeout(()=>{send({type:'ecran',w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1});aideCadrage();},400);});
 function aideCadrage(){let d=document.getElementById('aide-cadrage');const bande=(innerWidth-Math.min(innerWidth,innerHeight*W/H))/2;
   if(bande<170){if(d)d.style.display='none';return;}
   if(!d){d=document.createElement('div');d.id='aide-cadrage';d.style.cssText='position:fixed;left:2vw;top:50%;transform:translateY(-50%);color:#fff;background:#6b1626;border:3px solid #d4af37;border-radius:14px;padding:1.2vh 1vw;font:600 clamp(12px,2vh,26px)/1.35 Georgia,serif';document.body.appendChild(d);}

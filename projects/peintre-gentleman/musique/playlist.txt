@@ -1,0 +1,54 @@
+# Ta playlist (une ligne = « Artiste – Titre »). Elle sert de liste de courses : au démarrage, le programme dit
+# combien de ces morceaux sont dans le dossier et lesquels manquent (fichier manquants.txt).
+# La musique jouée, c'est TOUT ce qui est dans le dossier musique, en aléatoire : ajoute ou retire des fichiers quand tu veux.
+
+Gims – Sois pas timide
+SDM – Bolide allemand
+Ninho – La vie qu'on mène
+Gims – Spider
+Tiakola – Meuda
+PNL – Au DD
+Gazo – DIE
+Jul – Tchikita
+SCH – Autobahn
+Gims – Ciel
+Hamza – Fade Up
+Ninho – Jefe
+SDM – Mr.Ocho
+Damso – Macarena
+Gims – Est-ce que tu m'aimes ?
+PLK – Pilote
+Tiakola – Si j'savais
+Jul – Wesh alors
+Zola – Amber
+PNL – À l'ammoniaque
+Gims – Bella
+Niska – Réseaux
+Werenoi – Laboratoire
+Ninho – Lettre à une femme
+Gims – Sapés comme jamais
+SCH – Bande organisée
+Dinos – Helsinki
+Koba LaD – Train de vie
+Gims – Ninao
+Naps – La Kiffance
+Damso – Amnésie
+Gazo – Drill FR 4
+Jul – J'ai tout su
+Leto – Macaroni
+Soolking – Suavemente
+Ninho – Maman ne le sait pas
+Gims – Jusqu'ici tout va bien
+Josman – J'aime bien !
+Djadja & Dinaz – J'fais mes affaires
+Gims – T'avais raison
+Heuss L'enfoiré – Moulaga
+PNL – Deux frères
+Hamza – Nocif
+Ninho – Zipette
+Gims – Parisienne
+Kaaris – Chargé
+Tiakola – Gasolina
+Jul – J'oublie tout
+SDM – ÇA CHAUFFE
+La Rvfleuze – Argent Sale

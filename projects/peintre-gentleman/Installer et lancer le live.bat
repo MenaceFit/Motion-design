@@ -161,21 +161,29 @@ if /i "%SCENE%"=="arc" if not exist "public\assets\arc\arc_nuit.jpg" (
 )
 echo  [OK] Decor : %SCENE%
 
-rem ---------- 7b) musique : radio des hits du moment (playlist YouTube de radio.txt) ou rien (dernier choix garde)
+rem ---------- 7b) musique : les morceaux du dossier musique, son seul (pas de clip), ou rien (dernier choix garde)
+if not exist "musique" mkdir "musique"
 set "RADIO_CHOIX=1"
 if exist "radio_choix.txt" set /p RADIO_CHOIX=<"radio_choix.txt"
 if not "%RADIO_CHOIX%"=="2" set "RADIO_CHOIX=1"
+set "NB_MUS=0"
+for %%F in ("musique\*.mp3" "musique\*.m4a" "musique\*.aac" "musique\*.ogg" "musique\*.opus" "musique\*.wav" "musique\*.flac") do set /a NB_MUS+=1
 echo.
-echo   Musique du live :
-echo   [1] Radio : hits du moment (playlist YouTube, a changer dans radio.txt)
+echo   Musique du live (son seul, aucun clip a l'ecran) :
+echo   [1] Musique : les morceaux du dossier musique - %NB_MUS% fichier(s)
 echo   [2] Pas de musique
 choice /c 12 /n /t 15 /d %RADIO_CHOIX% /m "  Ton choix : 1 ou 2 (le dernier choix tout seul dans 15 s) : "
 if errorlevel 2 (set "RADIO_CHOIX=2") else (set "RADIO_CHOIX=1")
 >"radio_choix.txt" echo %RADIO_CHOIX%
 set "RADIO="
 if "%RADIO_CHOIX%"=="2" set "RADIO=non"
-if "%RADIO_CHOIX%"=="1" echo  [OK] Radio : hits du moment. [!] Musique protegee : TikTok peut couper le son ou restreindre le live ; si ca arrive, relance avec le choix 2.
 if "%RADIO_CHOIX%"=="2" echo  [OK] Pas de musique
+if "%RADIO_CHOIX%"=="1" if not "%NB_MUS%"=="0" echo  [OK] Musique : %NB_MUS% morceaux en aleatoire et en boucle. [!] Musique protegee : TikTok peut couper le son ou restreindre le live ; si ca arrive, relance avec le choix 2.
+if "%RADIO_CHOIX%"=="1" if "%NB_MUS%"=="0" (
+  echo  [!] Le dossier musique est vide : mets-y tes MP3 ^(ta liste : musique\playlist.txt^). Le dossier va s'ouvrir.
+  echo      Tu peux les ajouter pendant le live : ils seront pris en compte tout seuls.
+  start "" "%CD%\musique"
+)
 
 rem ---------- 8) lancement
 echo.
@@ -197,7 +205,7 @@ echo    2. Adresse : http://localtest.me:8765
 echo    3. Clic droit sur la source, Proprietes : Resolution personnalisee 1080 x 1920
 echo       puis clic droit : Ajuster a l'ecran (PAS "Remplir l'ecran" : image floue)
 echo    4. Demarre ton live : le peintre s'y connecte tout seul (nouvel essai toutes les 20 s).
-echo    5. Son : active le son de la source Lien (voix du gentleman, pinceau, radio).
+echo    5. Son : active le son de la source Lien (voix du gentleman, pinceau, musique).
 echo.
 echo  La fenetre "Peintre - serveur" te dit tout :
 echo    - "CONNECTE au live" puis une ligne [CHAT] pour chaque commentaire recu ;
