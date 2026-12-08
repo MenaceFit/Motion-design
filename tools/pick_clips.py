@@ -182,6 +182,9 @@ def build_edit(clips, out_mp4, fps=30):
         fc.append(f"[{i}:v]{info['pre']}fps={fps},scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
                   f"pad=1920:1080:(ow-iw)/2:(oh-ih)/2,"
                   + (f"crop=iw/{z}:ih/{z},scale=1920:1080:flags=lanczos," if (z := float(c.get("zoom", 1) or 1)) > 1 else "")
+                  # top : fraction retirée en haut (score TV / logo de chaîne), côtés rognés d'autant (même ratio)
+                  + (f"crop=iw*{1 - tp:.4f}:ih*{1 - tp:.4f}:iw*{tp / 2:.4f}:ih*{tp:.4f},scale=1920:1080:flags=lanczos,"
+                     if (tp := float(c.get("top", 0) or 0)) > 0 else "")
                   + f"setsar=1,trim=end_frame={n},setpts=PTS-STARTPTS[v{i}]")
     fc.append("".join(f"[v{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0,format=yuv420p[v]")
     sh(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]",
