@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faith Studio</title>
+<style>
+  :root { --bg:#0d0d0f; --panel:#17171b; --line:#2a2a31; --txt:#ececf1; --mut:#9a9aa6; --acc:#f5d547; --ok:#5ad19a; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:18px 28px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:20px; margin:0; letter-spacing:.3px; }
+  .pill { font-size:12px; padding:4px 10px; border-radius:99px; border:1px solid var(--line); color:var(--mut); }
+  .pill.on { color:var(--ok); border-color:#2f6b52; }
+  .pill.off { color:var(--acc); border-color:#6b5b1f; cursor:pointer; }
+  header .sp { flex:1; }
+  button { font:inherit; cursor:pointer; border-radius:10px; border:1px solid var(--line); background:#222228; color:var(--txt); padding:8px 14px; }
+  button:hover { border-color:#4a4a55; }
+  button.primary { background:var(--acc); color:#111; border:none; font-weight:700; padding:12px 22px; font-size:16px; }
+  button.primary:disabled { opacity:.5; cursor:default; }
+  main { max-width:1180px; margin:0 auto; padding:24px 28px 80px; }
+  #drop { border:2px dashed #3a3a44; border-radius:16px; padding:18px; background:var(--panel); transition:.15s; }
+  #drop.over { border-color:var(--acc); background:#1d1c16; }
+  #drop textarea { width:100%; min-height:86px; resize:vertical; background:transparent; border:none; outline:none; color:var(--txt); font:inherit; font-size:16px; }
+  #drop .hint { color:var(--mut); font-size:13px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  #uploads span { display:inline-block; background:#24242b; border-radius:8px; padding:3px 9px; margin:6px 6px 0 0; font-size:13px; }
+  .opts { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end; margin:16px 0 8px; }
+  .opt label.t { display:block; font-size:12px; color:var(--mut); margin-bottom:6px; text-transform:uppercase; letter-spacing:.6px; }
+  .chips { display:flex; gap:6px; }
+  .chip { padding:7px 12px; border-radius:99px; border:1px solid var(--line); background:#1c1c21; color:var(--mut); user-select:none; cursor:pointer; }
+  .chip.sel { color:#111; background:var(--txt); border-color:var(--txt); font-weight:600; }
+  select, input[type=text], input[type=password] { font:inherit; background:#1c1c21; color:var(--txt); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .jobs { margin-top:30px; display:flex; flex-direction:column; gap:18px; }
+  .job { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px 18px; }
+  .job .top { display:flex; gap:12px; align-items:center; }
+  .job .title { font-weight:650; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .stage { font-size:13px; color:var(--mut); display:flex; align-items:center; gap:8px; }
+  .stage.done { color:var(--ok); } .stage.error { color:var(--bad); }
+  .spin { width:13px; height:13px; border:2px solid #555; border-top-color:var(--acc); border-radius:50%; animation:s 0.8s linear infinite; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  details { margin-top:10px; } summary { color:var(--mut); font-size:13px; cursor:pointer; }
+  pre { background:#0f0f12; border-radius:10px; padding:10px; font-size:12px; max-height:260px; overflow:auto; white-space:pre-wrap; color:#c9c9d3; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:16px; margin-top:14px; }
+  .vid { background:#111114; border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+  .vid video { width:100%; aspect-ratio:9/16; background:#000; display:block; }
+  .vid .b { padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .acc { font-size:12px; color:var(--acc); font-weight:700; text-transform:uppercase; letter-spacing:.6px; }
+  .qc { font-size:11px; color:var(--mut); float:right; } .qc.bad { color:var(--bad); }
+  .cap { font-size:13px; color:#d8d8e0; white-space:pre-wrap; background:#18181d; border-radius:8px; padding:8px; }
+  .row { display:flex; gap:8px; } .row button, .row a { flex:1; text-align:center; font-size:13px; padding:7px; }
+  a.btn { color:var(--txt); text-decoration:none; border:1px solid var(--line); border-radius:10px; background:#222228; }
+  .empty { color:var(--mut); text-align:center; padding:40px 0; }
+  dialog { background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:16px; width:min(560px,92vw); padding:22px; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  dialog h2 { margin:0 0 6px; font-size:18px; }
+  dialog p { color:var(--mut); font-size:13px; margin:6px 0 14px; }
+  dialog .f { margin-bottom:16px; } dialog input { width:100%; }
+  .err { color:var(--bad); font-size:14px; margin-top:8px; min-height:1em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Faith Studio</h1>
+  <span id="aiPill" class="pill">IA…</span>
+  <span class="sp"></span>
+  <button id="btnSettings">Réglages</button>
+</header>
+
+<main>
+  <div id="drop">
+    <textarea id="links" placeholder="Colle ou glisse ici un ou plusieurs liens YouTube, TikTok ou Instagram (scene pack, edit, compilation)…"></textarea>
+    <div class="hint">
+      <span>…ou dépose un fichier vidéo de ton ordinateur.</span>
+      <label style="cursor:pointer;color:var(--txt);text-decoration:underline">choisir un fichier<input id="file" type="file" accept="video/*" multiple hidden></label>
+    </div>
+    <div id="uploads"></div>
+  </div>
+
+  <div class="opts">
+    <div class="opt"><label class="t">Comptes</label><div class="chips" id="accChips"></div></div>
+    <div class="opt"><label class="t">Vidéos par compte</label>
+      <select id="videos"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="0">Max</option></select></div>
+    <div class="opt"><label class="t">Durée</label>
+      <select id="duration"><option>10</option><option>12</option><option selected>15</option><option>20</option></select> s</div>
+    <div class="opt"><label class="t">Choix des clips</label>
+      <div class="chips" id="aiChips"><span class="chip sel" data-v="1">IA</span><span class="chip" data-v="0">Mesures seules</span></div></div>
+    <div class="opt"><label class="t">Texte à l'écran</label>
+      <div class="chips" id="textChips"><span class="chip sel" data-v="ia">Écrit par l'IA</span><span class="chip" data-v="ref">Phrase des références</span></div></div>
+    <span style="flex:1"></span>
+    <button class="primary" id="go">Créer les vidéos</button>
+  </div>
+  <div class="err" id="err"></div>
+
+  <div class="jobs" id="jobs"><div class="empty">Aucune tâche pour l'instant. Colle un lien et lance.</div></div>
+</main>
+
+<dialog id="dlg">
+  <h2>Réglages</h2>
+  <div class="f">
+    <label class="t" style="font-size:12px;color:var(--mut)">CLÉ API CLAUDE</label>
+    <input type="password" id="key" placeholder="sk-ant-…">
+    <p>Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur ton ordinateur
+      (fichier studio/config.json). Sans clé, le Studio choisit les clips par les mesures et utilise les textes de la config.
+      Laisse vide et enregistre pour l'effacer.</p>
+  </div>
+  <div class="f">
+    <label class="t" style="font-size:12px;color:var(--mut)">COOKIES DU NAVIGATEUR (INSTAGRAM / TIKTOK PRIVÉS)</label>
+    <select id="cookies"><option value="">Aucun</option><option value="chrome">Chrome</option><option value="edge">Edge</option>
+      <option value="firefox">Firefox</option><option value="brave">Brave</option><option value="safari">Safari</option></select>
+    <p>Instagram demande souvent d'être connecté : choisis le navigateur où tu es connecté (ferme-le avant de lancer si le téléchargement échoue).</p>
+  </div>
+  <div class="row"><button id="dlgCancel">Fermer</button><button id="dlgSave" class="primary" style="font-size:14px;padding:8px">Enregistrer</button></div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+let uploads = [], state = null, accSel = null;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function chipGroup(el, multi) {
+  el.addEventListener("click", e => {
+    const c = e.target.closest(".chip"); if (!c) return;
+    if (multi) { c.classList.toggle("sel"); if (!el.querySelector(".sel")) c.classList.add("sel"); }
+    else { el.querySelectorAll(".chip").forEach(x => x.classList.remove("sel")); c.classList.add("sel"); }
+    if (el.id === "aiChips") $("#textChips").style.opacity = val("#aiChips") === "1" ? 1 : .4;
+  });
+}
+const val = s => $(s).querySelector(".sel")?.dataset.v;
+chipGroup($("#aiChips")); chipGroup($("#textChips")); chipGroup($("#accChips"), true);
+
+// ── dépôt de liens / fichiers ──
+const drop = $("#drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove("over")));
+drop.addEventListener("drop", e => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length) { [...e.dataTransfer.files].forEach(upload); return; }
+  const t = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+  if (t) $("#links").value = ($("#links").value.trim() + "\n" + t.trim()).trim();
+});
+$("#file").addEventListener("change", e => [...e.target.files].forEach(upload));
+
+async function upload(f) {
+  const tag = document.createElement("span"); tag.textContent = `⇡ ${f.name}…`; $("#uploads").append(tag);
+  try {
+    const r = await fetch(`/api/upload?name=${encodeURIComponent(f.name)}`, { method:"POST", body:f });
+    const j = await r.json(); uploads.push(j.path); tag.textContent = `🎞 ${f.name}`;
+  } catch { tag.textContent = `✗ ${f.name}`; }
+}
+
+// ── lancement ──
+$("#go").addEventListener("click", async () => {
+  $("#err").textContent = "";
+  const accounts = [...$("#accChips").querySelectorAll(".sel")].map(c => c.dataset.v);
+  const body = { text: $("#links").value, uploads, accounts, videos: +$("#videos").value,
+                 duration: +$("#duration").value, ai: val("#aiChips") === "1", text_mode: val("#textChips") };
+  $("#go").disabled = true;
+  try {
+    const r = await fetch("/api/jobs", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) { $("#err").textContent = j.error || "Erreur"; return; }
+    $("#links").value = ""; uploads = []; $("#uploads").innerHTML = "";
+    refresh();
+  } finally { $("#go").disabled = false; }
+});
+
+// ── réglages ──
+const dlg = $("#dlg");
+$("#btnSettings").onclick = () => { $("#key").value = ""; $("#key").placeholder = state?.key_hint ? `enregistrée (${state.key_hint})` : "sk-ant-…"; $("#cookies").value = state?.cookies || ""; dlg.showModal(); };
+$("#aiPill").onclick = () => { if (!state?.ai_ready) $("#btnSettings").click(); };
+$("#dlgCancel").onclick = () => dlg.close();
+$("#dlgSave").onclick = async () => {
+  const d = { cookies: $("#cookies").value };
+  if ($("#key").value.trim() || !state?.key_hint) d.api_key = $("#key").value;
+  await fetch("/api/settings", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(d) });
+  dlg.close(); refresh();
+};
+
+// ── affichage des tâches ──
+const open = {};
+function render() {
+  if (!accSel) {
+    accSel = true;
+    $("#accChips").innerHTML = Object.entries(state.accounts).map(([k,v]) => `<span class="chip sel" data-v="${esc(k)}">${esc(v.replace("Compte ",""))}</span>`).join("");
+  }
+  const p = $("#aiPill");
+  p.className = "pill " + (state.ai_ready ? "on" : "off");
+  p.textContent = state.ai_ready ? "IA Claude connectée" : "IA non configurée — ajouter une clé";
+  const box = $("#jobs");
+  if (!state.jobs.length) { box.innerHTML = `<div class="empty">Aucune tâche pour l'instant. Colle un lien et lance.</div>`; return; }
+  // garder la lecture vidéo en cours : on ne reconstruit une carte que si elle a changé
+  box.querySelector(".empty")?.remove();
+  state.jobs.forEach((j, i) => {
+    const sig = JSON.stringify([j.status, j.stage, j.log.length, j.videos.length]);
+    let el = document.getElementById("job-" + j.id);
+    if (el && el.dataset.sig === sig) return;
+    const wasOpen = el?.querySelector("details")?.open;
+    const html = jobHTML(j, wasOpen ?? (j.status !== "done"));
+    if (!el) { el = document.createElement("div"); el.className = "job"; el.id = "job-" + j.id; box.insertBefore(el, box.children[i] || null); }
+    if (el.dataset.vids === String(j.videos.length) && el.querySelector(".grid")) {
+      el.querySelector(".head").innerHTML = headHTML(j);
+      const pre = el.querySelector("pre"); if (pre) { pre.textContent = j.log.join("\n"); pre.scrollTop = pre.scrollHeight; }
+    } else {
+      el.innerHTML = html;
+      const pre = el.querySelector("pre"); if (pre) pre.scrollTop = pre.scrollHeight;
+    }
+    el.dataset.sig = sig; el.dataset.vids = String(j.videos.length);
+  });
+}
+function headHTML(j) {
+  const cls = j.status === "done" ? "done" : j.status === "error" ? "error" : "";
+  const sp = (j.status === "running" || j.status === "queued") ? `<span class="spin"></span>` : "";
+  const n = j.videos.length ? ` · ${j.videos.length} vidéo(s)` : "";
+  return `<div class="top"><div class="title">${esc(j.title || j.sources.join("  ·  "))}</div>
+    ${j.status === "running" || j.status === "queued" ? `<button onclick="act('${j.id}','cancel')">Annuler</button>` : ""}
+    <button onclick="act('${j.id}','open')">Ouvrir le dossier</button></div>
+    <div class="stage ${cls}">${sp}${esc(j.stage)}${n} · ${j.opts.ai ? "IA" : "mesures"} · ${j.opts.videos || "max"} par compte · ${j.opts.duration} s</div>`;
+}
+function jobHTML(j, logOpen) {
+  const vids = j.videos.map(v => `<div class="vid">
+      <video src="${v.url}" controls preload="metadata" playsinline></video>
+      <div class="b"><div><span class="acc">${esc(v.label)}</span><span class="qc ${v.qc === "ÉCHEC" ? "bad" : ""}">QC ${esc(v.qc || "?")}</span></div>
+        ${v.text ? `<div style="font-weight:650">« ${esc(v.text.replace(/\n/g, " "))} »</div>` : ""}
+        <div class="cap">${esc(v.caption)}</div>
+        <div class="row"><button onclick="copyCap(this)" data-cap="${esc(v.caption)}">Copier la légende</button>
+          <a class="btn" href="${v.url}?dl=1">Télécharger</a></div></div></div>`).join("");
+  return `<div class="head">${headHTML(j)}</div>${vids ? `<div class="grid">${vids}</div>` : ""}
+    <details ${logOpen ? "open" : ""}><summary>Journal</summary><pre>${esc(j.log.join("\n"))}</pre></details>`;
+}
+async function act(id, what) { await fetch(`/api/jobs/${id}/${what}`, { method:"POST" }); refresh(); }
+async function copyCap(b) { await navigator.clipboard.writeText(b.dataset.cap); const t = b.textContent; b.textContent = "Copié ✓"; setTimeout(() => b.textContent = t, 1200); }
+
+async function refresh() {
+  try { state = await (await fetch("/api/state")).json(); render(); } catch {}
+}
+refresh(); setInterval(refresh, 1500);
+</script>
+</body>
+</html>

@@ -491,8 +491,8 @@ def process(src, account, acfg, st, a, cache):
                   f"audio {audio_mode}{' ' + track.name + f' @{offset:.1f}s' if track and audio_mode == 'music' else ''}")
             encode_part(src, info, s, nframes, chain, png, wav, mp4, st, a.reverse, a.crf, a.preset)
 
-            caption = acfg["captions"][n % len(acfg["captions"])]
-            tags = " ".join(acfg["hashtags"][n % len(acfg["hashtags"])])
+            caption = a.caption or acfg["captions"][n % len(acfg["captions"])]
+            tags = a.hashtags or " ".join(acfg["hashtags"][n % len(acfg["hashtags"])])
             (out_dir / f"{name}.txt").write_text(f"{caption}\n\n{tags}\n", encoding="utf-8")
             qc_status, qc_txt = ("non lancé", "") if a.no_qc else run_qc(mp4, st)
             print(f"    QC : {qc_status}")
@@ -537,6 +537,8 @@ def main():
     g.add_argument("--no-mirror", action="store_true"); g.add_argument("--reverse", action="store_true", help="lecture à l'envers")
     g.add_argument("--text", help="remplace les phrases de la config (\\n = retour ligne)")
     g.add_argument("--sticker"); g.add_argument("--no-sticker", action="store_true")
+    g.add_argument("--caption", help="légende TikTok (remplace la rotation de la config)")
+    g.add_argument("--hashtags", help="hashtags séparés par des espaces (remplace la rotation)")
     g = p.add_argument_group("audio")
     g.add_argument("--audio", default="music", choices=["music", "gen", "original", "none"])
     g.add_argument("--music", help="fichier ou dossier de musiques (remplace music_dir)")

@@ -267,3 +267,21 @@ compte avec les meilleurs clips.
 - `pick_clips` : doublon aussi si deux plans consécutifs du même pack (< 1 s) ont des couleurs
   proches (même moment, autre cadrage — vu à la relecture : Neymar en larmes dans 2 vidéos).
 - 28 clips uniques → 4 vidéos de 14,6–15,3 s, 27 plans utilisés, 0 répété ; QC OK.
+
+## 2026-12-08 — Faith Studio : appli locale « colle un lien → vidéos », IA Claude
+- `studio/app.py` + `studio/index.html` : serveur local (127.0.0.1 uniquement, requêtes d'autres
+  origines refusées), dépôt de liens/fichiers, file de tâches, journal en direct, aperçus vidéo,
+  copie des légendes, téléchargement. Lanceurs/installeurs Windows (.bat) et Mac (.command).
+- `tools/fetch_video.py` : yt-dlp (≤ 1080p, mp4), cookies navigateur pour Instagram, deno pour
+  YouTube, ffmpeg auto via static-ffmpeg. **Non testé sur un vrai lien ici** (YouTube/TikTok/Instagram
+  bloqués par le proxy du conteneur) : seul le chemin d'erreur est vérifié.
+- `tools/ai_director.py` : Claude (claude-opus-5-5, fallback serveur, sortie JSON à schéma strict)
+  reçoit des planches de 8 clips × 3 images (début/milieu/fin) et rend : clips rejetés (texte,
+  logo, watermark, bandeau TV, coupe au milieu), répartition sans réutilisation, ordre, phrase,
+  légende, hashtags. Garde-fous dans le code (ids, doublons, durée) + complément par les mesures.
+- `pick_clips.py --ai --text-mode ia|ref --videos 0` (max) ; `faith_edit.py --caption --hashtags`.
+- Test de bout en bout avec un **faux serveur Claude local** (pas de clé ici) : requête conforme
+  (modèle, beta fallback, effort, 2 planches), rendu des 2 vidéos via le Studio, QC OK. Sans clé :
+  retombe sur la sélection mesurée avec un message clair.
+- Planche de test : l'IA a sous les yeux ce que les mesures ratent (bandeau de score TV sur un
+  clip, coupe non détectée au milieu d'un autre) → règles ajoutées au prompt.

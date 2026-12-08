@@ -221,12 +221,17 @@ def main():
     p.add_argument("--clip", type=float, default=2.5, help="durée d'un clip (s)")
     p.add_argument("--min-shot", type=float, default=1.2, help="plans plus courts ignorés (s)")
     p.add_argument("--dedupe", type=float, default=0.85, help="seuil de similarité couleur (0–1) pour doublon")
-    p.add_argument("--videos", type=int, default=1, help="nombre de vidéos distinctes par compte")
+    p.add_argument("--videos", type=int, default=1, help="nombre de vidéos distinctes par compte (0 = le maximum sans réutiliser de clip)")
     p.add_argument("--same", action="store_true", help="mêmes clips pour tous les comptes")
     p.add_argument("--out", default="renders/faith/picks")
     p.add_argument("--dry-run", action="store_true", help="classement + planche, sans montage")
     p.add_argument("--render", action="store_true", help="enchaîner tools/faith_edit.py --whole")
     p.add_argument("--faith", default="", help='options passées à faith_edit.py, ex. --faith="--grade moody"')
+    p.add_argument("--ai", action="store_true", help="Claude regarde les clips, choisit, ordonne et écrit textes + légendes")
+    p.add_argument("--text-mode", default="ia", choices=["ia", "ref"],
+                   help="avec --ai : ia = phrase originale par vidéo · ref = phrase fixe des références")
+    p.add_argument("--title", default="", help="titre de la source (aide l'IA : nom du joueur, contexte)")
+    p.add_argument("--config", default="templates/faith-edit/accounts.json")
     a = p.parse_args()
 
     files = []
@@ -237,9 +242,6 @@ def main():
     if not files:
         sys.exit("Aucune vidéo.")
     base = [x.strip() for x in a.accounts.split(",") if x.strip()]
-    # un « slot » par vidéo : chretien_v1, musulman_v1, chretien_v2… (classement réparti à tour de rôle)
-    accounts = [f"{acc}_v{k}" if a.videos > 1 else acc for k in range(1, a.videos + 1) for acc in base]
-    acc_of = {s_: (s_.rsplit("_v", 1)[0] if a.videos > 1 else s_) for s_ in accounts}
     out = rel(a.out); out.mkdir(parents=True, exist_ok=True)
 
     packs = []
@@ -250,7 +252,14 @@ def main():
         packs.append((info, rows, shots))
     clips = dedupe(score_shots(packs, a.clip), a.dedupe)
     dur = lambda cl: sum(c["t1"] - c["t0"] for c in cl)
-    print(f"\n{len(clips)} clips candidats après dédoublonnage")
+    print(f"\n{len(clips)} clips candidats après dédoublonnage ({dur(clips):.0f} s)")
+    if a.videos <= 0:  # « max » : autant de vidéos que le matériel permet sans réutiliser un clip
+        usable = dur(clips) * (0.8 if a.ai else 0.95)   # marge : l'IA écarte une partie des clips
+        a.videos = int(max(1, min(10, usable // (len(base) * a.duration))))
+        print(f"  mode max → {a.videos} vidéo(s) par compte")
+    # un « slot » par vidéo : chretien_v1, musulman_v1, chretien_v2… (classement réparti à tour de rôle)
+    accounts = [f"{acc}_v{k}" if a.videos > 1 else acc for k in range(1, a.videos + 1) for acc in base]
+    acc_of = {s_: (s_.rsplit("_v", 1)[0] if a.videos > 1 else s_) for s_ in accounts}
     pools = {acc: [] for acc in (accounts[:1] if a.same else accounts)}
     for c in clips:  # tour à tour : le compte le moins rempli prend le meilleur clip restant
         open_ = [acc for acc in pools if dur(pools[acc]) < a.duration - 0.3]
@@ -260,7 +269,24 @@ def main():
         pools[target].append(c)
     if a.same:
         pools = {acc: list(pools[accounts[0]]) for acc in accounts}
-    sel = {}
+    sel, extra_meta = {}, {}
+    if a.ai:
+        try:
+            import ai_director
+            cfg = json.loads(rel(a.config).read_text(encoding="utf-8"))
+            print("\n▶ sélection par l'IA")
+            ai = ai_director.plan(clips, accounts, acc_of, cfg["accounts"], a.duration, a.text_mode,
+                                  title=a.title or files[0].stem,
+                                  font_path=ROOT / "templates/faith-edit/fonts/TikTokSans_700Bold.ttf")
+            for acc in accounts:
+                if ai[acc]["clips"]:
+                    sel[acc] = ai[acc]["clips"]
+                    extra_meta[acc] = {k: ai[acc][k] for k in ("text", "caption", "hashtags", "why")}
+                    print(f"  {acc} : « {ai[acc]['text'].replace(chr(10), ' / ')} » — {ai[acc]['why']}")
+            pools = {}
+        except Exception as e:  # noqa: BLE001 — IA indisponible ou réponse invalide : on garde les mesures
+            print(f"  ⚠ IA indisponible : {e} → sélection par les mesures")
+            sel, extra_meta = {}, {}
     for acc, mine in pools.items():
         for c in clips:  # pas assez de clips uniques : on complète avec ceux des autres comptes
             if dur(mine) >= a.duration - 0.3:
@@ -282,6 +308,8 @@ def main():
         jpg = out / f"{stem}_clips.jpg"
         sheet(cl, jpg, f"{acc} — {len(cl)} clips ({sum(c['t1'] - c['t0'] for c in cl):.1f} s) — accroche = #1")
         meta = [{k: v for k, v in c.items() if k not in ("thumb", "sig", "struct")} for c in cl]
+        if acc in extra_meta:
+            meta = {"ai": extra_meta[acc], "clips": meta}
         (out / f"{stem}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"\n● {acc} : {len(cl)} clips → planche {jpg}")
         for i, c in enumerate(cl, 1):
@@ -298,8 +326,16 @@ def main():
         extra = shlex.split(a.faith)
         code = 0
         for acc, mp4 in results:
+            ai_args = []
+            if acc in extra_meta:
+                m = extra_meta[acc]
+                ai_args = ["--text", m["text"]]
+                if m["caption"]:
+                    ai_args += ["--caption", m["caption"]]
+                if m["hashtags"]:
+                    ai_args += ["--hashtags", " ".join(m["hashtags"])]
             r = subprocess.run([sys.executable, str(ROOT / "tools" / "faith_edit.py"), str(mp4), "--account", acc_of[acc],
-                                "--whole", *extra])
+                                "--whole", *ai_args, *extra])
             code = code or r.returncode
         sys.exit(code)
 

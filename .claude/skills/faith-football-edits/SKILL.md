@@ -40,6 +40,15 @@ d'un edit monté, et veut « les meilleurs clips » :
    Options faith_edit : `--faith="--grade moody --audio none"`. Durée : `--duration 15 --clip 2.5`.
 3. Les deux comptes reçoivent des clips différents (classement alterné) ; si le pack est trop
    court, des clips sont partagés (message « partagé » dans la sortie).
+4. `--ai` : Claude (tools/ai_director.py) regarde des planches de 3 images par clip, écarte texte/
+   logo/watermark/bandeau TV/coupe au milieu, répartit sans réutilisation, écrit phrase (`--text-mode
+   ia`) ou garde la phrase des références (`ref`), légende et hashtags. Sans clé : mesures seules.
+   `--videos 0` = le maximum de vidéos sans clip répété.
+
+## 2 ter. Appli locale de l'utilisateur : Faith Studio
+L'utilisateur peut tout faire seul sur son PC : `studio/` (lien YouTube/TikTok/Instagram → vidéos,
+IA incluse). Mode d'emploi : `studio/README.md`. Dans ce conteneur, ces sites sont bloqués : on
+travaille sur les fichiers qu'il envoie.
 - Score = mesures (netteté, gros plan = peu de pelouse, peau visible, mouvement modéré,
   exposition), pas un jugement de goût. Pas de détection de visage (modèles non disponibles ici).
 - **YouTube est bloqué par le réseau du conteneur** (et les flux `*.googlevideo.com` ne sont pas

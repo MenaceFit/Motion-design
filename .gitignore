@@ -13,3 +13,8 @@ templates/faith-edit/music/**/*.m4a
 templates/faith-edit/music/**/*.aac
 templates/faith-edit/music/**/*.flac
 templates/faith-edit/music/**/*.ogg
+
+# Faith Studio : clé API et réglages locaux (ne jamais committer)
+studio/config.json
+.venv/
+inbox/

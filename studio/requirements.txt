@@ -1,0 +1,8 @@
+# Faith Studio — dépendances Python (installées par INSTALLER-*.bat / .command)
+numpy
+Pillow
+pedalboard          # musique triste générée quand aucun mp3 n'est fourni
+anthropic>=0.80     # IA Claude (sélection des clips + textes)
+yt-dlp[default]     # téléchargement YouTube / TikTok / Instagram
+deno                # moteur JavaScript requis par yt-dlp pour YouTube
+static-ffmpeg       # ffmpeg + ffprobe téléchargés automatiquement si absents

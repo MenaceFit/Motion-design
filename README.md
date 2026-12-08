@@ -27,6 +27,7 @@ testés et templates pour produire des vidéos courtes **originales** (TikTok, R
 ```bash
 python3 tools/make_video.py projects/<slug>/plan.json     # prompt → vidéo complète
 python3 tools/faith_edit.py edit.mp4 --account chretien   # edit de foot → vidéos comptes foi
+python3 studio/app.py                                     # Faith Studio : lien → vidéos (IA Claude), voir studio/README.md
 python3 tools/pick_clips.py pack.mp4 --render              # scene pack → meilleurs clips → vidéos foi
 python3 tools/tts_voice.py script.json out/               # voix hors ligne + timings
 python3 tools/music_gen.py music.wav --mood hype --drop 2 # musique originale
