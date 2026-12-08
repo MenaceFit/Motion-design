@@ -180,7 +180,9 @@ def build_edit(clips, out_mp4, fps=30):
         inputs += ["-ss", f"{c['t0']:.3f}", "-t", f"{c['t1'] - c['t0']:.3f}", "-i", c["src"]]
         n = int(round((c["t1"] - c["t0"]) * fps))
         fc.append(f"[{i}:v]{info['pre']}fps={fps},scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
-                  f"pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,trim=end_frame={n},setpts=PTS-STARTPTS[v{i}]")
+                  f"pad=1920:1080:(ow-iw)/2:(oh-ih)/2,"
+                  + (f"crop=iw/{z}:ih/{z},scale=1920:1080:flags=lanczos," if (z := float(c.get("zoom", 1) or 1)) > 1 else "")
+                  + f"setsar=1,trim=end_frame={n},setpts=PTS-STARTPTS[v{i}]")
     fc.append("".join(f"[v{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0,format=yuv420p[v]")
     sh(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[v]",
         "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-r", str(fps), "-an", str(out_mp4)])
@@ -213,9 +215,44 @@ def sheet(clips, out_jpg, title):
     im.save(out_jpg, quality=88)
 
 
+def run_plan(a):
+    """Plan imposé : {"videos": [{"account", "name", "clips": [{"src", "t0", "t1", "zoom"?}], "text"?,
+    "caption"?, "hashtags"?: [..]}]}. zoom > 1 recadre le centre (ex. 1.2 pour sortir un score TV du cadre)."""
+    plan = json.loads(Path(a.plan).read_text(encoding="utf-8"))
+    out = rel(a.out); out.mkdir(parents=True, exist_ok=True)
+    seen = {}
+    for v in plan["videos"]:                        # garde-fou : un clip ne sert qu'une fois
+        for c in v["clips"]:
+            k = (c["src"], round(c["t0"], 1))
+            if k in seen:
+                sys.exit(f"Clip {Path(c['src']).name} {c['t0']} s utilisé deux fois ({seen[k]} et {v['name']})")
+            seen[k] = v["name"]
+    code, extra = 0, shlex.split(a.faith)
+    for v in plan["videos"]:
+        cl = [dict(c, score=c.get("score", 0), green=c.get("green", 0), skin=c.get("skin", 0)) for c in v["clips"]]
+        stem = f"pick_{v['name']}"
+        sheet(cl, out / f"{stem}_clips.jpg", f"{v['name']} — {len(cl)} clips ({sum(c['t1'] - c['t0'] for c in cl):.1f} s)")
+        mp4 = out / f"{stem}.mp4"
+        build_edit(cl, mp4)
+        print(f"● {v['name']} : {len(cl)} clips, {sum(c['t1'] - c['t0'] for c in cl):.1f} s → {mp4}")
+        if not a.render:
+            continue
+        args = []
+        if v.get("text"):
+            args += ["--text", v["text"]]
+        if v.get("caption"):
+            args += ["--caption", v["caption"]]
+        if v.get("hashtags"):
+            args += ["--hashtags", " ".join(v["hashtags"])]
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "faith_edit.py"), str(mp4), "--account", v["account"],
+                            "--whole", *args, *extra])
+        code = code or r.returncode
+    sys.exit(code)
+
+
 def main():
     p = argparse.ArgumentParser(description="Scene pack(s) → meilleurs clips → un edit par compte.")
-    p.add_argument("inputs", nargs="+", help="vidéos ou dossiers (scene packs)")
+    p.add_argument("inputs", nargs="*", help="vidéos ou dossiers (scene packs)")
     p.add_argument("--accounts", default="chretien,musulman", help="comptes séparés par des virgules")
     p.add_argument("--duration", type=float, default=15, help="durée de chaque vidéo (s)")
     p.add_argument("--clip", type=float, default=2.5, help="durée d'un clip (s)")
@@ -232,7 +269,10 @@ def main():
                    help="avec --ai : ia = phrase originale par vidéo · ref = phrase fixe des références")
     p.add_argument("--title", default="", help="titre de la source (aide l'IA : nom du joueur, contexte)")
     p.add_argument("--config", default="templates/faith-edit/accounts.json")
+    p.add_argument("--plan", help="plan imposé (JSON) : clips choisis à la main/par Claude, saute l'analyse")
     a = p.parse_args()
+    if a.plan:
+        return run_plan(a)
 
     files = []
     for x in a.inputs:
