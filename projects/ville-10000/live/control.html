@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régie — La Grande Place</title>
+<style>
+  :root { --bg:#0b0f24; --card:#141a3a; --ink:#eef1ff; --mute:#9aa3c7; --gold:#ffc24a; --red:#ff5d5d; --green:#4fd18b; --line:#222a55; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:10px; align-items:center; padding:12px 16px; background:var(--card); flex-wrap:wrap; position:sticky; top:0; z-index:2; }
+  h1 { font-size:18px; margin:0 8px 0 0; }
+  .pill { padding:4px 10px; border-radius:20px; background:#222a55; color:var(--mute); white-space:nowrap; }
+  .ok { color:var(--green); } .ko { color:var(--red); }
+  main { display:grid; grid-template-columns: minmax(280px,1fr) minmax(280px,1fr); gap:14px; padding:14px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--card); border-radius:12px; padding:14px; min-width:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:0 0 10px; }
+  .row { display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .n { color:var(--gold); font-weight:700; min-width:64px; }
+  .grow { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  small { color:var(--mute); }
+  button { font:inherit; border:0; border-radius:8px; padding:8px 12px; background:#2a3470; color:var(--ink); cursor:pointer; }
+  button.gold { background:var(--gold); color:#1d1405; font-weight:700; }
+  button.red { background:#5a1f2a; color:#ffd6d6; }
+  button.panic { background:#c0392b; color:#fff; font-weight:700; }
+  input { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid #2a3470; background:#0b0f24; color:var(--ink); min-width:0; }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  pre { margin:0; max-height:300px; overflow:auto; font:12px/1.5 ui-monospace, monospace; color:var(--mute); white-space:pre-wrap; }
+  .big { font-size:24px; font-weight:800; color:var(--gold); overflow-wrap:anywhere; }
+  .bar { height:8px; background:#222a55; border-radius:4px; overflow:hidden; margin-top:8px; } .bar > div { height:100%; background:var(--gold); width:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Régie — La Grande Place</h1>
+  <span class="pill" id="mode">…</span>
+  <span class="pill" id="conn">…</span>
+  <span class="pill" id="graff">…</span>
+  <span class="pill">Habitants <b id="total">0</b> / 10 000</span>
+  <span class="pill">Abonnés du live <b id="follows">0</b></span>
+  <span class="pill" id="viewers" hidden>👀 <b id="nviewers">0</b> spectateurs</span>
+  <span class="pill" id="ecran" title="Images par seconde mesurées par la scène elle-même (OBS ou navigateur)">Écran : aucun</span>
+  <span class="pill" id="sante">…</span>
+  <span class="pill" id="lien" hidden title="LIVE Studio : Ajouter une source → Lien → colle → active « Résolution personnalisée » 1080 × 1920">🔗 <b id="lienurl"></b> <button id="copier" style="padding:2px 8px">Copier</button> <small>→ « Résolution personnalisée » <b>1080 × 1920</b></small></span>
+  <button id="pause">⏸ Pause</button>
+  <button id="skip">⏭ Passer</button>
+  <button id="erase" class="panic" title="Efface immédiatement le portrait affiché (photo inappropriée)">🧽 Effacer maintenant</button>
+  <button id="fenetre" title="Ouvre la scène dans une fenêtre verticale 9:16, à capturer dans LIVE Studio (Capture de fenêtre) ou à enregistrer">🎬 Fenêtre de capture 9:16</button>
+</header>
+<main>
+  <section>
+    <h2>Sur le mur</h2>
+    <div id="current" class="big">—</div>
+    <div class="bar"><div id="prog"></div></div>
+    <h2 style="margin-top:16px">Objectif du live</h2>
+    <div class="row" style="border:0">
+      <span class="big" id="goaltxt" style="font-size:20px">—</span>
+      <span class="grow"></span>
+      <button id="goalminus" title="Baisser l'objectif">−5</button>
+      <button id="goalplus" title="Monter l'objectif">+5</button>
+    </div>
+    <div class="bar"><div id="goalbar" style="background:#ff4f8b"></div></div>
+    <div class="row" style="border:0;margin-top:8px">
+      <span class="big" id="likestxt" style="font-size:18px">❤️ —</span>
+      <span class="grow"></span>
+      <button id="likesminus" title="Baisser l'objectif de likes">÷2</button>
+      <button id="likesplus" title="Monter l'objectif de likes">×2</button>
+    </div>
+    <div class="bar"><div id="likesbar" style="background:linear-gradient(90deg,#ff4f8b,#ffc24a)"></div></div>
+    <h2 style="margin-top:16px">Voix du peintre &amp; album</h2>
+    <div class="row" style="border:0;flex-wrap:wrap;gap:6px">
+      <button id="voix" title="Coupe ou remet la voix du peintre (fichiers voix/peintre)">🗣 Voix : —</button>
+      <button id="album" title="Montre à l'écran l'album de tous les croquis de ce live">📚 Montrer l'album (<span id="nalbum">0</span>)</button>
+      <a href="/album" target="_blank" style="color:var(--gold);align-self:center">voir l'album ici ↗</a>
+      <button id="vote" title="Lance tout de suite un vote de couleur dans le chat (45 s)">🗳 Lancer un vote</button>
+      <span class="grow"></span><small>💬 <span id="ncom">0</span> commentaires · 🔁 <span id="npart">0</span> partages · 🗳 <span id="nvotes">0</span> votes</small>
+    </div>
+    <div class="row" style="border:0;flex-wrap:wrap;gap:6px" id="dire"><small style="align-self:center">Faire dire :</small></div>
+    <h2 style="margin-top:16px">File d'attente (<span id="qn">0</span>)</h2>
+    <div id="queue"></div>
+  </section>
+  <section>
+    <h2>Ajouter à la main (mode secours)</h2>
+    <form id="add"><input id="pseudo" placeholder="pseudo" required maxlength="30"><input id="texte" placeholder="métier / couleur (facultatif)"><button class="gold">Ajouter</button></form>
+    <h2 style="margin-top:16px">Derniers peints</h2>
+    <div id="recent"></div>
+    <h2 style="margin-top:16px">Journal</h2>
+    <pre id="log"></pre>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const statut = (q) => q.status !== 'pret' ? '<small>préparation…</small>' : q.portrait || q.hasPortrait ? '<small class="ok">📷 photo</small>' : `<small>🔤 monogramme${q.secours ? ' — ' + esc(q.secours) : ''}</small>`;
+  const PH = {approche: 'arrive', peinture: '🎨 peinture', pose: '👋 bienvenue', effacement: '🧽 effacement'};
+  let ws, last = null;
+  // clé de la régie (donnée par le lanceur dans l'adresse) : sans elle, la régie affiche tout mais ne pilote rien
+  const CLE = new URLSearchParams(location.search).get('cle');
+  if (!CLE) document.querySelector('header').insertAdjacentHTML('afterend', '<div style="background:#5a1f2a;color:#ffd6d6;padding:10px 16px">⚠ Régie en lecture seule : ouvre-la depuis le lanceur (adresse avec <b>?cle=…</b>, affichée dans la fenêtre noire).</div>');
+  function connect() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${CLE ? `?cle=${encodeURIComponent(CLE)}` : ''}`);
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'state') {
+        last = m;
+        $('mode').textContent = m.mode; $('graff').textContent = 'Graffeur : ' + m.graffeur;
+        $('conn').innerHTML = m.connected ? '<span class="ok">● connecté</span>' : '<span class="ko">● non connecté</span>';
+        $('total').textContent = m.total; $('follows').textContent = m.liveFollows; $('qn').textContent = m.queue.length;
+        $('pause').textContent = m.paused ? '▶ Reprendre' : '⏸ Pause';
+        if (m.session) {
+          const se = m.session;
+          $('goaltxt').textContent = `${se.abonnes} / ${se.objectif} abonnés` + (se.atteints ? ` · ${se.atteints} objectif(s) atteint(s) 🎉` : '') + ` · ${se.peints} peint(s)`;
+          $('goalbar').style.width = `${Math.min(100, Math.max(0, (se.abonnes - se.base) / Math.max(1, se.objectif - se.base) * 100))}%`;
+          $('viewers').hidden = se.spectateurs === null; $('nviewers').textContent = se.spectateurs ?? 0;
+          if (se.likesObjectif) {
+            $('likestxt').textContent = `❤️ ${se.likes} / ${se.likesObjectif} likes → feu d'artifice` + (se.likesAtteints ? ` · ${se.likesAtteints} fois 🎆` : '');
+            $('likesbar').style.width = `${Math.min(100, Math.max(0, (se.likes - se.likesBase) / Math.max(1, se.likesObjectif - se.likesBase) * 100))}%`;
+          }
+        }
+        $('voix').textContent = m.voix === false ? '🔇 Voix : coupée' : '🗣 Voix : active';
+        $('nalbum').textContent = m.album?.total ?? 0;
+        $('vote').textContent = m.vote ? `🗳 Vote en cours (${m.vote.resteS} s)` : '🗳 Lancer un vote';
+        const c = m.current;
+        $('current').innerHTML = c ? `N°${c.item.n} ${esc(c.item.pseudo)} <small>— ${PH[c.phase] ?? c.phase} · ${c.item.portrait ? '📷 photo' : '🔤 monogramme' + (c.item.secours ? ' (' + esc(c.item.secours) + ')' : '')}</small>` : '— <small>mur libre</small>';
+        $('queue').innerHTML = m.queue.map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span>${statut(q)}<button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>vide</small>';
+        $('recent').innerHTML = m.recent.slice().reverse().map((q) => `<div class="row"><span class="n">N°${q.n}</span><span class="grow">${esc(q.pseudo)}</span><button class="red" data-ban="${q.n}">Retirer</button></div>`).join('') || '<small>personne encore</small>';
+      }
+      if (m.type === 'toast-regie' && !document.getElementById('refus')) document.querySelector('header').insertAdjacentHTML('afterend', `<div id="refus" style="background:#5a1f2a;color:#ffd6d6;padding:10px 16px">⚠ ${esc(m.text)}</div>`);
+      if (m.type === 'log' && m.sante) {$('ncom').textContent = m.sante.commentaires ?? 0; $('npart').textContent = m.sante.partages ?? 0; $('nvotes').textContent = m.sante.votes ?? 0;}
+      if (m.type === 'log') {
+        $('log').textContent = m.lines.slice().reverse().join('\n');
+        if (m.lien) {$('lien').hidden = false; $('lienurl').textContent = m.lien;}
+        if (m.sante) {
+          $('sante').textContent = `serveur : latence ${m.sante.lagP99ms} ms · ${m.sante.rssMo} Mo`;
+          const a = m.sante.affichage ?? [];
+          // cadre : taille réelle du 9:16 affiché ; sous ~1000 px de large, la capture sera agrandie par TikTok (moins nette)
+          const cadre = (e) => !e.cadre ? '' : e.cadre[0] >= 1000 ? ` · <span class="ok">${e.cadre[0]}×${e.cadre[1]}</span>`
+            : ` · <span class="ko" title="La capture de cette fenêtre sera agrandie : pour une image nette, OBS (source Navigateur 1080×1920), ou un écran plus grand / en portrait">${e.cadre[0]}×${e.cadre[1]} ⚠ capture floue</span>`;
+          $('ecran').innerHTML = a.length ? 'Écran : ' + a.map((e) => `<span class="${e.fps >= 24 ? 'ok' : 'ko'}">${e.fps} img/s</span> <small>(${esc(e.qualite)}${e.auto ? ', auto' : ''})</small>${cadre(e)}`).join(' · ')
+            : '<span class="ko">Écran : aucune scène ouverte</span>';
+          if (m.sante.tiktokSilenceS !== null && m.sante.tiktokSilenceS > 90 && last?.mode?.startsWith('TikTok')) $('ecran').innerHTML += ` · <span class="ko">TikTok muet depuis ${m.sante.tiktokSilenceS} s</span>`;
+        }
+      }
+    };
+    ws.onclose = () => {$('conn').innerHTML = '<span class="ko">● serveur injoignable</span>'; setTimeout(connect, 1500);};
+  }
+  connect();
+  setInterval(() => { // barre de progression du spectateur en cours
+    const c = last?.current; if (!c) {$('prog').style.width = '0'; return;}
+    const total = Object.values(c.timings).reduce((a, b) => a + b, 0);
+    $('prog').style.width = `${Math.min(100, (c.elapsed / total) * 100)}%`;
+  }, 250);
+  const cmd = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
+  $('pause').onclick = () => cmd({cmd: 'pause'});
+  $('voix').onclick = () => cmd({cmd: 'voix', on: !(last?.voix !== false)});
+  $('album').onclick = () => cmd({cmd: 'album'});
+  $('vote').onclick = () => cmd({cmd: 'vote'});
+  for (const [c, l] of [['calme', '👋 invitation'], ['debut', '🎨 début'], ['fin', '✨ fin'], ['cadeau', '🎁 merci'], ['feu', '🎆 feu'], ['croquis', '✏️ bienvenue']]) {
+    const b = document.createElement('button'); b.textContent = l; b.onclick = () => cmd({cmd: 'dire', categorie: c}); $('dire').appendChild(b);
+  }
+  $('skip').onclick = () => cmd({cmd: 'skip'});
+  $('erase').onclick = () => cmd({cmd: 'erase'});
+  $('copier').onclick = () => navigator.clipboard?.writeText($('lienurl').textContent).then(() => {$('copier').textContent = 'Copié ✓';});
+  // fenêtre surgissante 9:16 (le lanceur en ouvre une encore plus propre, sans barre d'adresse) ; elle se règle seule
+  $('fenetre').onclick = () => {
+    const h = Math.min(screen.availHeight - 80, 1920), w = Math.round(h * 9 / 16);
+    window.open('/?fenetre', 'grande-place-scene', `popup,width=${w},height=${h},left=${Math.round((screen.availWidth - w) / 2)},top=0`);
+  };
+  $('goalplus').onclick = () => last?.session && cmd({cmd: 'objectif', value: last.session.objectif + 5});
+  $('likesplus').onclick = () => last?.session && cmd({cmd: 'objectifLikes', value: Math.max(10, (last.session.likesObjectif - last.session.likesBase) * 2 + last.session.likesBase)});
+  $('likesminus').onclick = () => last?.session && cmd({cmd: 'objectifLikes', value: Math.max(10, Math.round((last.session.likesObjectif - last.session.likesBase) / 2) + last.session.likesBase)});
+  $('goalminus').onclick = () => last?.session && cmd({cmd: 'objectif', value: Math.max(1, last.session.objectif - 5)});
+  $('add').onsubmit = (e) => { e.preventDefault(); cmd({cmd: 'add', pseudo: $('pseudo').value, texte: $('texte').value}); $('pseudo').value = ''; $('texte').value = ''; };
+  document.body.addEventListener('click', (e) => {
+    const n = e.target.dataset?.ban;
+    if (n && confirm(`Retirer l'habitant N°${n} ? Il disparaît du mur, de la file et des vidéos.`)) cmd({cmd: 'ban', n});
+  });
+</script>
+</body>
+</html>

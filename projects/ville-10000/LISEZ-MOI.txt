@@ -1,0 +1,95 @@
+LE PEINTRE DE LONDRES — LIVE TIKTOK INTERACTIF
+==============================================
+
+Les spectateurs écrivent « moi » dans le chat (les nouveaux abonnés entrent aussi dans la file).
+À son tour, chacun voit le peintre, devant Big Ben, peindre sa photo de profil en direct :
+croquis, encre, couleurs, puis son portrait part dans la galerie. Likes -> feu d'artifice sur Londres.
+
+
+1. INSTALLER (une seule fois, 10 minutes)
+-----------------------------------------
+  a. Installe Node.js, version « LTS » : https://nodejs.org/fr/download
+  b. Dézippe ce dossier dans « Documents » (garde au moins 250 Mo libres sur le disque).
+  c. Double-clique sur le lanceur :
+       Windows : LANCER-LE-LIVE.bat
+       Mac     : LANCER-LE-LIVE.command
+       Linux   : ./lancer-le-live.sh
+     Au premier lancement, il installe ce qu'il faut (~110 Mo, internet nécessaire).
+
+  Windows « a protégé votre ordinateur » -> « Informations complémentaires » -> « Exécuter quand même ».
+  Mac « développeur non identifié » -> clic droit sur le fichier -> « Ouvrir » -> « Ouvrir ».
+
+
+2. LE MENU DU LANCEUR
+---------------------
+  1  Répétition (faux spectateurs de test, rien n'est enregistré)
+  2  Live TikTok (capture de fenêtre ou OBS)
+  3  Live TikTok + LIEN HTTPS pour TikTok LIVE Studio  <- le plus simple
+  4  Vérifier ma machine
+  5  Quitter
+
+
+3. LE JOUR DU LIVE (choix 3)
+----------------------------
+  a. Lance ton live sur TikTok LIVE Studio, scène en mode portrait.
+  b. Lanceur, choix 3. La première fois, il demande ton pseudo TikTok.
+  c. Le lanceur affiche un lien https://....trycloudflare.com et le copie tout seul.
+  d. LIVE Studio : Ajouter une source -> « Lien » -> colle (Ctrl+V) -> taille 1080 x 1920.
+     Le lien change à chaque lancement : recolle-le à chaque live.
+  e. La régie (tes boutons) s'ouvre dans ton navigateur. Garde-la ouverte.
+  f. Pour arrêter : Ctrl+C dans la fenêtre noire. Tout est enregistré.
+
+  Autre solution, la meilleure qualité : OBS, source « Navigateur » http://localhost:8787/ en
+  1080 x 1920 (détails : live/README-LIVE.md, section 4).
+
+
+4. POUR NE PAS ÊTRE SANCTIONNÉ PAR TIKTOK
+-----------------------------------------
+  Le live fait sa part : appel « écris moi » (pas « abonne-toi contre un portrait »), aucun
+  passe-droit contre des cadeaux, tout est dessiné en direct, photos vérifiées par Claude (avec
+  ta clé), musique originale.
+  TA part : sois présent (parle, réponds au chat, idéalement ta caméra dans un coin), ne promets
+  jamais rien contre un cadeau, pas de musique protégée. Un live « sans personne derrière » est
+  justement ce que TikTok pénalise. Détails : live/README-LIVE.md, section 6.
+
+
+5. RÉGLAGES (facultatif)
+------------------------
+  live/reglages.json : pseudo TikTok, objectif de likes, objectif d'abonnés, texte d'appel.
+  live/cles.txt : ta clé Claude (vérifie chaque photo avant de la peindre). Ne l'envoie à personne.
+
+
+6. CE QUI EST VÉRIFIÉ, CE QUI NE L'EST PAS
+-------------------------------------------
+  Vérifié automatiquement (voir live/TESTS.md) : 1 000 spectateurs d'affilée sans perte ni
+  doublon, plantage sans perte, photos en panne, reconnexions, régie protégée par une clé, lien
+  https (avec un faux outil Cloudflare), installation à neuf depuis ce zip.
+  À vérifier chez toi : la connexion réelle à TikTok, le vrai lien Cloudflare dans LIVE Studio,
+  la clé Claude, la fluidité. Fais une répétition puis un live test avec un deuxième compte.
+
+SI LE LIVE NE SE LANCE PAS ("Modules manquants") : double-clique sur REPARER-L-INSTALLATION
+(Windows : .bat, Mac : .command). Il supprime les modules et reinstalle tout proprement (internet requis).
+Le lanceur normal le fait aussi tout seul desormais des qu'un module manque ou est d'une ancienne version.
+
+LIEN DANS TIKTOK LIVE STUDIO : en ajoutant la source "Lien", ACTIVE "Resolution personnalisee"
+et mets Largeur 1080, Hauteur 1920. L'image est alors en 9:16, nette, sans rien agrandir.
+
+ENTRE DEUX PORTRAITS : plus de mini-jeu ni de croquis d'attente. Quand personne n'attend, la toile reste prete
+("TON PORTRAIT ICI ?") et le gentleman salue, montre la toile, souleve son chapeau, lisse sa moustache. Chaque parole
+s'affiche dans une bulle de BD qui sort de sa bouche.
+
+NOUVEAU JEU A PART : "LA TOUR DES 10 000" - menu du lanceur, choix 6 (repetition), 7 (live + lien https)
+ou 8 (live), ou double-clic sur LANCER-LA-TOUR. Chaque spectateur qui ecrit "moi" pose sa brique avec son nom,
+chaque nouvel abonne une brique doree ; la tour est gardee d'un live a l'autre (data/tour.json).
+
+VERSION FINALE : le Gentleman de Londres (haut-de-forme, monocle, pinceau dore) marche et peint avec une trainee
+de peinture ; 3 scenes (nuit, coucher de soleil sur Tower Bridge, neige) qui changent a chaque objectif de likes
+(rideau de theatre) ; carte encadree "rejoint la file" ; sons et musique de fond originaux.
+
+QUALITE ET CADRAGE SUR TIKTOK (important) :
+ - categorie du live : PAS "Gaming" (sinon TikTok affiche le live reduit avec une bande noire) ;
+ - LIVE Studio > Parametres > Video : portrait 1080 x 1920, 30 ou 60 i/s, debit le plus eleve possible ;
+ - source "Lien" : resolution personnalisee 1080 x 1920, "Ajuster a l'ecran" (ne jamais agrandir a la main) ;
+ - Audio : 48 kHz, debit le plus haut, "Activer le son" dans la source Lien.
+Option "prioriteAbonne" (live/reglages.json) : +N places dans la file pour un nouvel abonne. 0 par defaut
+(risque vis-a-vis des regles TikTok sur les incitations, voir live/README-LIVE.md).

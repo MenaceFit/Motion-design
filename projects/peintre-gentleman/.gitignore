@@ -1,0 +1,24 @@
+# installé par « Installer et lancer le live.bat » (npm)
+node_modules/
+# journaux, enregistrements et clips du live
+live.log
+alertes.log
+enregistrements/
+promos/
+# réglages personnels et secrets (jamais dans le dépôt)
+pseudo_tiktok.txt
+ntfy_sujet.txt
+cle_page.txt
+scene.txt
+radio.txt
+radio_choix.txt
+# morceaux personnels du dossier musique (seuls le mode d'emploi et la playlist sont dans le dépôt)
+musique/*
+!musique/LISEZ-MOI.txt
+!musique/playlist.txt
+# lien https Cloudflare (lien.js) : outil téléchargé, lien du moment, choix du lanceur
+cloudflared
+cloudflared.exe
+*.part
+lien_live.txt
+lien_choix.txt
