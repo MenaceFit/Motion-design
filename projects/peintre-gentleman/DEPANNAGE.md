@@ -79,6 +79,21 @@ l'agrandit d'environ 1,8 fois : **floue**, et les bords sont coupés.
   (`CONNECTÉ au live` dans la fenêtre du serveur). Toutes les 2 min, la fenêtre écrit aussi le total (`… N likes`).
 - Une tape ne compte que pendant que le serveur est connecté au live.
 
+## Le lien https Cloudflare
+- **Où est le lien ?** Dans la fenêtre « Peintre - lien https » (encadré « LIEN DU LIVE »), dans `lien_live.txt` et
+  dans la fenêtre du serveur (`[LIEN] …`). Il est déjà copié : Ctrl+V dans la source « Lien » de LIVE Studio.
+- **Il change à chaque lancement** : recolle-le dans LIVE Studio à chaque live. Un redémarrage du serveur ne le change
+  pas. S'il se coupe en plein live, un nouveau lien arrive tout seul (« NOUVEAU LIEN ») : recolle-le.
+- **« Accès refusé »** : le lien a été collé sans sa fin `?k=…`. Recopie-le en entier.
+- **« Le lien ne répond pas encore »** : vérifie que la fenêtre « Peintre - serveur » tourne. Sinon, pare-feu ou
+  antivirus qui bloque `cloudflared.exe` : autorise-le, ou repasse sur l'adresse locale (choix 2 du lanceur).
+- **« téléchargement impossible »** : réseau filtré. Télécharge `cloudflared-windows-amd64.exe` sur le site de
+  Cloudflare, renomme-le `cloudflared.exe` et mets-le à côté de `server.js`.
+- C'est un service gratuit de Cloudflare, sans garantie : en cas de souci, l'adresse locale `http://localtest.me:8765`
+  marche toujours sur le PC du live.
+- Ne partage pas ce lien : avec lui, n'importe qui peut ouvrir la page du live (rien d'autre). Pour changer de clé,
+  supprime `cle_page.txt` puis relance.
+
 ## Le serveur s'est arrêté
 La fenêtre « Peintre - serveur » le relance toute seule au bout de 5 s ; la page se reconnecte et se recharge
 d'elle-même. Pour tout arrêter : ferme cette fenêtre.

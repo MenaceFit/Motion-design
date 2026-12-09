@@ -38,6 +38,7 @@ Un live TikTok qui tourne tout seul. Un gentleman cartoon peint, dans un atelier
 | `public/index.html` | La page affichée dans le live : canvas 1080×1920, dessin, animations, sons. |
 | `public/assets/` | Images du gentleman et du fond de Paris. |
 | `musique/` | Fichiers audio de l'utilisateur (MP3 conseillé, aussi m4a/ogg/wav/flac), non versionnés. `LISEZ-MOI.txt` (mode d'emploi) et `playlist.txt` (sa liste « Artiste – Titre ») sont dans le dépôt. |
+| `lien.js` | Lien https public pour LIVE Studio : tunnel Cloudflare gratuit sans compte (`https://xxxx.trycloudflare.com/?k=<clé>`, nouveau à chaque lancement de `lien.js`, pas à chaque redémarrage du serveur). Télécharge `cloudflared` une fois depuis les versions officielles (GitHub), crée `cle_page.txt` (clé secrète), copie le lien, l'écrit dans `lien_live.txt`, le relance s'il se coupe. Par Internet, le serveur refuse tout sans la clé (paramètre `k`, référent ou cookie `pk`) et refuse toujours `/asset`. |
 | `radio.txt` | Créé au 1er lancement (et converti s'il contient encore un lien YouTube) : `volume=35`, `titres=oui/non` (bandeau du morceau), `non` pour couper. Variables `RADIO` / `RADIO_VOLUME`. |
 | `public/assets/arc/` | Décor Champs-Élysées : rendus 3D nuit/jour (`arc_nuit.jpg`, `arc_jour.jpg`), masques de l'Arc (`arc_masque.png`, `arc_avant.png`) et positions projetées (`arc_geo.json` : drapeau, voûte, anneaux de circulation, guirlandes). |
 | `blender/` | Pour refaire ce décor : `arc_de_triomphe.py` (modèle et rendus Blender, `pip install bpy==5.2.3`, ~12 min sur CPU) puis `retouche.py` (halo, étalonnage, JPEG, masques). |
@@ -64,7 +65,9 @@ Un live TikTok qui tourne tout seul. Un gentleman cartoon peint, dans un atelier
    Variable `THEME_START=nuit` : le live commence de nuit (le décor alterne ensuite toutes les `THEME_MIN` minutes, 10 par défaut).
 7. **Le vrai live :**
    - lancer `Lancer le live.bat` ;
-   - dans TikTok LIVE Studio, ajouter une source « Lien » avec l'adresse `http://localtest.me:8765`, en format vertical 1080×1920 ;
+   - dans TikTok LIVE Studio, ajouter une source « Lien » en format vertical 1080×1920, avec soit le **lien https
+     Cloudflare** (choix 1 de `Installer et lancer le live.bat` : `node lien.js` dans la fenêtre « Peintre - lien https »,
+     lien déjà copié et écrit dans `lien_live.txt`), soit l'adresse locale `http://localtest.me:8765` ;
    - démarrer le live. Le serveur s'y connecte tout seul, en réessayant toutes les 20 s.
 8. **Remise à zéro (« reset ») :** redémarrer `server.js`. La file se vide et la page se recharge toute seule, sans couper le live.
 

@@ -24,13 +24,18 @@ const SCENE = (() => { const i = process.argv.indexOf('--scene'), v = (i > 0 ? p
 
 // ---------- serveur HTTP (page + proxy d'avatars pour le canvas)
 // accès depuis Internet (lien https Cloudflare) : clé secrète obligatoire, sinon refus
-const PAGE_KEY = fs.existsSync(path.join(__dirname, 'cle_page.txt')) ? fs.readFileSync(path.join(__dirname, 'cle_page.txt'), 'utf8').trim() : null;
-const fromInternet = req => !!req.headers['cf-connecting-ip'];
-const keyOk = (req, u) => !fromInternet(req) || (PAGE_KEY && (u.searchParams.get('k') === PAGE_KEY || (req.headers.referer || '').includes('k=' + PAGE_KEY) || (req.headers.cookie || '').includes('pk=' + PAGE_KEY)));
+// La clé (cle_page.txt, créée par lien.js) est relue toutes les 3 s : le lien peut être lancé avant ou après le serveur.
+let PAGE_KEY = null, pageKeyAt = 0;
+const pageKey = () => { if (Date.now() - pageKeyAt > 3000) { pageKeyAt = Date.now(); try { const k = fs.readFileSync(path.join(__dirname, 'cle_page.txt'), 'utf8').trim(); PAGE_KEY = k.length >= 8 ? k : null; } catch { PAGE_KEY = null; } } return PAGE_KEY; };
+const fromInternet = req => !!(req.headers['cf-connecting-ip'] || req.headers['cf-ray'] || req.headers['x-forwarded-for']);
+const paramK = s => { try { return new URL(s, 'http://x').searchParams.get('k'); } catch { return null; } };
+const keyOk = (req, u) => { if (!fromInternet(req)) return true; const k = pageKey(); if (!k) return false;
+  const ck = /(?:^|;\s*)pk=([^;]+)/.exec(req.headers.cookie || '');
+  return u.searchParams.get('k') === k || paramK(req.headers.referer || '') === k || (!!ck && ck[1] === k); };
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
-  if (!keyOk(req, u)) { res.writeHead(403); return res.end('Accès refusé'); }
-  if (fromInternet(req) && u.searchParams.get('k') === PAGE_KEY) res.setHeader('Set-Cookie', 'pk=' + PAGE_KEY + '; Path=/; Secure; SameSite=None');
+  if (!keyOk(req, u)) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Accès refusé : ouvre le lien complet affiché par la fenêtre « Peintre - lien https » (avec ?k=…).'); }
+  if (fromInternet(req) && u.searchParams.get('k') === pageKey()) res.setHeader('Set-Cookie', 'pk=' + pageKey() + '; Path=/; Secure; SameSite=None');
   if (fromInternet(req) && u.pathname === '/asset') { res.writeHead(403); return res.end(); }
   if (u.pathname === '/asset') {                            // dépôt d'images générées (fond, peintre)
     res.setHeader('Access-Control-Allow-Origin', 'https://chatgpt.com');
@@ -416,7 +421,13 @@ function demo() {
   tick();
 }
 
-server.listen(PORT, () => {
+// lien https Cloudflare (fenêtre « Peintre - lien https ») : affiché ici aussi, et signalé s'il change en cours de live
+const LIEN_TXT = path.join(__dirname, 'lien_live.txt'); let lienVu = '';
+function lienMaj() { let l = ''; try { l = fs.readFileSync(LIEN_TXT, 'utf8').trim(); } catch {} if (!l || l === lienVu) return;   // (lien_live.txt est effacé à chaque lancement)
+  const avant = lienVu; lienVu = l;
+  console.log(avant ? `[LIEN] ⚠ NOUVEAU lien Cloudflare : recolle-le dans LIVE Studio → ${l}` : `[LIEN] Lien Cloudflare du live : ${l}`); }
+fs.watchFile(LIEN_TXT, { interval: 2000 }, lienMaj);
+server.listen(PORT, () => { lienMaj();
   console.log(`Peintre prêt : http://localhost:${PORT}  ${DEMO ? '(MODE DÉMO)' : '(live @' + USER + ')'}  · décor : ${SCENE === 'arc' ? 'Champs-Élysées (Arc de Triomphe)' : 'Paris (tour Eiffel)'}`);
   DEMO ? demo() : live();
 });

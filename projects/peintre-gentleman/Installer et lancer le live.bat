@@ -185,6 +185,21 @@ if "%RADIO_CHOIX%"=="1" if "%NB_MUS%"=="0" (
   start "" "%CD%\musique"
 )
 
+rem ---------- 7c) adresse de la page pour LIVE Studio : lien https Cloudflare ou adresse locale (dernier choix garde)
+set "LIEN_CHOIX=1"
+if exist "lien_choix.txt" set /p LIEN_CHOIX=<"lien_choix.txt"
+if not "%LIEN_CHOIX%"=="2" set "LIEN_CHOIX=1"
+echo.
+echo   Adresse de la page pour la source "Lien" de LIVE Studio :
+echo   [1] Lien https Cloudflare - gratuit, copie tout seul, nouveau a chaque lancement
+echo   [2] Adresse locale http://localtest.me:8765
+choice /c 12 /n /t 15 /d %LIEN_CHOIX% /m "  Ton choix : 1 ou 2 (le dernier choix tout seul dans 15 s) : "
+if errorlevel 2 (set "LIEN_CHOIX=2") else (set "LIEN_CHOIX=1")
+>"lien_choix.txt" echo %LIEN_CHOIX%
+if "%LIEN_CHOIX%"=="1" echo  [OK] Lien https Cloudflare : il s'affichera dans la fenetre "Peintre - lien https"
+if "%LIEN_CHOIX%"=="2" echo  [OK] Adresse locale http://localtest.me:8765
+if exist "lien_live.txt" del /q "lien_live.txt"
+
 rem ---------- 8) lancement
 echo.
 echo   [1] Lancer le live TikTok de @%TT_USER%
@@ -194,6 +209,7 @@ if errorlevel 2 goto :demo
 
 :live
 rem  serveur relance tout seul s'il s'arrete (plantage, coupure) : la page se reconnecte d'elle-meme
+if "%LIEN_CHOIX%"=="1" start "Peintre - lien https" cmd /k node lien.js
 start "Peintre - serveur" cmd /k "for /l %%i in (0,0,1) do (node server.js & echo. & echo  [!] Serveur arrete - redemarrage dans 5 s - ferme cette fenetre pour tout arreter & timeout /t 5 /nobreak >nul)"
 if "%ALERTES%"=="1" start "Peintre - alertes" /min cmd /k "node alertes.js 50 >> alertes.log 2>&1"
 echo.
@@ -201,7 +217,12 @@ echo  Le serveur demarre dans la fenetre "Peintre - serveur".
 echo.
 echo  Dans TikTok LIVE Studio :
 echo    1. Ajouter une source : Lien
-echo    2. Adresse : http://localtest.me:8765
+if "%LIEN_CHOIX%"=="1" (
+  echo    2. Adresse : le lien https de la fenetre "Peintre - lien https"
+  echo       ^(deja copie : fais Ctrl+V^). Il change a chaque lancement : recolle-le a chaque live.
+) else (
+  echo    2. Adresse : http://localtest.me:8765
+)
 echo    3. Clic droit sur la source, Proprietes : Resolution personnalisee 1080 x 1920
 echo       puis clic droit : Ajuster a l'ecran (PAS "Remplir l'ecran" : image floue)
 echo    4. Demarre ton live : le peintre s'y connecte tout seul (nouvel essai toutes les 20 s).
@@ -213,15 +234,17 @@ echo    - "Ecran connecte : 1080x1920 ... image nette" si le cadrage est bon,
 echo      sinon un avertissement avec le reglage a corriger (image floue).
 echo  Aide : DEPANNAGE.md
 echo.
-echo  Pour tout arreter : ferme la fenetre "Peintre - serveur".
+echo  Pour tout arreter : ferme les fenetres "Peintre - serveur" et "Peintre - lien https".
 goto :fin
 
 :demo
+if "%LIEN_CHOIX%"=="1" start "Peintre - lien https" cmd /k node lien.js
 start "Peintre - demo" cmd /k node server.js --demo
 timeout /t 2 /nobreak >nul
 start "" "http://localhost:8765"
 echo.
 echo  Mode demo : faux commentaires et faux abonnes, rien n'est envoye sur TikTok.
+if "%LIEN_CHOIX%"=="1" echo  Le lien https de test est dans la fenetre "Peintre - lien https".
 echo  Pour arreter : ferme la fenetre "Peintre - demo".
 goto :fin
 

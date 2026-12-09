@@ -553,3 +553,15 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   enregistré, pour qu'elle n'entre jamais dans les clips promo. Vérifié par spectre (0,013 % d'énergie résiduelle).
 - Leçon test : de faux MP3 en sons purs à fréquences distinctes permettent de mesurer le fondu enchaîné et l'absence de
   musique dans un enregistrement par simple analyse de spectre.
+
+## 2026-12-09 (29) — Peintre Gentleman : lien https Cloudflare pour LIVE Studio
+- `lien.js` (repris du module testé `ville-10000/live/core/tunnel.mjs`, en CommonJS) : tunnel Cloudflare gratuit sans
+  compte, `cloudflared` téléchargé une fois depuis les versions officielles, lien `https://….trycloudflare.com/?k=<clé>`
+  affiché, copié, écrit dans `lien_live.txt`, relancé s'il se coupe. Fenêtre séparée du serveur : un redémarrage du
+  serveur ne change pas le lien. Lanceur : choix « lien Cloudflare / adresse locale » retenu.
+- Serveur : clé relue toutes les 3 s (le lien peut démarrer après le serveur), contrôle exact du paramètre `k`, du
+  référent et du cookie (plus de simple « contient »), en-têtes Cloudflare élargis (`cf-ray`, `x-forwarded-for`),
+  lien affiché dans la fenêtre du serveur et signalé s'il change.
+- Test sans vrai tunnel : faux `cloudflared` qui imprime une adresse trycloudflare et relaie HTTP + WebSocket en
+  ajoutant les en-têtes Cloudflare -> refus sans clé, page/son/WebSocket avec clé, `/asset` toujours refusé, coupure
+  puis nouveau lien, téléchargement depuis un faux serveur de versions. URL officielle Windows vérifiée (302 -> 2026.12.0).
