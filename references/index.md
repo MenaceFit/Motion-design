@@ -40,3 +40,4 @@ Notes :
 | ref14 | Live portraits peints (même créateur que ref11, Noël) — enregistrement d'écran | [analyse](analyses/ref14/analyse.md) | un spectateur / 4 s, néon abonnement en haut, file 2 rangées, pile à gauche |
 | ref15 | Live portraits peints — capture d'écran (même genre) | [analyse](analyses/ref15/analyse.md) | mesures en coordonnées vidéo : file 2 × 7 photos de 85 px, textes 22–62 px, toile de 488 px, peintre ~750 px |
 | ref16 | Live portraits peints — enregistrement d'écran 4,4 s (même genre) | [analyse](analyses/ref16/analyse.md) | compteur de likes bas-droite (total, objectif, jauge, « plus que N »), musique tendance très compressée (-9 LUFS) |
+| ref17 | Deux lives « verdict IA » (douane / roi, habillage Roblox) — enregistrements d'écran | [analyse](analyses/ref17/analyse.md) | commentaire → verdict de mauvaise foi (~7 s) → tampon, cadeaux à effets, déclencheurs mèmes ; format jugé saturé |

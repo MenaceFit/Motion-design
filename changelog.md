@@ -565,3 +565,18 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Test sans vrai tunnel : faux `cloudflared` qui imprime une adresse trycloudflare et relaie HTTP + WebSocket en
   ajoutant les en-têtes Cloudflare -> refus sans clé, page/son/WebSocket avec clé, `/asset` toujours refusé, coupure
   puis nouveau lien, téléchargement depuis un faux serveur de versions. URL officielle Windows vérifiée (302 -> 2026.12.0).
+
+## 2026-12-12 (30) — Référence ref17 : lives « verdict IA » (douane / roi) et recherche de tendance
+- `references/analyses/ref17/analyse.md` analyse deux enregistrements d'écran (habillage Roblox). Squelette commun :
+  1. commentaire libre ;
+  2. carte avec @pseudo et la citation ;
+  3. phrase de mauvaise foi générée par IA, environ 7 s par personne ;
+  4. tampon ACCEPTÉ / REFUSÉ ;
+  5. autour : compteurs « eux contre nous », file, cadeaux à effets, objectif de likes, mots-clés mèmes (huss huss,
+     allô doudou) qui font danser le personnage.
+- Tendance source vérifiée par recherche web, sans voir les vidéos : Joel The Hutt, dont les lives consistent à
+  « prouver à n'importe quel inconnu qu'il a tort » (Le Dauphiné, 02/11/2026). Concept lancé le 10/10. Début novembre :
+  270 000 abonnés et 2,4 M de j'aime. Extraits de lives encore publiés fin novembre.
+- Constat pour la suite : les lives douane / roi gardent la mauvaise foi mais perdent le défi (« trouver la phrase
+  qu'il ne pourra pas contredire »). C'est la piste du prochain concept, à rendre original : ni personnage, ni nom, ni
+  décor repris.
