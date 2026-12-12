@@ -54,3 +54,19 @@ versionnées. L'audio est seulement mesuré, il n'a pas été écouté.
 - Des déclencheurs mèmes mis à jour chaque semaine.
 - Ne rien reprendre de ces lives ni de la trend : pas de noms, de personnages, de décors, de textes, ni le nom ou
   l'image de Joël.
+
+## Tendances vérifiées le 12/12 (pour choisir le thème du prochain live)
+Sources : article Endless Radar « tendances TikTok France, novembre 2026 » (1er déc.), classement anyapi des hashtags
+FR sur 7 jours, recherches web de la semaine. Rien n'a été visionné : seulement lu ou mesuré.
+- **GTA VI** (sorti le 19/11) : #gta6 = hashtag le plus vu du mois en France (3 Md de vues), plus #gtavi (692 M),
+  #lucia (296 M), #vicecity (125 M). Popularité encore à 73–86/100 le 29/11. Contenus GTA 6 encore publiés et
+  articles de presse cette semaine.
+- **Jeton pirate de Fortnite** : 1 chance sur 137 500 par coffre, et #jeton a fait 244 M de vues. La rareté extrême
+  fait parler, ce qui en fait un ressort de « drop rare ».
+- **Hunger Games** au cinéma le 18/11 : 249 M de vues.
+- **#livefest2026** : n°1 du classement FR (120 M de vues), le format LIVE est poussé en ce moment.
+- Sur 7 jours en FR, le classement est surtout composé de tags anime/jeux à quelques millions de vues : aucun thème
+  dominant nouveau.
+
+**Concept proposé** : « La Cavale », battle royale de course-poursuite en ville néon. C'est l'univers polar qu'a
+popularisé GTA VI, mais sans aucun élément de Rockstar. Maquette : `out/La_Cavale_maquette.png`, non versionnée.

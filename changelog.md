@@ -580,3 +580,23 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Constat pour la suite : les lives douane / roi gardent la mauvaise foi mais perdent le défi (« trouver la phrase
   qu'il ne pourra pas contredire »). C'est la piste du prochain concept, à rendre original : ni personnage, ni nom, ni
   décor repris.
+
+## 2026-12-12 (31) — Nouveau concept de live proposé : « La Cavale » (vague GTA VI)
+- Données ajoutées à `references/analyses/ref17/analyse.md` :
+  - #gta6, hashtag n°1 en France en novembre (3 Md de vues) ;
+  - le jeton Fortnite à 1 chance sur 137 500 ;
+  - Hunger Games ;
+  - #livefest2026.
+- Concept :
+  - chaque commentaire fait entrer une voiture avec la photo du spectateur ;
+  - l'IA transforme le commentaire en « avis de recherche » de mauvaise foi, avec étoiles et prime ;
+  - la police arrête les voitures une à une dans une zone qui se resserre ;
+  - le dernier libre gagne ;
+  - les cadeaux servent de bonus (nitro, barrage, avocat) ;
+  - le Grand braquage se déclenche à l'objectif de likes.
+- Avantages par rapport à la douane et au roi :
+  - tout le monde joue en même temps, sans file d'attente ;
+  - on reste jusqu'à la fin de la manche ;
+  - les cadeaux ont un sens dans le jeu ;
+  - le look tranche avec Roblox.
+- Maquette 1080×1920 (HTML et canvas, capture Playwright) conçue pour respecter les zones TikTok.
