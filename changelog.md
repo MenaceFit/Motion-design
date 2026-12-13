@@ -627,3 +627,14 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   3. `node --test tests/` échoue sous Node 22 (dossier pris pour un fichier) : `node --test` sans argument.
   4. SDK `@anthropic-ai/sdk` 1.20 : clé envoyée en `Authorization: Bearer`, en-tête `anthropic-version: 2026-10-21`.
   5. Un test qui dépend des likes aléatoires de la démo échouait 1 fois sur 5 : partir à 1 like de l'objectif.
+
+## 2026-12-13 (33) — Analyse du live « douane » et prompt du Poste-Frontière du Père Noël
+- L'utilisateur change de concept : reprendre la mécanique du live « douane », celle qui marche le mieux, en version
+  Noël (Père Noël douanier, village d'hiver). Il a demandé de ne rien construire et d'écrire le prompt complet pour
+  une nouvelle session.
+- Analyse ref18 (`references/analyses/ref18/`) : 5 candidats en 34 s, cycle mesuré à 3 i/s, coordonnées de chaque
+  panneau converties de l'écran (1080×2316, ×1,206, rogné d'environ 111 px par côté) vers le canevas 1080×1920.
+  Profil d'énergie compatible avec deux voix (raison puis réplique) ; quasi-silence entre deux candidats.
+- Prompt livré : `projects/pere-noel-douane/PROMPT.md`. Il couvre les textes originaux, la mise en page au pixel, le
+  minutage et les easings, le village 3D Blender → GLB → Three.js avec secours 2D, le back-end repris du Père Noël, les
+  cadeaux (jamais le verdict), les tests et le QC.

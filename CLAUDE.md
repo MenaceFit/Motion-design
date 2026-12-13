@@ -41,6 +41,8 @@ musique, SFX, mix, QC). Règles virales et contraintes de monétisation : `docum
 - **Le Père Noël de mauvaise foi** (`projects/pere-noel/`, depuis le 13/12) : live de saison construit sur
   l'infrastructure du Peintre (lettre en commentaire -> CADEAU ou CHARBON). Lire `projects/pere-noel/LISEZMOI_POUR_CLAUDE.md`.
   Règle : un cadeau TikTok ne change jamais le verdict. Tests : `cd projects/pere-noel && npm test`.
+- **Le Poste-Frontière du Père Noël** (`projects/pere-noel-douane/`, à construire) : mécanique du live « douane » en
+  version Noël. Tout le cahier des charges est dans `projects/pere-noel-douane/PROMPT.md`.
 
 ## Séries
 - **La Ville des 10 000** (`projects/ville-10000/`) : ville 3D low-poly peuplée par les vrais commentaires.
