@@ -33,6 +33,22 @@ Skill `prompt-to-video` : écrire `projects/<slug>/plan.json` puis
 `python3 tools/make_video.py projects/<slug>/plan.json --out renders/` (texte 3D 60 fps, voix,
 musique, SFX, mix, QC). Règles virales et contraintes de monétisation : `documentation/virality.md`.
 
+## Live TikTok : référence unique (depuis le 02/12)
+- **Le Peintre Gentleman** (`projects/peintre-gentleman/`) : projet fourni par l'utilisateur, SEULE référence pour le
+  live (concept, code, rendu). Lire `projects/peintre-gentleman/LISEZMOI_POUR_CLAUDE.md` et `ANALYSE.md` avant toute
+  modification. Lancement Windows : `Installer et lancer le live.bat`. Le live « peintre de Londres » de
+  `projects/ville-10000/live` n'est plus la référence (conservé, ne pas le prendre pour modèle).
+- **Le Père Noël de mauvaise foi** (`projects/pere-noel/`, depuis le 13/12) : live de saison construit sur
+  l'infrastructure du Peintre (lettre en commentaire -> CADEAU ou CHARBON). Lire `projects/pere-noel/LISEZMOI_POUR_CLAUDE.md`.
+  Règle : un cadeau TikTok ne change jamais le verdict. Tests : `cd projects/pere-noel && npm test`.
+- **Le Poste-Frontière du Père Noël** (`projects/pere-noel-douane/`, à construire) : mécanique du live « douane » en
+  version Noël. Tout le cahier des charges est dans `projects/pere-noel-douane/PROMPT.md`.
+
+## Séries
+- **La Ville des 10 000** (`projects/ville-10000/`) : ville 3D low-poly peuplée par les vrais commentaires.
+  `npm run episode -- --numero N`. Skills : `city-engine`, `character-rig`, `motion-design`, `hook-builder`,
+  `render-pipeline`, `comments-ingest`, `tiktok-live` (live interactif, `projects/ville-10000/live/`). Règle absolue : aucun faux habitant.
+
 ## Démarrage rapide (conteneur cloud)
 ```bash
 apt-get update && apt-get install -y libttspico-utils espeak-ng sox libsox-fmt-all fonts-noto-color-emoji

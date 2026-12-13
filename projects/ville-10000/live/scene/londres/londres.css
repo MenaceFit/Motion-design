@@ -1,0 +1,57 @@
+/* Décor de Londres : animations en CSS (composées par le GPU, quasi gratuites pour le processeur). */
+.ldn svg * { transform-box: fill-box; }
+@keyframes ldn-tw { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }   /* scintillement doux : moins de débit vidéo */
+.ldn-star { animation: ldn-tw 3.2s ease-in-out infinite; }
+@keyframes ldn-drift { from { transform: translateX(-520px) } to { transform: translateX(1600px) } }
+.ldn-cloud { animation: ldn-drift linear infinite; }
+@keyframes ldn-spin { to { transform: rotate(360deg) } }
+.ldn-eye { transform-origin: center; animation: ldn-spin 240s linear infinite; }
+.ldn-eye-cap { transform-origin: center; animation: ldn-spin 240s linear infinite reverse; }
+@keyframes ldn-bus { 0% { transform: translateX(-460px) } 100% { transform: translateX(1560px) } }
+.ldn-bus { animation: ldn-bus 24s linear infinite; }
+@keyframes ldn-cab { 0% { transform: translateX(1300px) } 100% { transform: translateX(-400px) } }
+.ldn-cab { animation: ldn-cab 31s linear infinite; animation-delay: -9s; }
+@keyframes ldn-boat { 0% { transform: translateX(-300px) } 100% { transform: translateX(1400px) } }
+.ldn-boat { animation: ldn-boat 70s linear infinite; animation-delay: -20s; }
+@keyframes ldn-shim { 0%, 100% { opacity: .25; transform: translateX(0) } 50% { opacity: .85; transform: translateX(14px) } }
+.ldn-shim { animation: ldn-shim 3.6s ease-in-out infinite; }
+@keyframes ldn-flick { 0%, 100% { opacity: .9 } 45% { opacity: .75 } 50% { opacity: 1 } 70% { opacity: .82 } }
+.ldn-glow { animation: ldn-flick 4.5s ease-in-out infinite; }
+@keyframes ldn-win { 0%, 92%, 100% { opacity: 1 } 95% { opacity: .35 } }
+.ldn-win { animation: ldn-win 9s steps(1) infinite; }
+@keyframes ldn-birds { 0% { transform: translate(-200px, 420px) } 100% { transform: translate(1400px, 120px) } }
+.ldn-birds { animation: ldn-birds 38s linear infinite; animation-delay: -6s; }
+@keyframes ldn-flap { 0%, 100% { transform: scaleY(1) } 50% { transform: scaleY(-0.6) } }
+.ldn-flap { transform-origin: center; animation: ldn-flap .45s ease-in-out infinite; }
+@keyframes ldn-sway { 0%, 100% { transform: rotate(-1.4deg) } 50% { transform: rotate(1.4deg) } }
+.ldn-sway { transform-origin: 50% 0%; animation: ldn-sway 5s ease-in-out infinite; }
+@keyframes ldn-bulb { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+.ldn-bulb { animation: ldn-bulb 2.4s ease-in-out infinite; }
+@keyframes ldn-shoot { 0% { transform: translate(0, 0); opacity: 0 } 3% { opacity: 1 } 10% { transform: translate(-420px, 220px); opacity: 0 } 100% { opacity: 0; transform: translate(-420px, 220px) } }
+.ldn-shoot { animation: ldn-shoot 17s ease-out infinite; animation-delay: 4s; }
+
+/* textes animés */
+@keyframes ldn-wave { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-7px) } }
+.ldn-wave > span { display: inline-block; animation: ldn-wave 1.8s ease-in-out infinite; }
+@keyframes ldn-glint { 0%, 70%, 100% { color: #ffd56b; text-shadow: 0 4px 0 #6d4c17, 0 0 14px rgba(255,213,107,.35) } 80% { color: #fffbe6; text-shadow: 0 4px 0 #6d4c17, 0 0 26px rgba(255,251,230,.95) } }
+.ldn-glint > span > span { animation: ldn-glint 4.2s ease-in-out infinite; }
+@keyframes ldn-shine { 0% { background-position: -160% 0 } 55%, 100% { background-position: 260% 0 } }
+.ldn-shine { background-image: linear-gradient(100deg, #ffd56b 30%, #fff7d1 45%, #ffd56b 60%); background-size: 60% 100%; background-repeat: no-repeat;
+  background-color: #ffc93c; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ldn-shine 4.5s ease-in-out infinite; }
+@keyframes ldn-pop { 0% { transform: scale(0.2) rotate(-12deg); opacity: 0 } 60% { transform: scale(1.18) rotate(4deg); opacity: 1 } 100% { transform: scale(1) rotate(0) } }
+.ldn-pop { animation: ldn-pop .55s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes ldn-stripes { from { background-position: 0 0 } to { background-position: 56px 0 } }
+.ldn-bar { background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.22) 0 14px, rgba(255,255,255,0) 14px 28px); animation: ldn-stripes 1.2s linear infinite; }
+@keyframes ldn-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,79,139,.0) } 50% { box-shadow: 0 0 26px 6px rgba(255,79,139,.55) } }
+.ldn-pulse { animation: ldn-pulse 1.1s ease-in-out infinite; }
+@keyframes ldn-dots { 0%, 20% { opacity: .2 } 50% { opacity: 1 } 80%, 100% { opacity: .2 } }
+.ldn-dots > i { font-style: normal; animation: ldn-dots 1.2s infinite; }
+.ldn-dots > i:nth-child(2) { animation-delay: .2s } .ldn-dots > i:nth-child(3) { animation-delay: .4s }
+@keyframes ldn-heart { 0% { transform: translate(0, 0) scale(.6); opacity: 0 } 12% { opacity: 1 } 100% { transform: translate(var(--dx), -520px) scale(1.15); opacity: 0 } }
+.ldn-heart { position: absolute; animation: ldn-heart 2.6s ease-out forwards; }
+/* neige qui tombe (scène « Londres sous la neige ») */
+@keyframes ldn-snow { 0% { transform: translate(0, 0) } 50% { transform: translate(18px, 980px) } 100% { transform: translate(-10px, 1960px) } }
+.ldn-snow { animation: ldn-snow linear infinite; }
+/* nouvel arrivé dans la file : grossit, reste un instant en avant, puis prend sa place (comme la référence ref15) */
+@keyframes ldn-arrive { 0% { transform: scale(0.2); opacity: 0 } 22% { transform: scale(1.32); opacity: 1 } 70% { transform: scale(1.22) } 100% { transform: scale(1) } }
+.ldn-arrive { animation: ldn-arrive 1.5s cubic-bezier(.34,1.56,.64,1) both; z-index: 2; }

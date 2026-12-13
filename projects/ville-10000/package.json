@@ -1,0 +1,52 @@
+{
+  "name": "ville-des-10000",
+  "private": true,
+  "description": "La Ville des 10 000 — live TikTok « La Grande Place » (dependencies : le live seul) + moteur d’épisodes vidéo 3D (devDependencies : Remotion, scène, tests)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "ingest": "node scripts/ingest.mjs",
+    "episode": "node scripts/episode.mjs",
+    "stills": "node scripts/stills.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-ingest.mjs && node --test --test-concurrency=1 live/tests/config.test.mjs live/tests/session.test.mjs live/tests/vote.test.mjs live/tests/tour.test.mjs live/tests/entrants.test.mjs live/tests/queue.test.mjs live/tests/registry.test.mjs live/tests/portrait.test.mjs live/tests/portrait-pool.test.mjs live/tests/tiktok-contract.test.mjs live/tests/claude-contract.test.mjs live/tests/server.integration.test.mjs live/tests/lanceur.test.mjs live/tests/fenetre.test.mjs live/tests/installation.test.mjs live/tests/tunnel.test.mjs",
+    "live": "node live/server.mjs",
+    "live:sim": "node live/server.mjs --simulate",
+    "live:build": "vite build --config live/scene/vite.config.mjs",
+    "test:complet": "npm run live:build && npm test && node --test --test-concurrency=1 live/tests/soak.test.mjs live/tests/e2e.scene.test.mjs",
+    "live:review": "node live/tests/visual-review.mjs",
+    "lancer": "node live/lancer.mjs",
+    "live:check": "node live/check.mjs --reseau",
+    "zip": "python3 scripts/make-zip.py"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "sharp": "^0.33.5",
+    "tiktok-live-connector": "^2.5.0",
+    "ws": "^8.18.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@fontsource/archivo-black": "5.1.0",
+    "@fontsource/bitter": "5.3.0",
+    "@fontsource/caveat": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
+    "@react-three/drei": "9.117.3",
+    "@react-three/fiber": "8.17.10",
+    "@remotion/cli": "4.0.290",
+    "@remotion/three": "4.0.290",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/three": "0.171.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "^1.63.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.290",
+    "three": "0.171.0",
+    "typescript": "5.6.3",
+    "vite": "^5.4.21"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}

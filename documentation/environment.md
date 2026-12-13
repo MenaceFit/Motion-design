@@ -56,6 +56,8 @@ Doc : https://code.claude.com/docs/en/cloud-environments#network-access
 | 2D Remotion 1080×1920 | ~0,2 s/frame |
 | Texte 3D WebGL 1080×1920 | 1,3–1,5 s/frame seul ; ~3 s/frame effectif à concurrence 4 (CPU saturé) |
 | Bloom postprocessing | +7 s/frame → remplacé par halo additif |
+| Ville 3D (36 maisons instanciées, ombres 2048, 2 PointLight) 1080×1920 — EffectComposer tilt-shift + MSAA 4 | 15–17 s/frame (1 navigateur) |
+| idem, rendu direct + antialias natif + flou DOM `backdrop-filter` (retenu) | 5,5–7 s/frame ; ≈ 2,7 s/frame effectif à concurrence 4 |
 | Blender Cycles 540×960, 24 samples | ~6 s/frame |
 
 ## Licences des outils
