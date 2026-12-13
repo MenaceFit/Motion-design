@@ -52,7 +52,7 @@ async function telecharger() {
   let recu = 0, dernier = -1;
   try {
     for await (const morceau of res.body) {
-      recu += morceau.length; if (!out.write(morceau)) await new Promise((r) => out.once('drain', r));
+      recu += morceau.length; out.write(morceau);   // sans attendre « drain » : une pause peut faire planter fetch si le serveur ferme la connexion
       const pct = total ? Math.floor(recu / total * 100) : -1;
       if (pct !== dernier && pct % 10 === 0) { dernier = pct; process.stdout.write(`\r    ${pct} %   `); }
     }

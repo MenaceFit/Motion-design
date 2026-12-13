@@ -1,0 +1,20 @@
+{
+  "name": "pere-noel-live",
+  "version": "1.0.0",
+  "description": "Live TikTok : le Père Noël de mauvaise foi lit les lettres du chat et rend son verdict (CADEAU ou CHARBON).",
+  "main": "server.js",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node server.js --demo",
+    "test": "node --test"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "tiktok-live-connector": "^2.5.0",
+    "ws": "^8.23.1",
+    "zod": "^4.1.0"
+  }
+}

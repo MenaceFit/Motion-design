@@ -600,3 +600,30 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
   - les cadeaux ont un sens dans le jeu ;
   - le look tranche avec Roblox.
 - Maquette 1080×1920 (HTML et canvas, capture Playwright) conçue pour respecter les zones TikTok.
+
+## 2026-12-13 (32) — Nouveau live : « Le Père Noël de mauvaise foi » (`projects/pere-noel/`)
+- Choix de l'utilisateur après le refus de La Cavale (« pas de personnage, thème voitures/GTA, trop compliqué, le
+  visuel ») : un personnage central qui parle, une règle comprise en 2 s, un beau décor. Saison : Noël dans 12 jours.
+- Mécanique : le commentaire = une lettre au Père Noël ; il la lit, réfléchit (« Hmm… »), tamponne CADEAU ou
+  CHARBON (verdict tiré au sort, 30 % de cadeaux réglables), répond avec mauvaise foi. Likes -> Minute de bonté
+  (cadeau pour tous 60 s) ; abonné -> +10 places ; cadeau TikTok -> merci + lecture plus tôt, **jamais un meilleur
+  verdict** (testé) ; mots magiques (ho ho ho, neige, danse, Rudolph) ; sujet grave -> douceur, CÂLIN, 3114.
+- Repris du Peintre : connexion TikTok, lien Cloudflare, musique (extraite en `lib/musique.js`), lanceur `.bat`,
+  contrôle de l'écran (netteté, fluidité). Nouveau : moteur de répliques local (70 phrases, 28 cadeaux absurdes),
+  répliques Claude facultatives (`claude-opus-5-5`, effort bas, sortie structurée, repli serveur activé, refus
+  gérés, moteur local en secours), voix locale Piper (`fr_FR-upmc-medium`, CC-BY-SA 4.0) téléchargée et vérifiée
+  (SHA-256) par le lanceur.
+- Tests : 26 (moteur, contrat Claude contre faux serveur, serveur réel en démo, Chromium). Installation à blanc
+  depuis le zip dans un chemin avec espaces et accents : 26/26, voix chargée en 1 s.
+- Vidéo de démonstration (`scripts/video_demo.js`) : 45 s, 33 i/s réelles, QC OK (silences signalés : pas de musique
+  en démo). Retouches après revue de la planche : bulle jamais vide à l'apparition, traîneau doré au-dessus du
+  bonnet (il cachait le visage).
+- Leçons :
+  1. Le filtre anti-grossièretés du Peintre bloquait « unique », « technique », « panique », « électronique » et
+     « la mer dans » (sous-chaînes « nique », « merda ») : ces mots ne sont plus cherchés qu'en début de mot.
+     **Le Peintre a encore l'ancien filtre** (commentaires avec ces mots ignorés).
+  2. `fetch` + `await drain` dans une boucle `for await` : undici plante (`assert(!this.paused)`) quand le serveur
+     ferme la connexion pendant la pause. Corrigé dans `installer_voix.js` et dans `lien.js` (Peintre compris).
+  3. `node --test tests/` échoue sous Node 22 (dossier pris pour un fichier) : `node --test` sans argument.
+  4. SDK `@anthropic-ai/sdk` 1.20 : clé envoyée en `Authorization: Bearer`, en-tête `anthropic-version: 2026-10-21`.
+  5. Un test qui dépend des likes aléatoires de la démo échouait 1 fois sur 5 : partir à 1 like de l'objectif.
