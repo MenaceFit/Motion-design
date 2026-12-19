@@ -313,3 +313,10 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 ## 2026-12-02 — « Mes personal shoppers » (PersonalShoppers.tsx)
 - 17,5 s : hook frame 0 = Division (60 €) + vestes Nike (50 €/u, prix corrigé par l'utilisateur ; la voix dit 45 €) + 2 captures WeChat floutées (pseudo, photo, ID, région, chaîne), schéma « personal shopper », CTA groupe.
 - Prix et authenticité = déclarations de l'utilisateur (vestes neuves étiquetées, « 80 € en France ») ; aucune mention « authentique » à l'écran.
+
+## 2026-12-19 — « 2,50 € le Phenom Élite » (Phenom250, 23,5 s)
+- Hook : prix 2,50 € qui tombe sur la photo dès la frame 0 + compteur « REVENDU ???€ » qui défile (curiosité jusqu'au payoff).
+- Nouveau composant **Loupe** (src/nrd/Phenom250.tsx) : lentille ×2,8 qui glisse entre 3 zones (tissu, zip, swoosh) synchronisées aux mots, checklist ✓ qui s'empile.
+- Valeur perçue en barres horizontales (là-bas 2,50 € vs France 80 €), tampon VENDU 80 € sur la capture Vinted, +75 € (chiffre de l'utilisateur).
+- Nouveau conteneur : sfxlib externe absente → SFX 100 % synthétisés (tools/sfx_synth.py + soft_sfx.py). faster-whisper : passer un tableau numpy (av récent incompatible avec transcribe_words.py).
+- QC : -14 LUFS, synchro médiane -9 ms, OK avec avertissements.

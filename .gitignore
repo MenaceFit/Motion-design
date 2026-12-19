@@ -11,3 +11,6 @@ projects/suppliers/audio/*.wav
 projects/burberry-regis/audio/*.wav
 projects/wechat-division/audio/*.wav
 projects/shoppers/audio/*.wav
+projects/phenom-250/audio/*.wav
+projects/phenom-250/audio/sfx/
+projects/phenom-250/audio/soft/
