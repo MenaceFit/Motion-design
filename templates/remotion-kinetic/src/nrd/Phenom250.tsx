@@ -202,17 +202,30 @@ export const Phenom250: React.FC = () => {
     <AbsoluteFill style={{background: '#04071c', transform: `translate(${shake}px,${shake * 0.6}px) scale(${punch})`}}>
       <Stars gold={sc === 3 && t >= T.p75 ? 0.6 : 0} />
 
-      {/* 1 — hook : 2,50 € sur la photo dès la frame 0 */}
+      {/* 1 — hook : l'annonce entière (2,50 € visible) dès la frame 0 + zoom sur le prix */}
       {sc === 0 && <>
         <Center top={40}><Txt size={52} color={C.grey}>J'AI PAYÉ 👇</Txt></Center>
         <Typed text="LE PHENOM ÉLITE" at={T.phenom} t={t} size={76} top={112} color={C.yellow} />
-        <div style={{position: 'absolute', left: 0, top: 0, width: W, height: 1920, transform: `scale(${ease(t, 0, 0.35, 1.12, 1) * (t >= 1.66 && t < 1.92 ? ease(t, 1.66, 0.26, 1.04, 1) : 1)}) rotate(-1.5deg)`}}>
-          <Pants top={250} />
-          <div style={{position: 'absolute', left: 70, top: 222}}><Chip label="NIKE RUNNING" bg="#dfe8ff" size={34} /></div>
+        <div style={{position: 'absolute', left: 40, top: 220, transform: `rotate(-1.5deg) scale(${ease(t, 0, 0.3, 1.08, 1)}) scale(${t >= 1.66 && t < 1.92 ? ease(t, 1.66, 0.26, 1.03, 1) : 1})`}}>
+          <Phone src="phenom250/listing.jpg" w={600} h={1298} />
+          {/* surlignage du prix dans l'annonce */}
+          <div style={{position: 'absolute', left: 24, top: 978, width: 108, height: 58, border: `6px solid ${C.yellow}`, borderRadius: 10,
+            boxShadow: `0 0 0 3px ${C.ink}, 0 0 ${24 + 14 * Math.sin(frame / 3)}px ${C.yellow}`}} />
         </div>
-        <div style={{position: 'absolute', left: 300, top: 830, transform: 'scale(1.05)'}}><Tag t={t} at={-0.12} v="2,50€" x={0} y={0} rot={-7} /></div>
-        {t >= 0.45 && <Center top={1230} s={pop(t, 0.45, 0.3)} rot={2}><Chip label={`REVENDU ${t < 2.2 ? roll : '???'}€ ?`} bg={C.green} size={64} /></Center>}
-        {t >= 0.7 && <Center top={1390} op={0.6 + 0.4 * Math.sin(frame / 3)}><Txt size={44} color={C.grey}>👀 RESTE JUSQU'À LA FIN</Txt></Center>}
+        {/* trait vers la loupe du prix */}
+        {t >= 0.15 && <svg width={W} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
+          <line x1={176} y1={1226} x2={176 + (660 - 176) * ease(t, 0.15, 0.25, 0, 1)} y2={1226 + (1110 - 1226) * ease(t, 0.15, 0.25, 0, 1)}
+            stroke={C.yellow} strokeWidth={8} strokeDasharray="18 12" /></svg>}
+        <div style={{position: 'absolute', left: 660, top: 1010, transform: `scale(${pop(t, 0.3, 0.32)})`, transformOrigin: 'left center'}}>
+          <div style={{width: 390, height: 177, borderRadius: 16, overflow: 'hidden', border: `8px solid ${C.yellow}`, boxShadow: `0 0 0 5px ${C.ink}, 8px 8px 0 5px ${C.ink}, 0 0 40px ${C.yellow}`}}>
+            <Img src={staticFile('phenom250/price_crop.jpg')} style={{width: '100%', height: '100%', objectFit: 'cover', filter: 'contrast(1.2) brightness(1.2)'}} /></div>
+          <div style={{position: 'absolute', left: 0, width: 390, top: -30, display: 'flex', justifyContent: 'center'}}><Chip label="🔍 LE PRIX" bg={C.yellow} size={30} /></div>
+        </div>
+        <div style={{position: 'absolute', left: 640, top: 330, transform: 'scale(0.6)', transformOrigin: 'top left'}}><Tag t={t} at={-0.12} v="2,50€" x={0} y={0} rot={-7} /></div>
+        {t >= 0.45 && <div style={{position: 'absolute', left: 660, top: 640, transform: `scale(${pop(t, 0.45, 0.3)}) rotate(3deg)`}}>
+          <Chip label={`REVENDU`} bg={C.green} size={40} />
+          <div style={{marginTop: 14}}><Chip label={`${t < 2.2 ? roll : '???'}€ ?`} bg={C.green} size={64} /></div></div>}
+        {t >= 0.7 && <Center top={1560} op={0.6 + 0.4 * Math.sin(frame / 3)}><Txt size={42} color={C.grey}>👀 RESTE JUSQU'À LA FIN</Txt></Center>}
       </>}
 
       {/* 2 — t'hallucines pas : plateformes + valeur perçue */}
