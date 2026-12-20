@@ -1,0 +1,566 @@
+[
+ {
+  "text": "Cinq",
+  "start": 0.0,
+  "end": 0.44,
+  "accent": false
+ },
+ {
+  "text": "euros,",
+  "start": 0.44,
+  "end": 0.6,
+  "accent": false
+ },
+ {
+  "text": "80",
+  "start": 1.36,
+  "end": 1.78,
+  "accent": false
+ },
+ {
+  "text": "euros.",
+  "start": 1.78,
+  "end": 2.2,
+  "accent": false
+ },
+ {
+  "text": "C",
+  "start": 2.68,
+  "end": 2.94,
+  "accent": false
+ },
+ {
+  "text": "'est",
+  "start": 2.94,
+  "end": 3.0,
+  "accent": false
+ },
+ {
+  "text": "le",
+  "start": 3.0,
+  "end": 3.1,
+  "accent": false
+ },
+ {
+  "text": "même",
+  "start": 3.1,
+  "end": 3.34,
+  "accent": false
+ },
+ {
+  "text": "phénomélite.",
+  "start": 3.34,
+  "end": 4.04,
+  "accent": false
+ },
+ {
+  "text": "Je",
+  "start": 4.3,
+  "end": 4.5,
+  "accent": false
+ },
+ {
+  "text": "l",
+  "start": 4.5,
+  "end": 4.58,
+  "accent": false
+ },
+ {
+  "text": "'ai",
+  "start": 4.58,
+  "end": 4.62,
+  "accent": false
+ },
+ {
+  "text": "payé",
+  "start": 4.62,
+  "end": 4.9,
+  "accent": false
+ },
+ {
+  "text": "cinq",
+  "start": 4.9,
+  "end": 5.2,
+  "accent": false
+ },
+ {
+  "text": "euros",
+  "start": 5.2,
+  "end": 5.54,
+  "accent": false
+ },
+ {
+  "text": "et",
+  "start": 5.54,
+  "end": 5.92,
+  "accent": false
+ },
+ {
+  "text": "je",
+  "start": 5.92,
+  "end": 6.02,
+  "accent": false
+ },
+ {
+  "text": "l",
+  "start": 6.02,
+  "end": 6.08,
+  "accent": false
+ },
+ {
+  "text": "'ai",
+  "start": 6.08,
+  "end": 6.08,
+  "accent": false
+ },
+ {
+  "text": "revendu",
+  "start": 6.08,
+  "end": 6.46,
+  "accent": false
+ },
+ {
+  "text": "80",
+  "start": 6.46,
+  "end": 6.76,
+  "accent": false
+ },
+ {
+  "text": "sur",
+  "start": 6.76,
+  "end": 7.2,
+  "accent": false
+ },
+ {
+  "text": "Vintage,",
+  "start": 7.2,
+  "end": 7.46,
+  "accent": false
+ },
+ {
+  "text": "en",
+  "start": 7.74,
+  "end": 7.92,
+  "accent": false
+ },
+ {
+  "text": "moins",
+  "start": 7.92,
+  "end": 8.16,
+  "accent": false
+ },
+ {
+  "text": "d",
+  "start": 8.16,
+  "end": 8.3,
+  "accent": false
+ },
+ {
+  "text": "'un",
+  "start": 8.3,
+  "end": 8.36,
+  "accent": false
+ },
+ {
+  "text": "jour.",
+  "start": 8.36,
+  "end": 8.58,
+  "accent": false
+ },
+ {
+  "text": "Le",
+  "start": 8.94,
+  "end": 9.06,
+  "accent": false
+ },
+ {
+  "text": "secret",
+  "start": 9.06,
+  "end": 9.28,
+  "accent": false
+ },
+ {
+  "text": "?",
+  "start": 9.28,
+  "end": 9.72,
+  "accent": false
+ },
+ {
+  "text": "Je",
+  "start": 9.72,
+  "end": 9.88,
+  "accent": false
+ },
+ {
+  "text": "l",
+  "start": 9.88,
+  "end": 9.96,
+  "accent": false
+ },
+ {
+  "text": "'achète",
+  "start": 9.96,
+  "end": 10.14,
+  "accent": false
+ },
+ {
+  "text": "sur",
+  "start": 10.14,
+  "end": 10.28,
+  "accent": false
+ },
+ {
+  "text": "des",
+  "start": 10.28,
+  "end": 10.4,
+  "accent": false
+ },
+ {
+  "text": "plateformes",
+  "start": 10.4,
+  "end": 10.96,
+  "accent": false
+ },
+ {
+  "text": "où",
+  "start": 10.96,
+  "end": 11.06,
+  "accent": false
+ },
+ {
+  "text": "personne",
+  "start": 11.06,
+  "end": 11.5,
+  "accent": false
+ },
+ {
+  "text": "ne",
+  "start": 11.5,
+  "end": 11.78,
+  "accent": false
+ },
+ {
+  "text": "connaît",
+  "start": 11.78,
+  "end": 12.06,
+  "accent": false
+ },
+ {
+  "text": "sa",
+  "start": 12.06,
+  "end": 12.14,
+  "accent": false
+ },
+ {
+  "text": "vraie",
+  "start": 12.14,
+  "end": 12.3,
+  "accent": false
+ },
+ {
+  "text": "valeur.",
+  "start": 12.3,
+  "end": 12.56,
+  "accent": false
+ },
+ {
+  "text": "Et",
+  "start": 12.94,
+  "end": 12.98,
+  "accent": false
+ },
+ {
+  "text": "regarde",
+  "start": 12.98,
+  "end": 13.22,
+  "accent": false
+ },
+ {
+  "text": "la",
+  "start": 13.22,
+  "end": 13.4,
+  "accent": false
+ },
+ {
+  "text": "matière.",
+  "start": 13.4,
+  "end": 13.64,
+  "accent": false
+ },
+ {
+  "text": "Le",
+  "start": 14.14,
+  "end": 14.2,
+  "accent": false
+ },
+ {
+  "text": "tissu",
+  "start": 14.2,
+  "end": 14.5,
+  "accent": false
+ },
+ {
+  "text": "gofré,",
+  "start": 14.5,
+  "end": 15.04,
+  "accent": false
+ },
+ {
+  "text": "le",
+  "start": 15.28,
+  "end": 15.36,
+  "accent": false
+ },
+ {
+  "text": "cordon",
+  "start": 15.36,
+  "end": 15.68,
+  "accent": false
+ },
+ {
+  "text": "siglé,",
+  "start": 15.68,
+  "end": 16.12,
+  "accent": false
+ },
+ {
+  "text": "le",
+  "start": 16.42,
+  "end": 16.52,
+  "accent": false
+ },
+ {
+  "text": "souche",
+  "start": 16.52,
+  "end": 16.84,
+  "accent": false
+ },
+ {
+  "text": "réfléchissant,",
+  "start": 16.84,
+  "end": 17.46,
+  "accent": false
+ },
+ {
+  "text": "c",
+  "start": 17.88,
+  "end": 18.04,
+  "accent": false
+ },
+ {
+  "text": "'est",
+  "start": 18.04,
+  "end": 18.08,
+  "accent": false
+ },
+ {
+  "text": "la",
+  "start": 18.08,
+  "end": 18.2,
+  "accent": false
+ },
+ {
+  "text": "bonne.",
+  "start": 18.2,
+  "end": 18.34,
+  "accent": false
+ },
+ {
+  "text": "Résultat,",
+  "start": 19.12,
+  "end": 19.58,
+  "accent": false
+ },
+ {
+  "text": "75",
+  "start": 19.58,
+  "end": 20.04,
+  "accent": false
+ },
+ {
+  "text": "euros",
+  "start": 20.04,
+  "end": 20.46,
+  "accent": false
+ },
+ {
+  "text": "de",
+  "start": 20.46,
+  "end": 20.56,
+  "accent": false
+ },
+ {
+  "text": "BNF",
+  "start": 20.56,
+  "end": 20.94,
+  "accent": false
+ },
+ {
+  "text": "sur",
+  "start": 20.94,
+  "end": 21.26,
+  "accent": false
+ },
+ {
+  "text": "une",
+  "start": 21.26,
+  "end": 21.56,
+  "accent": false
+ },
+ {
+  "text": "seule",
+  "start": 21.56,
+  "end": 21.74,
+  "accent": false
+ },
+ {
+  "text": "pièce.",
+  "start": 21.74,
+  "end": 22.18,
+  "accent": false
+ },
+ {
+  "text": "Et",
+  "start": 22.52,
+  "end": 22.74,
+  "accent": false
+ },
+ {
+  "text": "c",
+  "start": 22.74,
+  "end": 22.96,
+  "accent": false
+ },
+ {
+  "text": "'est",
+  "start": 22.96,
+  "end": 23.02,
+  "accent": false
+ },
+ {
+  "text": "pas",
+  "start": 23.02,
+  "end": 23.22,
+  "accent": false
+ },
+ {
+  "text": "la",
+  "start": 23.22,
+  "end": 23.34,
+  "accent": false
+ },
+ {
+  "text": "première",
+  "start": 23.34,
+  "end": 23.58,
+  "accent": false
+ },
+ {
+  "text": "fois.",
+  "start": 23.58,
+  "end": 23.84,
+  "accent": false
+ },
+ {
+  "text": "Si",
+  "start": 24.14,
+  "end": 24.28,
+  "accent": false
+ },
+ {
+  "text": "tu",
+  "start": 24.28,
+  "end": 24.36,
+  "accent": false
+ },
+ {
+  "text": "veux",
+  "start": 24.36,
+  "end": 24.48,
+  "accent": false
+ },
+ {
+  "text": "savoir",
+  "start": 24.48,
+  "end": 24.66,
+  "accent": false
+ },
+ {
+  "text": "où",
+  "start": 24.66,
+  "end": 24.84,
+  "accent": false
+ },
+ {
+  "text": "je",
+  "start": 24.84,
+  "end": 24.92,
+  "accent": false
+ },
+ {
+  "text": "les",
+  "start": 24.92,
+  "end": 25.0,
+  "accent": false
+ },
+ {
+  "text": "trouve,",
+  "start": 25.0,
+  "end": 25.24,
+  "accent": false
+ },
+ {
+  "text": "écris",
+  "start": 25.56,
+  "end": 25.74,
+  "accent": false
+ },
+ {
+  "text": "-moi",
+  "start": 25.74,
+  "end": 25.86,
+  "accent": false
+ },
+ {
+  "text": "en",
+  "start": 25.86,
+  "end": 25.96,
+  "accent": false
+ },
+ {
+  "text": "DM,",
+  "start": 25.96,
+  "end": 26.16,
+  "accent": false
+ },
+ {
+  "text": "je",
+  "start": 26.5,
+  "end": 26.62,
+  "accent": false
+ },
+ {
+  "text": "te",
+  "start": 26.62,
+  "end": 26.68,
+  "accent": false
+ },
+ {
+  "text": "montre",
+  "start": 26.68,
+  "end": 26.86,
+  "accent": false
+ },
+ {
+  "text": "mon",
+  "start": 26.86,
+  "end": 27.06,
+  "accent": false
+ },
+ {
+  "text": "plan.",
+  "start": 27.06,
+  "end": 27.24,
+  "accent": false
+ }
+]

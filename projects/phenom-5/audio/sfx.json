@@ -1,0 +1,282 @@
+[
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/whoosh_in_01.wav",
+  "at": 0.0,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/sub_hit_01.wav",
+  "at": 0.12,
+  "volume": 0.55
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/soft/count_soft.wav",
+  "at": 0.12,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_01.wav",
+  "at": 0.15,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 0.3,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/sub_hit_02.wav",
+  "at": 1.36,
+  "volume": 0.5
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/click_02.wav",
+  "at": 1.36,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/soft/count_last.wav",
+  "at": 1.36,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_02.wav",
+  "at": 1.9,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 3.1,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/whoosh_out_01.wav",
+  "at": 4.2,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/whoosh_out_01.wav",
+  "at": 8.84,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/whoosh_out_01.wav",
+  "at": 12.88,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/whoosh_out_01.wav",
+  "at": 19.02,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/whoosh_out_01.wav",
+  "at": 24.04,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 4.8,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_02.wav",
+  "at": 6.08,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_02.wav",
+  "at": 6.46,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/blip_up_01.wav",
+  "at": 6.5,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 7.2,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_02.wav",
+  "at": 7.92,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/sub_hit_02.wav",
+  "at": 8.94,
+  "volume": 0.25
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 10.4,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/typewriter_01.wav",
+  "at": 11.06,
+  "volume": 0.15
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_01.wav",
+  "at": 11.06,
+  "volume": 0.25
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/blip_down_01.wav",
+  "at": 11.3,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_02.wav",
+  "at": 12.14,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_02.wav",
+  "at": 12.14,
+  "volume": 0.25
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/blip_up_02.wav",
+  "at": 12.5,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/typewriter_02.wav",
+  "at": 12.98,
+  "volume": 0.15
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/whoosh_in_02.wav",
+  "at": 13.2,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_02.wav",
+  "at": 13.85,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/soft/count_soft.wav",
+  "at": 14.2,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/click_01.wav",
+  "at": 14.2,
+  "volume": 0.25
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_02.wav",
+  "at": 15.01,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/soft/count_soft.wav",
+  "at": 15.36,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/click_01.wav",
+  "at": 15.36,
+  "volume": 0.25
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_02.wav",
+  "at": 16.17,
+  "volume": 0.2
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/soft/count_soft.wav",
+  "at": 16.52,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/click_01.wav",
+  "at": 16.52,
+  "volume": 0.25
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/shimmer_01.wav",
+  "at": 18.08,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 18.08,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/typewriter_01.wav",
+  "at": 19.12,
+  "volume": 0.15
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/riser_01.wav",
+  "at": 17.6,
+  "volume": 0.12
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/sub_hit_01.wav",
+  "at": 19.58,
+  "volume": 0.5
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/shimmer_02.wav",
+  "at": 19.58,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/soft/reveal_bell.wav",
+  "at": 19.62,
+  "volume": 0.35
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_02.wav",
+  "at": 20.46,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 21.56,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/swish_01.wav",
+  "at": 22.52,
+  "volume": 0.25
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_02.wav",
+  "at": 22.67,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/typewriter_02.wav",
+  "at": 24.14,
+  "volume": 0.15
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/blip_up_02.wav",
+  "at": 25.56,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_01.wav",
+  "at": 25.56,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/sfx/pop_02.wav",
+  "at": 26.68,
+  "volume": 0.3
+ },
+ {
+  "src": "/home/user/Motion-design/projects/phenom-5/audio/soft/reveal_bell.wav",
+  "at": 26.74,
+  "volume": 0.3
+ }
+]

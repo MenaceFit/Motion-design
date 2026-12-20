@@ -14,3 +14,6 @@ projects/shoppers/audio/*.wav
 projects/phenom-250/audio/*.wav
 projects/phenom-250/audio/sfx/
 projects/phenom-250/audio/soft/
+projects/phenom-5/audio/*.wav
+projects/phenom-5/audio/sfx/
+projects/phenom-5/audio/soft/

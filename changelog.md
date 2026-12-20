@@ -320,3 +320,8 @@ mouvement moyen 0,6 (Minimal Line) à 9,5 (Golden Neuro).
 - Valeur perçue en barres horizontales (là-bas 2,50 € vs France 80 €), tampon VENDU 80 € sur la capture Vinted, +75 € (chiffre de l'utilisateur).
 - Nouveau conteneur : sfxlib externe absente → SFX 100 % synthétisés (tools/sfx_synth.py + soft_sfx.py). faster-whisper : passer un tableau numpy (av récent incompatible avec transcribe_words.py).
 - QC : -14 LUFS, synchro médiane -9 ms, OK avec avertissements.
+
+## 2026-12-20 — « 5 € / 80 € le Phenom Élite » (Phenom5, 28,6 s)
+- Hook split dès la frame 0 : annonce entière 5 € (prix surligné + zoom) | capture Vinted (pseudo et ville de l'acheteur floutés) + tampon VENDU 80 € + ×16.
+- Réutilise Loupe/Bar/Stamp de Phenom250 (zones : tissu, cordon siglé, swoosh). Rappel « pas la première fois » avec la photo 2,50 €.
+- QC : -14,1 LUFS, synchro médiane 0 ms, OK avec avertissements.
